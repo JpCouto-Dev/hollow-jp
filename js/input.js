@@ -87,14 +87,19 @@ const Sfx = {
   },
   // grito de apresentador ao se transformar (voz sintetizada do navegador, não é gravação de ninguém)
   // áudio do grito (sfx/silvio.mp3); se o arquivo não existir, usa a voz sintetizada
-  shoutAudio: null, shoutFail: false,
+  // tenta na ordem: som da transformação, depois o do Silvio; se nenhum existir, usa a voz sintetizada
+  shoutFiles: ['sfx/transformacao.mp3', 'sfx/silvio.mp3'], shoutIdx: 0, shoutAudio: null, shoutFail: false,
   shout(text = 'Má oiii!') {
     if (this.muted || document.hidden) return;
     if (!this.shoutFail) {
       try {
         if (!this.shoutAudio) {
-          this.shoutAudio = new Audio('sfx/silvio.mp3');
-          this.shoutAudio.addEventListener('error', () => { this.shoutFail = true; this.shout(text); });
+          this.shoutAudio = new Audio(this.shoutFiles[this.shoutIdx]);
+          this.shoutAudio.addEventListener('error', () => {
+            this.shoutAudio = null;
+            if (++this.shoutIdx >= this.shoutFiles.length) this.shoutFail = true;
+            this.shout(text);
+          });
         }
         const s = this.shoutAudio; s.volume = Math.min(1, this.vol * 2); s.currentTime = 0;
         const pr = s.play(); if (pr && pr.catch) pr.catch(() => { });
