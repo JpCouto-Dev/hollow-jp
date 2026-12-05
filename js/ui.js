@@ -1,0 +1,660 @@
+'use strict';
+// ============================================================
+//  Interface HTML: painéis arrastáveis, mapa, mochila, hunts,
+//  chefes semanais, forja, etc.
+// ============================================================
+const $ = id => document.getElementById(id);
+const fmt = n => Math.floor(n).toLocaleString('pt-BR');
+const LAYOUT_KEY = 'musgo_ui_v2';
+
+const MASK_SVG = cls => `<svg class="${cls}" viewBox="0 0 12 14"><path d="M3 0h6v1h2v2h1v5h-1v2h-1v2H8v2H4v-2H2v-2H1V8H0V3h1V1h2z" fill="#ece6d6"/><path d="M1 8h1v2h1v2h1v2H4v-2H2v-2H1z" fill="#b9b09a"/><rect x="3" y="4" width="2" height="4" fill="#141018"/><rect x="7" y="4" width="2" height="4" fill="#141018"/></svg>`;
+
+const CONTROLS_HTML = `
+  <div><kbd>T</kbd> ou botão AUTO</div><span>Liga/desliga o modo automático</span>
+  <div><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></div><span>Mover (assume o controle)</span>
+  <div><kbd>Espaço</kbd> / <kbd>Z</kbd></div><span>Pular (segure = mais alto)</span>
+  <div><kbd>J</kbd> / <kbd>X</kbd></div><span>Atacar (+ ↑ / ↓ no ar)</span>
+  <div><kbd>K</kbd> / <kbd>C</kbd> / <kbd>Shift</kbd></div><span>Dash (após obter)</span>
+  <div><kbd>F</kbd> segurar</div><span>Curar (33 de Essência)</span>
+  <div><kbd>↑</kbd> / <kbd>W</kbd></div><span>Interagir / banco</span>
+  <div><kbd>M</kbd> <kbd>I</kbd> <kbd>Esc</kbd></div><span>Mapa · Mochila · Pausa</span>`;
+
+const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja'];
+
+const UI = {
+  dirty: true, full: true, tick: 0, popupT: 0,
+
+  init() {
+    $('title-controls').innerHTML = CONTROLS_HTML;
+    $('pause-controls').innerHTML = CONTROLS_HTML;
+    this.drawPortraits();
+
+    try { this.layout = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}'); } catch (e) { this.layout = {}; }
+    document.querySelectorAll('.panel').forEach(p => this.setupPanel(p));
+
+    document.querySelectorAll('#navbar [data-panel]').forEach(b => b.addEventListener('click', () => { this.togglePanel(b.dataset.panel); Sfx.play('ui'); }));
+    document.querySelector('#navbar [data-action="menu"]').addEventListener('click', () => { if (Game.mode === 'play') this.togglePause(true); });
+    $('nav-auto').addEventListener('click', () => this.toggleAuto());
+    $('nav-speed').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (b) { setSpeed(+b.dataset.speed); b.blur(); } });
+    // DEV/TESTE: sobe de nível na hora (remover depois)
+    $('nav-dev').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (!b) return; b.blur(); const n = +b.dataset.lv; S.level += n; S.xp = 0; S.huntPinned = false; Game.player.hp = Stats.maxHp(); Sfx.play('level'); this.toast(`TESTE: Nível ${S.level}!`, 'gold'); writeSave(); this.dirty = true; this.full = true; });
+    $('tb-menu').addEventListener('click', () => { if (Game.mode === 'play') this.togglePause(true); else if (Game.mode === 'pause') this.togglePause(false); });
+    $('tb-mute').textContent = Sfx.muted ? '🔇' : '🔊';
+    $('tb-mute').addEventListener('click', () => {
+      Sfx.muted = !Sfx.muted; Store.set('musgo_mute', Sfx.muted ? '1' : '0');
+      $('tb-mute').textContent = Sfx.muted ? '🔇' : '🔊';
+    });
+
+    document.querySelectorAll('#pause [data-m]').forEach(b => b.addEventListener('click', () => {
+      const m = b.dataset.m;
+      if (m === 'resume') this.togglePause(false);
+      if (m === 'layout') { Store.del(LAYOUT_KEY); this.layout = {}; document.querySelectorAll('.panel').forEach(p => this.applyLayout(p)); this.updateNav(); }
+      if (m === 'switch') { writeSave(); this.togglePause(false); Game.mode = 'title'; this.showTitle(); }
+      if (m === 'newgame' && this.sure('newgame', 'O progresso salvo será apagado.')) { this.togglePause(false); Game.newGame(); }
+    }));
+    $('t-continue').addEventListener('click', () => this.startFromTitle(true));
+    $('pf-tf').addEventListener('click', e => { const b = e.target.closest('[data-tf]'); if (b) Transform.start(+b.dataset.tf); });
+    $('t-classes').addEventListener('click', e => { const b = e.target.closest('[data-cls]'); if (!b || b.dataset.cls === CLS) return; setClass(b.dataset.cls); Sfx.play('ui'); this.showTitle(); });
+    $('pf-res').addEventListener('click', e => { if (e.target.closest('[data-shop]')) { if (!this.visible('p-loja')) this.togglePanel('p-loja'); } });
+    $('shop-list').addEventListener('click', e => { const b = e.target.closest('[data-buyammo]'); if (b) Cls.buyAmmo(+b.dataset.buyammo); });
+    $('shop-list').addEventListener('change', e => { if (e.target.id === 'autoammo') { S.autoAmmo = e.target.checked; if (S.autoAmmo && S.ammo < 40) Cls.autoAmmo(); writeSave(); this.full = true; this.dirty = true; } });
+    $('t-new').addEventListener('click', () => {
+      if (readSave() && !this.sure('newgame_' + CLS, `O progresso do ${Cls.def().name} será apagado.`)) return;
+      this.startFromTitle(false);
+    });
+
+    // cliques dentro dos painéis (delegação)
+    $('hunt-list').addEventListener('click', e => { const b = e.target.closest('[data-hunt]'); if (b) Game.travel(b.dataset.hunt); });
+    $('boss-list').addEventListener('click', e => {
+      const b = e.target.closest('[data-boss]');
+      if (b) {
+        const d = BOSSES[b.dataset.boss], di = +b.dataset.diff || 0, D = BOSS_DIFFS[di];
+        if (di && !this.sure('boss_' + b.dataset.boss + di, `${D.name}: chefe com vida x${D.hp}, dano x${D.dmg} e mais rápido. A entrada da semana será usada mesmo se perder.`)) return;
+        if (!di && S.level < d.level && !this.sure('boss_' + b.dataset.boss, `Nível recomendado: ${d.level} (você está no ${S.level}). A entrada da semana será usada mesmo se perder.`)) return;
+        Game.enterBoss(b.dataset.boss, di);
+      }
+      if (e.target.closest('[data-giveup]') && Game.arena && this.sure('giveup', 'Desistir da luta?')) Game.leaveArena('Você deixou a arena.');
+    });
+    $('forja-list').addEventListener('click', e => { const b = e.target.closest('[data-forge]'); if (!b) return; const it = S.gear.equip[b.dataset.forge]; let n = e.shiftKey ? 5 : 1; while (n-- > 0 && Gear.upgrade(it)); this.full = true; });
+    $('autobuy').addEventListener('change', e => { S.autoBuy = e.target.checked; if (S.autoBuy) autoSpend(); writeSave(); this.full = true; });
+    $('status-list').addEventListener('click', e => { const b = e.target.closest('[data-attr]'); if (b) { addAttr(b.dataset.attr, e.shiftKey ? 5 : 1); writeSave(); } });
+    $('attrauto').addEventListener('change', e => { S.attrAuto = e.target.checked; if (S.attrAuto) autoSpend(); writeSave(); this.full = true; });
+    $('autoclaim').addEventListener('change', e => { S.autoClaim = e.target.checked; if (S.autoClaim) { S.daily.tasks.forEach((t, i) => Quests.claim(i)); Quests.claimBonus(); } writeSave(); this.full = true; });
+    $('quest-list').addEventListener('click', e => { const b = e.target.closest('[data-claim]'); if (!b) return; if (b.dataset.claim === 'bonus') Quests.claimBonus(); else Quests.claim(+b.dataset.claim); });
+    // equipamento
+    $('autoequip').addEventListener('change', e => { Gear.ensure().autoEquip = e.target.checked; if (e.target.checked) Gear.equipBest(); writeSave(); this.full = true; });
+    $('autosell').addEventListener('change', e => { Gear.ensure().autoSell = +e.target.value; writeSave(); this.full = true; });
+    $('p-equip').addEventListener('click', e => {
+      const g = Gear.ensure(), t = e.target.closest('[data-gact],[data-gsel],[data-gequip],[data-gsell],[data-gunequip]');
+      if (!t) return;
+      const find = id => g.bag.find(i => i.id === +id);
+      if (t.dataset.gact === 'best') Gear.equipBest();
+      else if (t.dataset.gact === 'sell0') Gear.sellAll(0);
+      else if (t.dataset.gact === 'sell1') Gear.sellAll(1);
+      else if (t.dataset.gsel) this.gearSel = +t.dataset.gsel === this.gearSel ? null : +t.dataset.gsel;
+      else if (t.dataset.gequip) { const it = find(t.dataset.gequip); if (it) Gear.equip(it, false); this.gearSel = null; }
+      else if (t.dataset.gsell) { const it = find(t.dataset.gsell); if (it) Gear.sell(it); this.gearSel = null; }
+      else if (t.dataset.gunequip) Gear.unequip(t.dataset.gunequip);
+      Sfx.play('ui'); this.full = true; this.dirty = true;
+    });
+    $('autoadvance').addEventListener('change', e => { S.autoAdvance = e.target.checked; if (S.autoAdvance) S.huntPinned = false; writeSave(); this.full = true; e.target.blur(); });
+
+    // botões nunca ficam com foco (senão Espaço/Enter os acionaria)
+    document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); }, true);
+    document.addEventListener('mouseup', () => { if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); });
+    this.updateNav();
+  },
+
+  // ---------- painéis ----------
+  setupPanel(p) {
+    this.applyLayout(p);
+    const head = p.querySelector('.ph');
+    head.addEventListener('mousedown', e => {
+      if (e.target.closest('button') || p.classList.contains('locked')) return;
+      const stage = $('stage').getBoundingClientRect(), r = p.getBoundingClientRect();
+      const ox = e.clientX - r.left, oy = e.clientY - r.top;
+      p.style.right = p.style.bottom = 'auto'; p.style.transform = 'none';
+      p.style.left = (r.left - stage.left) + 'px'; p.style.top = (r.top - stage.top) + 'px';
+      p.classList.add('dragging');
+      const mv = ev => {
+        const x = Math.max(0, Math.min(stage.width - r.width, ev.clientX - stage.left - ox));
+        const y = Math.max(0, Math.min(stage.height - 30, ev.clientY - stage.top - oy));
+        p.style.left = x + 'px'; p.style.top = y + 'px';
+      };
+      const up = () => {
+        removeEventListener('mousemove', mv); removeEventListener('mouseup', up);
+        p.classList.remove('dragging');
+        this.saveLayout(p, { pos: `left:${p.style.left};top:${p.style.top}` });
+      };
+      addEventListener('mousemove', mv); addEventListener('mouseup', up);
+    });
+    p.querySelectorAll('.pbtns button').forEach(b => b.addEventListener('click', () => {
+      const act = b.dataset.act;
+      if (act === 'close') { p.classList.add('hidden'); this.saveLayout(p, { hidden: true }); this.updateNav(); }
+      if (act === 'min') { p.classList.toggle('min'); this.saveLayout(p, { min: p.classList.contains('min') }); }
+      if (act === 'lock') { p.classList.toggle('locked'); this.syncLock(p); this.saveLayout(p, { locked: p.classList.contains('locked') }); }
+      if (act === 'reset') { Session.reset(); this.dirty = true; }
+      Sfx.play('ui');
+    }));
+  },
+  applyLayout(p) {
+    const L = this.layout[p.id] || {};
+    p.style.cssText = L.pos || p.dataset.pos;
+    p.classList.toggle('hidden', L.hidden ?? DEFAULT_HIDDEN.includes(p.id));
+    p.classList.toggle('min', !!L.min);
+    p.classList.toggle('locked', !!L.locked);
+    this.syncLock(p);
+  },
+  syncLock(p) {
+    const b = p.querySelector('[data-act="lock"]');
+    if (b) { const on = p.classList.contains('locked'); b.classList.toggle('on', on); b.textContent = on ? '🔒' : '🔓'; }
+  },
+  saveLayout(p, patch) {
+    this.layout[p.id] = Object.assign(this.layout[p.id] || {}, patch);
+    Store.set(LAYOUT_KEY, JSON.stringify(this.layout));
+  },
+  togglePanel(id) {
+    const p = $(id);
+    const hide = !p.classList.contains('hidden');
+    p.classList.toggle('hidden', hide);
+    if (!hide) { p.style.zIndex = 12 + (++this._z || 0) % 5; }
+    this.saveLayout(p, { hidden: hide });
+    this.updateNav();
+    this.dirty = true; this.full = true;
+  },
+  updateNav() {
+    document.querySelectorAll('#navbar [data-panel]').forEach(b => b.classList.toggle('on', !$(b.dataset.panel).classList.contains('hidden')));
+  },
+  visible(id) { return !$(id).classList.contains('hidden'); },
+
+  toggleAuto() {
+    S.auto = !S.auto;
+    Bot.manualT = 0;
+    Input.virtual = null;
+    writeSave();
+    this.toast(S.auto ? 'Modo AUTO ligado' : 'Modo AUTO desligado · controle manual', S.auto ? 'gold' : 'info');
+    Sfx.play('ui');
+    this.dirty = true;
+  },
+  // ---------- atualização periódica ----------
+  update() {
+    this.tick++;
+    if (!this.dirty && this.tick % 15) return;
+    this.dirty = false;
+    const p = Game.player;
+    const maxHp = Stats.maxHp();
+
+    // botão AUTO
+    const ab = $('nav-auto');
+    const manual = Bot.manualT > 0;
+    ab.classList.toggle('on', S.auto && !manual);
+    ab.classList.toggle('wait', S.auto && manual);
+    $('nav-auto-sub').textContent = !S.auto ? 'Desligado' : manual ? `em ${Math.ceil(Bot.manualT / 60)}s` : 'Ligado';
+    for (const b of document.querySelectorAll('#nav-speed [data-speed]')) b.classList.toggle('on', +b.dataset.speed === (S.speed || 1));
+
+    // perfil
+    const mk = `${p.hp}/${maxHp}`;
+    if ($('pf-masks').dataset.v !== mk) {
+      let masks = '';
+      for (let i = 0; i < maxHp; i++) masks += MASK_SVG(i < p.hp ? '' : 'empty');
+      $('pf-masks').innerHTML = masks; $('pf-masks').dataset.v = mk;
+    }
+    $('pf-lv').textContent = 'Nv ' + S.level;
+    $('pf-cls').textContent = Cls.def().name;
+    this.renderTransform();
+    this.renderRes();
+    $('nav-lv').textContent = S.level;
+    const need = Stats.xpNeed();
+    $('pf-xp').style.width = (S.xp / need * 100).toFixed(1) + '%';
+    $('pf-xp-txt').textContent = `${fmt(S.xp)} / ${fmt(need)}`;
+    $('pf-xp-pct').textContent = `XP · ${Math.floor(S.xp / need * 100)}%`;
+    $('pf-ess').style.width = (S.essence / 99 * 100) + '%';
+    $('pf-ess-txt').textContent = `${S.essence} / 99`;
+    $('pf-frags').textContent = fmt(S.frags);
+    $('pf-gold').textContent = fmt(S.gold || 0);
+    $('pf-bot').textContent = Bot.status;
+    $('pf-bot-tag').textContent = Bot.controlling() ? 'Bot' : 'Você';
+    $('pf-bot-tag').classList.toggle('me', !Bot.controlling());
+    if (World.room) $('tb-area').textContent = World.room.name;
+    // habilidades e itens só como ícones (nome no tooltip) para o Perfil não crescer
+    const chips = Object.entries(ABILITIES).map(([k, a]) => `<span class="chip ${S.abilities[k] ? '' : 'off'}" title="${S.abilities[k] ? `${a.name}: ${a.desc}` : 'Habilidade ainda não obtida'}">${S.abilities[k] ? a.icon : '?'}</span>`).join('')
+      + Object.entries(ITEMS).filter(([k]) => S.items[k]).map(([, it]) => `<span class="chip" title="${it.name}: ${it.desc}">${it.icon}</span>`).join('');
+    if ($('pf-chips').dataset.v !== chips) { $('pf-chips').innerHTML = chips; $('pf-chips').dataset.v = chips; }
+
+    // registro
+    const t = Session.time;
+    const hh = String(Math.floor(t / 3600)).padStart(2, '0'), mm = String(Math.floor(t / 60) % 60).padStart(2, '0'), ss = String(Math.floor(t) % 60).padStart(2, '0');
+    $('rg-time').textContent = `${hh}:${mm}:${ss}`;
+    $('rg-rate').textContent = fmt(t > 5 ? Session.frags / t * 3600 : 0);
+    $('rg-xph').textContent = fmt(t > 5 ? Session.xp / t * 3600 : 0);
+    $('rg-kills').textContent = fmt(Session.kills);
+    $('rg-deaths').textContent = fmt(Session.deaths);
+    $('rg-dmg').textContent = fmt(Session.damage);
+    if (World.room) $('rg-area').textContent = World.room.name.replace('Arena · ', '').toUpperCase();
+
+    this.renderBag();
+    this.renderBestiary();
+    this.renderMap();
+    if (this.full || this.tick % 30 === 0) {
+      this.renderHunts();
+      this.renderBosses();
+      this.renderForja();
+      this.renderShop();
+      this.renderStatus();
+      this.renderQuests();
+      this.renderGear();
+      this.full = false;
+    }
+  },
+
+  renderBag() {
+    const ab = Object.entries(ABILITIES).map(([k, a]) => `<div class="ab-slot ${S.abilities[k] ? 'on' : ''}" title="${S.abilities[k] ? a.name + ' — ' + a.desc : '???'}">${S.abilities[k] ? a.icon : '?'}</div>`).join('')
+      + Object.entries(ITEMS).map(([k, it]) => `<div class="ab-slot ${S.items[k] ? 'on' : ''}" title="${S.items[k] ? it.name + ' — ' + it.desc : '???'}">${S.items[k] ? it.icon : '?'}</div>`).join('');
+    const items = [];
+    if (S.frags > 0) items.push({ icon: '◆', name: 'Fragmentos', qty: fmt(S.frags), cls: 'gold', style: 'color:#7fe0ff' });
+    if (S.gold > 0) items.push({ icon: '✦', name: 'Frag. Dourado', qty: fmt(S.gold), cls: 'gold', style: 'color:#ffd23a' });
+    for (const [k, a] of Object.entries(ABILITIES)) if (S.abilities[k]) items.push({ icon: a.icon, name: a.name, cls: 'full' });
+    for (const [k, it] of Object.entries(ITEMS)) if (S.items[k]) items.push({ icon: it.icon, name: it.name, cls: 'full' });
+    if (S.echo) items.push({ icon: '👻', name: 'Eco perdido', qty: fmt(S.echo.frags), cls: '' });
+    let grid = '';
+    for (let i = 0; i < 10; i++) {
+      const it = items[i];
+      grid += it ? `<div class="slot ${it.cls}" title="${it.name}">${it.qty ? `<span class="qty">${it.qty}</span>` : ''}<span style="${it.style || ''}">${it.icon}</span><small>${it.name}</small></div>` : '<div class="slot"></div>';
+    }
+    const html = ab + '|' + grid;
+    if (this._bag !== html) {
+      this._bag = html;
+      $('bag-abilities').innerHTML = ab; $('bag-grid').innerHTML = grid;
+      $('bag-count').textContent = items.length; $('nav-bag-count').textContent = items.length;
+    }
+  },
+
+  renderBestiary() {
+    const key = JSON.stringify(S.bestiary);
+    if (this._best === key) return;
+    this._best = key;
+    const list = $('bestiary-list');
+    list.innerHTML = '';
+    for (const [k, b] of Object.entries(BESTIARY)) {
+      const n = S.bestiary[k] || 0;
+      const div = document.createElement('div');
+      div.className = 'beast';
+      const cv = document.createElement('canvas'); cv.width = 48; cv.height = 48;
+      div.appendChild(cv);
+      const info = document.createElement('div');
+      info.innerHTML = n ? `<h4>${b.name}</h4><p>${b.desc}</p><div class="kc">Derrotados: <b>${fmt(n)}</b></div>` : `<h4>???</h4><p>Derrote esta criatura para registrá-la.</p>`;
+      div.appendChild(info);
+      list.appendChild(div);
+      const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+      if (!n) c.globalAlpha = .15;
+      if (k === 'crawler') { c.scale(2.4, 2.4); Art.crawler(c, { w: 14, dir: 1, flash: 0, tier: 1 }, 3, 7, 0); }
+      if (k === 'flyer') { c.scale(2.6, 2.6); Art.flyer(c, { w: 12, flash: 0, seed: 1, tier: 1 }, 3, 4, 0); }
+      if (k === 'hopper') { c.scale(2.4, 2.4); Art.hopper(c, { w: 14, dir: 1, flash: 0, tier: 7, onGround: true }, 3, 6, 0); }
+      if (k === 'wasp') { c.scale(2.6, 2.6); Art.wasp(c, { w: 12, facing: 1, flash: 0, tier: 8, state: 'hover', t: 0 }, 3, 4, 0); }
+      if (k === 'golem') { c.scale(2.2, 2.2); Art.golem(c, { w: 18, dir: 1, flash: 0, tier: 9 }, 2, 3, 0); }
+      if (k === 'guardiao') { c.scale(1.1, 1.1); Art.boss(c, { w: 36, facing: 1, flash: 0, vx: 0, state: 'idle' }, -1, 7, 0); }
+      if (k === 'rainha') { c.scale(.95, .95); Art.rainha(c, { w: 30, facing: 1, flash: 0, state: 'hover' }, 10, 14, 0); }
+      if (k === 'raiz') { c.scale(.95, .95); Art.raiz(c, { w: 40, h: 34, facing: 1, flash: 0, state: 'walk', rise: 1 }, 5, 10, 0); }
+      if (k === 'grilo') { c.scale(.9, .9); Art.grilo(c, { w: 40, h: 28, facing: 1, flash: 0, state: 'idle', onGround: true }, 6, 18, 0); }
+      if (k === 'imperatriz') { c.scale(1, 1); Art.imperatriz(c, { w: 32, h: 24, facing: 1, flash: 0, state: 'hover' }, 8, 16, 0); }
+      if (k === 'tarasca') { c.scale(.75, .75); Art.tarasca(c, { w: 48, h: 40, facing: 1, flash: 0, state: 'walk', vx: 0 }, 8, 14, 0); }
+      if (k === 'colosso') { c.scale(.75, .75); Art.colosso(c, { w: 48, h: 40, facing: 1, flash: 0, state: 'walk', vx: 0 }, 8, 14, 0); }
+    }
+  },
+
+  renderMap() {
+    if (!this.visible('p-mapa') || !World.room) return;
+    const cv = $('minimap'), c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+    for (const r of Object.values(ROOMS)) {
+      if (!r.world) continue;
+      minx = Math.min(minx, r.world.x); miny = Math.min(miny, r.world.y);
+      maxx = Math.max(maxx, r.world.x + r.map[0].length); maxy = Math.max(maxy, r.world.y + r.map.length);
+    }
+    const pad = 8;
+    const sc = Math.min((cv.width - pad * 2) / (maxx - minx), (cv.height - pad * 2) / (maxy - miny));
+    const ox = pad + ((cv.width - pad * 2) - (maxx - minx) * sc) / 2, oy = pad + ((cv.height - pad * 2) - (maxy - miny) * sc) / 2;
+    const X = wx => ox + (wx - minx) * sc, Y = wy => oy + (wy - miny) * sc;
+    for (const [id, r] of Object.entries(ROOMS)) {
+      if (!S.visited[id] || !r.world) continue;
+      const cur = id === World.id;
+      const w = r.map[0].length, h = r.map.length;
+      c.fillStyle = cur ? '#5a4a2a' : '#3a2e1c';
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (r.map[y][x] !== '#') c.fillRect(X(r.world.x + x), Y(r.world.y + y), Math.ceil(sc), Math.ceil(sc));
+      }
+      c.strokeStyle = cur ? '#f2d08a' : '#7a5a2a'; c.lineWidth = 1;
+      c.strokeRect(Math.round(X(r.world.x)) + .5, Math.round(Y(r.world.y)) + .5, Math.round(w * sc), Math.round(h * sc));
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (r.map[y][x] === 'B') { c.fillStyle = '#ffd36a'; c.fillRect(X(r.world.x + x) - 1, Y(r.world.y + y) - 1, 4, 4); }
+      }
+      if (cur) {
+        c.fillStyle = '#d9b26a'; c.font = 'bold 10px Segoe UI'; c.textAlign = 'center';
+        c.fillText(r.name, X(r.world.x + w / 2), Y(r.world.y) - 2 < 10 ? Y(r.world.y + h) + 11 : Y(r.world.y) - 3);
+      }
+    }
+    if (S.echo && ROOMS[S.echo.room] && ROOMS[S.echo.room].world && S.visited[S.echo.room]) {
+      const r = ROOMS[S.echo.room];
+      c.fillStyle = '#8a6ad8'; c.beginPath(); c.arc(X(r.world.x + S.echo.x / T), Y(r.world.y + S.echo.y / T), 3, 0, 7); c.fill();
+    }
+    const r = World.room, p = Game.player;
+    if (r.world) {
+      c.fillStyle = Math.floor(this.tick / 20) % 2 ? '#ffffff' : '#bfe8ff';
+      c.beginPath(); c.arc(X(r.world.x + p.cx / T), Y(r.world.y + p.cy / T), 2.5, 0, 7); c.fill();
+    } else {
+      c.fillStyle = '#f2d08a'; c.font = 'bold 12px Georgia'; c.textAlign = 'center';
+      c.fillText('Você está numa arena', cv.width / 2, cv.height / 2);
+    }
+  },
+
+  renderHunts() {
+    if (!this.visible('p-hunts')) return;
+    let html = '';
+    for (const id of HUNTS) {
+      const r = ROOMS[id];
+      const lock = S.level < r.level, cur = World.id === id;
+      const rate = Game.estimateRate(id);
+      const measured = S.rates[id] && S.rates[id].t > 120;
+      const xm = Stats.xpMult();
+      const xpTxt = r.xpRange ? `${fmt(r.xpRange[0] * xm)} ~ ${fmt(r.xpRange[1] * xm)} XP/h` : `~${fmt(rate.xp)} XP/h`;
+      html += `<div class="hunt ${cur ? 'cur' : ''} ${lock ? 'lock' : ''}">
+        <div class="h-tier">${r.tier > 6 ? `<em>✦${r.tier - 6}</em>${'★'.repeat(6)}` : `${'★'.repeat(r.tier)}<span>${'★'.repeat(6 - r.tier)}</span>`}</div>
+        <div class="h-info"><b>${r.name}</b><small>Nv. ${r.level}+ · ${measured ? '' : '~'}◆ ${fmt(rate.frags)}/h · ${xpTxt}${r.rareMul ? ` · <span style="color:#c8a8ff">✨ raras x${r.rareMul}</span>` : ""}</small></div>
+        ${cur ? '<span class="h-cur">Caçando aqui</span>' : `<button class="sbtn" data-hunt="${id}" ${lock ? 'disabled' : ''}>${lock ? '🔒 Nv. ' + r.level : 'Caçar'}</button>`}
+      </div>`;
+    }
+    if (this._hunts !== html) { this._hunts = html; $('hunt-list').innerHTML = html; }
+    $('autoadvance').checked = S.autoAdvance !== false;
+    $('hunt-pin').textContent = S.autoAdvance && S.huntPinned ? '📌 Área escolhida à mão: fica aqui até liberar uma área nova.' : '';
+  },
+
+  renderBosses() {
+    if (!this.visible('p-bosses')) return;
+    ensureWeek();
+    const ms = nextReset() - Date.now();
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
+    let html = '';
+    for (const [id, b] of Object.entries(BOSSES)) {
+      const done = BOSS_DIFFS.every((D, i) => S.weekly.done[bossKey(id, i)] || !bossUnlocked(id, i)), kills = S.bossKills[id] || 0;
+      const inArena = Game.arena && Game.arena.id === id;
+      const first = b.first.ability ? `${ABILITIES[b.first.ability].icon} ${ABILITIES[b.first.ability].name}` : `${ITEMS[b.first.item].icon} ${ITEMS[b.first.item].name}`;
+      html += `<div class="bcard ${done ? 'done' : ''}">
+        <div class="b-icon">${b.icon}</div>
+        <div class="b-info">
+          <b>${b.name}</b> <span class="lvtag ${S.level >= b.level ? 'ok' : ''}">Nv. ${b.level}</span>
+          <p>${b.desc}</p>
+          <small>Recompensa (Fácil): ◆ ${fmt(b.frags)} · ${fmt(b.xp)} XP${kills ? '' : ` · 1ª vitória: ${first}`}${kills ? ` · Vitórias: ${kills}` : ''}</small>
+          <div class="b-diffs">${inArena ? '<button class="sbtn warn" data-giveup="1">Desistir</button>' : BOSS_DIFFS.map((D, i) => {
+            const k = bossKey(id, i), ok = bossUnlocked(id, i), dn = S.weekly.done[k], tr = (S.weekly.tries && S.weekly.tries[k]) || 0, w = bossWins(id, i);
+            const tip = `${D.name}: vida x${D.hp}, dano x${D.dmg}, velocidade x${D.speed} · recompensa x${D.reward}${D.gold ? ` + ${D.gold} ✦` : ''}${w ? ` · vitórias: ${w}` : ''}${tr && !dn ? ` · tentativas esta semana: ${tr}` : ''}`;
+            if (!ok) return `<span class="bd lock d${i}" title="Vença o ${BOSS_DIFFS[i - 1].name} para liberar">🔒 ${D.name}</span>`;
+            if (dn) return `<span class="bd done d${i}" title="${tip}">✓ ${D.name}</span>`;
+            return `<button class="sbtn bd d${i}" data-boss="${id}" data-diff="${i}" title="${tip}">${D.name}${i ? ` <small>x${D.reward}</small>` : ''}</button>`;
+          }).join('')}</div>
+        </div>
+        ${done && !inArena ? '<span class="b-done">✓ Feito<br><small>esta semana</small></span>' : ''}
+      </div>`;
+    }
+    html += `<div class="b-reset">Entradas resetam toda segunda-feira às 00:00 · faltam <b>${d}d ${h}h ${m}min</b></div>`;
+    if (this._bosses !== html) { this._bosses = html; $('boss-list').innerHTML = html; }
+  },
+
+
+  renderTransform() {
+    const g = S.gold || 0;
+    let html = '';
+    if (Transform.active()) {
+      const tf = Transform.cur(), pct = (S.transformT / tf.time * 100).toFixed(1);
+      html += `<div class="tf-on lv${S.transformLv || 0}"><b>⚡ ${tf.short || tf.name}</b><span>x${tf.mult} · ${Transform.timeTxt()}</span></div><div class="bar tf lv${S.transformLv || 0}"><div style="width:${pct}%"></div></div>`;
+    }
+    const btns = TRANSFORMS.map((tf, i) => {
+      if (Transform.active() && (S.transformLv || 0) >= i) return '';
+      const ok = Transform.can(i);
+      return `<button class="tf-btn lv${i} ${ok ? 'ready' : ''}" data-tf="${i}" ${ok ? '' : 'disabled'} title="${tf.name}: gasta ${tf.cost} Fragmentos Dourados, dano x${tf.mult} por ${tf.time / 3600} min"><b>⚡x${tf.mult}</b><small>${ok ? `${tf.cost}✦` : `${Math.min(g, tf.cost)}/${tf.cost}✦`}</small></button>`;
+    }).join('');
+    if (btns) html += `<div class="tf-btns">${btns}</div>`;
+    if (this._tf !== html) { this._tf = html; $('pf-tf').innerHTML = html; }
+  },
+  // suprimento no Perfil (Arqueiro/Mago)
+  renderRes() {
+    let html = '';
+    const sp = Cls.supply();
+    if (sp) {
+      const low = S.ammo <= 0;
+      html = `<span class="${low ? 'warn' : ''}" title="${sp.desc}">${sp.icon} ${sp.name} <b>${fmt(S.ammo)}</b></span><span class="grow"></span>
+        <button class="sbtn" data-shop>🛒 Loja</button>`;
+      if (low) html += `<small class="warn">Sem ${sp.name.toLowerCase()}: golpe 5x mais fraco</small>`;
+      else if (CLS === 'mago' && S.essence < SPELL_ESS) html += '<small class="warn">Sem Essência: golpe 5x mais fraco</small>';
+    }
+    if (this._res !== html) { this._res = html; $('pf-res').innerHTML = html; $('pf-res').style.display = html ? '' : 'none'; }
+  },
+  renderShop() {
+    const sp = Cls.supply();
+    if (!this.visible('p-loja')) return;
+    let html = '';
+    if (!sp) html = '<div class="hint">O Andarilho luta com a agulha e não precisa de suprimentos. Arqueiro e Mago compram flechas e cargas de magia aqui.</div>';
+    else {
+      const c = Cls.packCost();
+      html = `<div class="shop-item">
+        <div class="u-icon">${sp.icon}</div>
+        <div class="u-info"><b>${sp.name}</b> <span class="muted">você tem <b>${fmt(S.ammo)}</b></span><small>${sp.desc} Sem ${sp.name.toLowerCase()}, o golpe de perto é 5x mais fraco.</small></div>
+      </div>
+      <div class="shop-btns">${[1, 5, 20].map(n => `<button class="sbtn ${S.frags >= c * n ? 'gold' : ''}" data-buyammo="${n}" ${S.frags >= c * n ? '' : 'disabled'}>+${fmt(n * ARROW_PACK)} · ◆ ${fmt(c * n)}</button>`).join('')}</div>
+      <label class="check"><input type="checkbox" id="autoammo" ${S.autoAmmo ? 'checked' : ''}> Comprar automaticamente quando estiver acabando</label>
+      <div class="u-stats">O preço acompanha a melhor área liberada (◆ ${fmt(c)} a cada ${ARROW_PACK} ${sp.one}s). Com a compra automática, a compra de Status deixa uma reserva para a Loja.</div>`;
+    }
+    if (this._shop !== html) { this._shop = html; $('shop-list').innerHTML = html; }
+  },
+  renderStatus() {
+    const can = ATTRS.filter(a => !Stats.attrMaxed(a) && S.frags >= Stats.attrCost(a)).length;
+    const badge = $('nav-attr-count'); badge.textContent = can; badge.style.display = can ? '' : 'none';
+    if (!this.visible('p-status')) return;
+    $('attrauto').checked = !!S.attrAuto;
+    $('st-points').textContent = fmt(S.frags);
+    let html = '';
+    for (const a of ATTRS) {
+      const v = Stats.attr(a.id), max = Stats.attrMaxed(a), cost = Stats.attrCost(a), ok = !max && S.frags >= cost;
+      html += `<div class="up attr-row">
+        <div class="u-icon">${a.icon}</div>
+        <div class="u-info"><b>${a.name}</b> <span class="attr-v">${v}${a.max ? '/' + a.max : ''}</span><small>${a.desc}</small><small class="attr-eff">${a.eff(v)}</small></div>
+        <button class="sbtn ${ok ? 'gold' : ''}" data-attr="${a.id}" ${ok ? '' : 'disabled'} title="Shift+clique: até +5">${max ? 'Máx.' : '◆ ' + fmt(cost)}</button>
+      </div>`;
+    }
+    html += `<div class="u-stats">Dano <b>${Stats.dmg()}</b> · Crítico <b>${(Stats.crit() * 100).toFixed(1)}%</b> · Bloqueio <b>${(Stats.block() * 100).toFixed(0)}%</b> · Recarga <b>${Stats.atkCD()}</b> · Vida <b>${Stats.maxHp()}</b> · Cura <b>${(Stats.healTime() / 60).toFixed(2)}s</b> · Essência/golpe <b>${Stats.soul()}</b> · Fragmentos <b>x${Stats.fragMult().toFixed(2)}</b> · XP <b>x${Stats.xpMult().toFixed(2)}</b></div>`;
+    if (this._status !== html) { this._status = html; $('status-list').innerHTML = html; }
+  },
+  renderQuests() {
+    Quests.ensure();
+    const n = Quests.claimable();
+    const badge = $('nav-quest-count'); badge.textContent = n; badge.style.display = n ? '' : 'none';
+    if (!this.visible('p-tarefas')) return;
+    $('q-gold').textContent = fmt(S.gold || 0);
+    $('autoclaim').checked = !!S.autoClaim;
+    const ms = Quests.nextDay() - Date.now(), h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60;
+    let html = `<div class="q-sec">Diárias <small>renovam em ${h}h ${m}min</small></div>`;
+    S.daily.tasks.forEach((t, i) => {
+      const def = DAILY_POOL[t.kind], done = t.p >= t.n;
+      const pr = t.kind === 'hunt' ? Math.floor((S.daily.huntT || 0) / 3600) : t.p;
+      html += `<div class="quest ${t.claimed ? 'ok' : done ? 'ready' : ''}">
+        <div class="u-icon">${def.icon}</div>
+        <div class="q-info"><b>${Quests.text(t)}</b>
+          <div class="q-bar"><div style="width:${Math.min(100, pr / t.n * 100).toFixed(1)}%"></div><span>${fmt(Math.min(pr, t.n))} / ${fmt(t.n)}</span></div>
+          <small>Recompensa: ◆ ${fmt(t.frags)} · ${fmt(t.xp)} XP</small></div>
+        ${t.claimed ? '<span class="b-done">✓</span>' : `<button class="sbtn ${done ? 'gold' : ''}" data-claim="${i}" ${done ? '' : 'disabled'}>Resgatar</button>`}
+      </div>`;
+    });
+    const all = S.daily.tasks.every(t => t.claimed);
+    html += `<div class="quest bonus ${S.daily.bonus ? 'ok' : all ? 'ready' : ''}">
+      <div class="u-icon">🎁</div>
+      <div class="q-info"><b>Baú diário</b><small>Resgate as ${DAILY_COUNT} tarefas · ◆ ${fmt(S.daily.bonusFrags || 0)} + 1 ✦ Fragmento Dourado</small></div>
+      ${S.daily.bonus ? '<span class="b-done">✓</span>' : `<button class="sbtn ${all ? 'gold' : ''}" data-claim="bonus" ${all ? '' : 'disabled'}>Abrir</button>`}
+    </div>`;
+    html += `<div class="q-sec">Desafios dos chefes <small>${Quests.challengeCount()} / ${Object.keys(BOSSES).length * 3} · uma vez cada</small></div>`;
+    for (const [id, b] of Object.entries(BOSSES)) {
+      const chips = Object.entries(CHALLENGE_KINDS).map(([k, c]) => {
+        const ok = S.challenges && S.challenges[`${id}_${k}`];
+        return `<span class="q-ch ${ok ? 'ok' : ''}" title="Recompensa: ◆ ${fmt(Math.round(b.frags * c.frags))} + ${c.gold} ✦">${ok ? '✓' : c.icon} ${c.txt(id)}</span>`;
+      }).join('');
+      html += `<div class="q-boss"><div class="q-bname">${b.icon} ${b.name} <span class="lvtag ${S.level >= b.level ? 'ok' : ''}">Nv. ${b.level}</span></div><div class="q-chips">${chips}</div></div>`;
+    }
+    html += `<div class="u-stats">Criaturas raras derrotadas: <b>${fmt(S.stats.rares || 0)}</b> (🌌 ${fmt(S.stats.celestes || 0)} celestiais) · Chance: 1 em ${Math.round(1 / RARE_TYPES.ouro.chance)} (✨ Dourada, +${RARE_TYPES.ouro.gold} ✦) e 1 em ${Math.round(1 / RARE_TYPES.celeste.chance)} (🌌 Celestial, +${RARE_TYPES.celeste.gold} ✦)</div>`;
+    if (this._quests !== html) { this._quests = html; $('quest-list').innerHTML = html; }
+  },
+  // ---------- equipamento ----------
+  gearLine(it) {
+    const st = [GEAR_STATS[it.main.k].fmt(Gear.val(it, it.main.v))].concat(it.aff.map(a => GEAR_STATS[a.k].fmt(Gear.val(it, a.v))));
+    return st.map((s, i) => `<span class="${i ? 'g-aff' : 'g-main'}">${s}</span>`).join('');
+  },
+  renderGear() {
+    const g = Gear.ensure();
+    const badge = $('nav-gear-count'); badge.textContent = g.bag.length; badge.style.display = g.bag.length ? '' : 'none';
+    if (!this.visible('p-equip')) return;
+    $('autoequip').checked = !!g.autoEquip;
+    $('autosell').value = String(g.autoSell);
+    let slots = '';
+    for (const [k, s] of Object.entries(GEAR_SLOTS)) {
+      const it = g.equip[k], rr = it && RARITIES[it.r];
+      slots += `<div class="g-slot ${it ? 'r' + it.r : 'empty'}" style="${it ? `--rc:${rr.color}` : ''}">
+        <div class="g-icon">${s.icon}</div>
+        <div class="g-info"><small>${s.name}</small>${it ? `<b style="color:${rr.color}">${Gear.title(it)}</b><em>${rr.name} · Tier ${it.t}</em><div class="g-stats">${this.gearLine(it)}</div>` : '<b class="muted">Vazio</b>'}</div>
+        ${it ? `<button class="sbtn" data-gunequip="${k}" title="Guardar na mochila">✕</button>` : ''}
+      </div>`;
+    }
+    const tot = Object.keys(GEAR_STATS).map(k => [k, Gear.sum(k)]).filter(([, v]) => v).map(([k, v]) => GEAR_STATS[k].fmt(v)).join(' · ');
+    let bag = '';
+    for (const it of g.bag.slice().sort((a, b) => b.r - a.r || b.t - a.t)) {
+      const rr = RARITIES[it.r], up = Gear.score(it) > Gear.score(g.equip[it.slot]);
+      bag += `<div class="g-item ${this.gearSel === it.id ? 'sel' : ''}" data-gsel="${it.id}" style="--rc:${rr.color}" title="${Gear.title(it)} · ${rr.name}">${GEAR_SLOTS[it.slot].icon}<i>${it.t}</i>${up ? '<u>▲</u>' : ''}</div>`;
+    }
+    for (let i = g.bag.length; i < 20; i++) bag += '<div class="g-item empty"></div>';
+    let det = '';
+    const sel = g.bag.find(i => i.id === this.gearSel);
+    if (sel) {
+      const rr = RARITIES[sel.r], cur = g.equip[sel.slot];
+      const a = Gear.stats(sel), b = Gear.stats(cur);
+      const diff = Object.keys(Object.assign({}, a, b)).map(k => { const d = (a[k] || 0) - (b[k] || 0); return d ? `<span class="${d > 0 ? 'g-up' : 'g-down'}">${d > 0 ? '▲' : '▼'} ${GEAR_STATS[k].name} ${d > 0 ? '+' : ''}${d}</span>` : ''; }).join('');
+      det = `<div class="g-detail" style="--rc:${rr.color}">
+        <div class="g-icon">${GEAR_SLOTS[sel.slot].icon}</div>
+        <div class="g-info"><b style="color:${rr.color}">${Gear.title(sel)}</b><em>${rr.name} · ${GEAR_SLOTS[sel.slot].name} · Tier ${sel.t}</em>
+          <div class="g-stats">${this.gearLine(sel)}</div>
+          <div class="g-cmp"><small>Comparado ao equipado:</small> ${diff || '<span class="muted">igual</span>'}</div></div>
+        <div class="g-btns"><button class="sbtn gold" data-gequip="${sel.id}">Equipar</button><button class="sbtn warn" data-gsell="${sel.id}">Vender ◆ ${fmt(Gear.sellValue(sel))}</button></div>
+      </div>`;
+    }
+    const html = slots + '|' + tot + '|' + bag + '|' + det;
+    if (this._gear === html) return;
+    this._gear = html;
+    $('eq-slots').innerHTML = slots;
+    $('eq-total').innerHTML = tot ? `Bônus dos equipamentos: ${tot}` : 'Nenhum equipamento ainda. Eles caem dos inimigos (1 em 120), sempre das criaturas raras e dos chefes.';
+    $('eq-bagcount').textContent = `${g.bag.length} / ${GEAR_BAG_MAX}`;
+    $('eq-bag').innerHTML = bag;
+    $('eq-detail').innerHTML = det;
+  },
+  renderForja() {
+    if (!this.visible('p-forja')) return;
+    $('autobuy').checked = !!S.autoBuy;
+    const g = Gear.ensure();
+    let html = '';
+    for (const [k, sd] of Object.entries(GEAR_SLOTS)) {
+      const it = g.equip[k];
+      if (!it) { html += `<div class="up"><div class="u-icon">${sd.icon}</div><div class="u-info"><b class="muted">${sd.name}: vazio</b><small>Equipe um item para poder melhorá-lo.</small></div></div>`; continue; }
+      const rr = RARITIES[it.r], lv = it.up || 0, mx = Gear.upMax(it), max = lv >= mx, cost = Gear.upCost(it), ok = !max && S.frags >= cost;
+      const m = it.main, now = Gear.val(it, m.v), nxt = Gear.val(it, m.v, lv + 1);
+      html += `<div class="up">
+        <div class="u-icon">${sd.icon}</div>
+        <div class="u-info"><b style="color:${rr.color}">${Gear.title(it)}</b> <span class="muted">+${lv}/${mx}</span>
+          <small>${GEAR_STATS[m.k].fmt(now)}${max ? '' : ` → <span class="g-up">${GEAR_STATS[m.k].fmt(nxt)}</span>`}${it.aff.length ? ' · e os bônus extras +12%' : ''}</small></div>
+        <button class="sbtn ${ok ? 'gold' : ''}" data-forge="${k}" ${ok ? '' : 'disabled'} title="Shift+clique: até +5">${max ? 'Máx.' : '◆ ' + fmt(cost)}</button>
+      </div>`;
+    }
+    html += `<div class="u-stats">Cada melhoria dá +12% em todos os atributos do item. Máximo: Comum +4 · Rara +6 · Super +8 · Ultra +10 · Lendária +12. Vender um item devolve metade do que foi gasto nele.</div>`;
+    if (this._forja !== html) { this._forja = html; $('forja-list').innerHTML = html; }
+  },
+
+  fps(n) { $('fps').textContent = n + ' FPS'; },
+
+  // ---------- mensagens ----------
+  area(name) {
+    const el = $('area-pill');
+    el.innerHTML = `${name}${World.room && World.room.level ? `<small>Nv. ${World.room.level}+</small>` : ''}`;
+    el.classList.add('show');
+    clearTimeout(this._areaT);
+    this._areaT = setTimeout(() => el.classList.remove('show'), 2600);
+  },
+  // confirmação sem janela do navegador (algumas páginas bloqueiam confirm):
+  // o primeiro clique avisa, o segundo em até 4s confirma
+  sure(key, msg) {
+    const now = performance.now();
+    if (this._sure && this._sure.key === key && now - this._sure.t < 4000) { this._sure = null; return true; }
+    this._sure = { key, t: now };
+    this.toast(`${msg} Clique de novo para confirmar.`, 'warn');
+    return false;
+  },
+  toast(text, kind = '', color) {
+    const box = $('toasts');
+    while (box.children.length > 3) box.firstChild.remove();
+    const d = document.createElement('div');
+    d.className = 'toast ' + kind; d.textContent = text; if (color) d.style.color = color;
+    box.appendChild(d);
+    setTimeout(() => d.classList.add('out'), 2800);
+    setTimeout(() => d.remove(), 3400);
+  },
+  bossBar(show, name) {
+    $('bossbar').classList.toggle('hidden', !show);
+    if (name) $('bb-name').textContent = name;
+  },
+  bossHp(f) {
+    const w = Math.max(0, f * 100).toFixed(1) + '%';
+    if (this._bh !== w) { this._bh = w; $('bb-fill').style.width = w; }
+  },
+  dialog(text) { $('dlg-text').textContent = text; $('dialog').classList.remove('hidden'); Sfx.play('ui'); },
+  closeDialog() { $('dialog').classList.add('hidden'); },
+  popup(o) {
+    $('pop-sub').textContent = o.sub || '';
+    $('pop-icon').textContent = o.icon || '';
+    $('pop-title').textContent = o.title || o.name || '';
+    $('pop-desc').textContent = o.desc || '';
+    $('pop-hint').textContent = S.auto ? 'Espaço / Enter para continuar · fecha sozinho em 8s' : 'Espaço / Enter para continuar';
+    $('popup').classList.remove('hidden');
+    this.popupT = 0;
+  },
+  closePopup() { $('popup').classList.add('hidden'); this.dirty = true; },
+  togglePause(on) {
+    $('pause').classList.toggle('hidden', !on);
+    Game.mode = on ? 'pause' : 'play';
+  },
+
+  // ---------- título ----------
+  showTitle() {
+    $('title').classList.remove('hidden');
+    let html = '';
+    for (const [id, c] of Object.entries(CLASSES)) {
+      const sv = readSave(id);
+      html += `<button class="t-cls ${id === CLS ? 'sel' : ''}" data-cls="${id}">
+        <canvas width="96" height="96" data-por="${id}"></canvas>
+        <b>${c.icon} ${c.name}</b><em>${c.tag}</em>
+        <small>${c.desc}</small>
+        <span class="t-save">${sv ? `Nível ${sv.level} · ◆ ${fmt(sv.frags)}` : 'Novo'}</span>
+      </button>`;
+    }
+    $('t-classes').innerHTML = html;
+    document.querySelectorAll('#t-classes canvas').forEach(cv => Art.portrait(cv.getContext('2d'), 96, cv.dataset.por));
+    const has = !!readSave();
+    $('t-continue').disabled = !has;
+    $('t-continue').textContent = has ? `Continuar com o ${Cls.def().name}` : 'Continuar';
+    $('t-continue').classList.toggle('gold', has);
+    $('t-new').classList.toggle('gold', !has);
+  },
+  drawPortraits() {
+    Art.portrait($('portrait').getContext('2d'), 44);
+    Art.portrait($('nav-portrait').getContext('2d'), 40);
+  },
+  titleConfirm() { this.startFromTitle(!!readSave()); },
+  startFromTitle(cont) {
+    Sfx.init();
+    $('title').classList.add('hidden');
+    this.drawPortraits(); this._res = null;
+    if (cont && readSave()) Game.continueGame(); else Game.newGame();
+  },
+};

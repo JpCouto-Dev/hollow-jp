@@ -1,0 +1,503 @@
+'use strict';
+// ============================================================
+//  Bot do modo AUTO: caça, coleta, cura e enfrenta chefes.
+//  Qualquer tecla de jogo devolve o controle ao jogador; o AUTO
+//  volta sozinho depois de alguns segundos sem comandos.
+// ============================================================
+const MANUAL_FRAMES = 60 * 12;
+
+// distância entre as bordas do chefe e do personagem
+const nearDistTo = (b, p) => Math.max(0, Math.abs(b.cx - p.cx) - (b.w + p.w) / 2, Math.abs(b.cy - p.cy) - (b.h + p.h) / 2) + 20;
+
+const Bot = {
+  manualT: 0,
+  c: { held: new Set(), hit: new Set() },
+  status: 'Caçando',
+  jumpT: 0, stuck: 0, lastX: 0, chaseT: 0, chaseId: null,
+  ignore: new Map(),
+  acc: { t: 0, frags: 0, xp: 0, room: null },
+
+  controlling() { return S.auto && this.manualT <= 0 && Game.mode === 'play'; },
+
+  onRoom() { this.ignore.clear(); this.stuck = 0; this.chaseT = 0; this.jumpT = 0; this.flushRate(true); },
+
+  // mede ganhos reais por hora em cada área (usado nos ganhos offline)
+  track(frags, xp) {
+    if (!this.controlling() || Game.arena || !HUNTS.includes(World.id)) return;
+    this.acc.frags += frags; this.acc.xp += xp;
+  },
+  flushRate(reset) {
+    const a = this.acc;
+    if (a.room && a.t >= 60) {
+      const fr = a.frags / a.t * 3600, xr = a.xp / a.t * 3600;
+      const old = S.rates[a.room];
+      S.rates[a.room] = old && old.t > 0
+        ? { frags: old.frags * .7 + fr * .3, xp: old.xp * .7 + xr * .3, t: old.t + a.t }
+        : { frags: fr, xp: xr, t: a.t };
+    }
+    if (reset || a.t >= 60) this.acc = { t: 0, frags: 0, xp: 0, room: World.id };
+  },
+
+  think() {
+    // jogador assumiu?
+    if (Input.anyGamePressed() || (this.manualT > 0 && Input.anyGameHeld())) {
+      if (S.auto && this.manualT <= 0) UI.toast('Controle manual · o AUTO volta após 12s sem comandos', 'info');
+      this.manualT = MANUAL_FRAMES;
+    }
+    if (this.manualT > 0) {
+      this.manualT--;
+      Input.virtual = null;
+      this.status = S.auto ? `Manual · AUTO em ${Math.ceil(this.manualT / 60)}s` : 'Manual';
+      if (this.manualT === 0 && S.auto) UI.toast('AUTO retomado', 'gold');
+      return;
+    }
+    if (!S.auto) { Input.virtual = null; this.status = 'Manual'; return; }
+
+    const c = this.c;
+    c.held.clear(); c.hit.clear();
+    Input.virtual = c;
+
+    if (!Game.arena && HUNTS.includes(World.id)) {
+      if (this.acc.room !== World.id) this.acc = { t: 0, frags: 0, xp: 0, room: World.id };
+      this.acc.t += 1 / 60;
+      if (this.acc.t >= 60) this.flushRate();
+    }
+
+    const p = Game.player;
+    if (p.state === 'rest') { c.hit.add('right'); return; }
+    if (p.state !== 'normal') { this.status = p.state === 'dead' ? 'Derrotado...' : 'Ferido'; return; }
+
+    const H = a => c.held.add(a);
+    const jump = (frames = 18) => {
+      if (p.onGround || p.coyote > 0) { c.hit.add('jump'); c.held.add('jump'); this.jumpT = frames; }
+    };
+    if (this.jumpT > 0) { H('jump'); this.jumpT--; }
+
+    const foes = Game.enemies.filter(e => !e.dead && !e.untargetable && !(e.state === 'sleep' && !e.isBoss));
+    let nearD = 1e9;
+    for (const e of foes) nearD = Math.min(nearD, Math.hypot(e.cx - p.cx, e.cy - p.cy));
+
+    // curar quando a vida estiver baixa e não houver perigo perto
+    const b = Game.boss && !Game.boss.dead ? Game.boss : null;
+    // contra chefe começa a curar mais cedo (60% da vida) para ter margem
+    const lowHp = p.hp <= Math.max(1, Math.floor(Stats.maxHp() * (b ? .6 : .45)));
+    const threats = Game.projectiles.some(pr => !pr.harmless && Math.abs((pr.x + pr.w / 2) - p.cx) < 90) ||
+      Game.projectiles.some(pr => pr.kind === 'zone');
+    let canHeal;
+    if (b) {
+      // só cura se a janela até o próximo ataque do chefe cobrir o tempo que falta da cura (50 quadros)
+      const need = Stats.healTime() + 4 - p.healT;
+      const minDist = (b.kind === 'raiz' || b.kind === 'colosso' || b.kind === 'tarasca') && (b.state === 'walk' || b.state === 'recover') ? 80 : 40;
+      const others = foes.filter(e => e !== b).reduce((m, e) => Math.min(m, Math.hypot(e.cx - p.cx, e.cy - p.cy)), 1e9);
+      canHeal = this.bossWindow(b) >= need && nearDistTo(b, p) > minDist && others > 70;
+    } else canHeal = nearD > 90 || (p.healT > 0 && nearD > 50);
+    if (lowHp && S.essence >= HEAL_COST && p.onGround && !threats && p.hp < Stats.maxHp() && canHeal) {
+      H('heal'); this.status = 'Curando'; return;
+    }
+
+    // esquivas (chefes)
+    if (this.dodge(p, H, jump)) { this.attackIfPossible(p, foes, H); return; }
+
+    // vida baixa com Essência: recua para abrir espaço e curar
+    // recuar de propósito só com a vida bem baixa (45%) e quando o chefe der uma brecha para curar
+    const veryLow = p.hp <= Math.max(1, Math.floor(Stats.maxHp() * .45));
+    if (veryLow && S.essence >= HEAL_COST && b && Math.abs(b.cx - p.cx) < 100 && this.bossWindow(b) >= 40) {
+      const away = p.cx < b.cx ? -1 : 1;
+      const room = away < 0 ? p.cx - 2 * T : (World.w - 2) * T - p.cx;
+      if (room > 40) { H(away < 0 ? 'left' : 'right'); this.status = 'Recuando para curar'; this.attackIfPossible(p, foes, H); return; }
+    }
+
+    // escolher alvo
+    let tgt = null, kind = 'idle';
+    const echo = Game.props.find(o => o.type === 'echo');
+    const now = Game.frame;
+    for (const [e, until] of this.ignore) if (until < now || e.dead) this.ignore.delete(e);
+
+    const candidates = foes.filter(e => !this.ignore.has(e) && this.reachable(p, e.cx, e.y + e.h));
+    if (echo && this.reachable(p, echo.x + 6, echo.y + 16)) { tgt = { x: echo.x + 6, y: echo.y + 8 }; kind = 'echo'; }
+    else if (candidates.length) {
+      let best = null, bs = 1e9;
+      for (const e of candidates) {
+        const s = Math.abs(e.cx - p.cx) + Math.abs(e.cy - p.cy) * 1.6 + (e.isBoss ? -200 : 0) + (e.rare ? -150 : 0);
+        if (s < bs) { bs = s; best = e; }
+      }
+      tgt = { x: best.cx, y: best.cy, e: best }; kind = 'enemy';
+    } else {
+      const coins = Game.pickups.filter(k => this.reachable(p, k.x, k.y + 4));
+      let best = null, bs = 1e9;
+      for (const k of coins) { const s = Math.hypot(k.x - p.cx, k.y - p.cy); if (s < bs) { bs = s; best = k; } }
+      if (best) { tgt = { x: best.x + 2, y: best.y + 2 }; kind = 'coin'; }
+      else {
+        const st = Game.props.find(o => o.type === 'stash' && this.reachable(p, o.x + 8, o.y + 16));
+        if (st) { tgt = { x: st.x + 8, y: st.y + 8 }; kind = 'stash'; }
+      }
+    }
+    if (!tgt) {
+      const sp = Game.spawnPoint;
+      tgt = { x: sp.x + 5, y: sp.y + 7 }; kind = 'idle';
+    }
+    this.status = kind === 'enemy' ? (tgt.e.isBoss ? `Lutando: ${tgt.e.def.name}` : `Caçando ${BESTIARY[tgt.e.kind].name}${tgt.e.rare ? ' ' + RARE_TYPES[tgt.e.rare].name + ' ' + RARE_TYPES[tgt.e.rare].icon : ''}`)
+      : kind === 'echo' ? 'Recuperando o eco' : kind === 'coin' ? 'Coletando fragmentos' : kind === 'stash' ? 'Coletando cristais' : 'Aguardando inimigos';
+
+    // perseguição longa demais = ignora esse alvo por um tempo
+    if (kind === 'enemy') {
+      if (this.chaseId !== tgt.e) { this.chaseId = tgt.e; this.chaseT = 0; }
+      if (++this.chaseT > 60 * 12 && !tgt.e.isBoss) { this.ignore.set(tgt.e, now + 60 * 10); this.chaseT = 0; }
+    }
+
+    const dx = tgt.x - p.cx, dy = tgt.y - p.cy;
+    let dir = Math.abs(dx) > 4 ? Math.sign(dx) : 0;
+
+    const rm = kind === 'enemy' && Cls.ranged() && Cls.canShoot() ? this.rangedMove(p, tgt.e, dx, dy, H, jump) : null;
+    if (rm !== null) dir = rm;
+    else if (kind === 'enemy') {
+      const e = tgt.e;
+      const gap = Math.abs(dx) - (e.w / 2 + p.w / 2);
+      if (e.isBoss && !e.ghost && Math.abs(dy) < 30) {
+        // chefes no chão: mantém distância de golpe sem encostar
+        if (gap < 6) {
+          const away = -Math.sign(dx) || 1;
+          const wallBehind = World.isSolid(Math.floor((p.cx + away * 14) / T), Math.floor((p.y + p.h - 1) / T));
+          if (wallBehind) { dir = -away; jump(20); } else dir = away;
+        } else if (gap > 15) dir = Math.sign(dx);
+        else { dir = 0; this.attackIfPossible(p, [e], H); }
+      } else if (this.attackIfPossible(p, [e], H)) dir = 0;
+      else if (e.isBoss && e.flier && e.state !== 'rest') {
+        // Rainha voando: não pula no corpo dela e fica fora da coluna de esporos (50–90 px),
+        // esperando ela pousar para descansar
+        const adx = Math.abs(dx);
+        let away = -Math.sign(dx) || 1;
+        const room = away < 0 ? p.cx - 2 * T : (World.w - 2) * T - p.cx;
+        if (room < 20) away = -away; // encurralado: passa por baixo para o outro lado
+        dir = adx < 50 ? away : adx > 90 ? Math.sign(dx) : 0;
+        // as filhas perseguem o personagem: acerta as que chegarem ao alcance
+        const kids = Game.enemies.filter(m => m.minion && !m.dead);
+        if (kids.length) {
+          // com filhas vivas não dá para curar: vai atrás da mais próxima e derruba
+          const k = kids.reduce((a, m) => Math.abs(m.cx - p.cx) < Math.abs(a.cx - p.cx) ? m : a);
+          if (this.attackIfPossible(p, kids, H)) dir = adx < 40 ? away : 0;
+          else if (adx >= 40 && Math.abs(k.cx - p.cx) > 12) dir = Math.sign(k.cx - p.cx);
+          if (k.cy < p.y - 10 && Math.abs(k.cx - p.cx) < 20 && p.onGround) jump(12);
+        }
+      } else {
+        const above = dy < -18, close = Math.abs(dx) < 18 + e.w / 2;
+        // fica a uma distância de golpe, sem encostar
+        if (Math.abs(dx) < 10 + e.w / 2 && !above) dir = 0;
+        if (above && close && dy > -110 && p.onGround) jump(20);
+        // pulo duplo para alcançar alvos altos
+        if (above && !e.isBoss && !p.onGround && S.abilities.double && p.canDouble && p.vy > -1 && dy < -30) { c.hit.add('jump'); c.held.add('jump'); this.jumpT = 14; }
+      }
+    } else if (kind === 'idle' && Math.abs(dx) < 10) dir = 0;
+
+    // descer de galhos
+    if (dy > 28 && p.onGround && p.standingOnOneWay() && Math.abs(dx) < 80) { H('down'); c.hit.add('jump'); }
+
+    // no ar sobre espinhos: nunca para no meio do salto
+    if (!p.onGround && this.spikesBelow(p)) {
+      const pref = dir || this.lastDir || 1;
+      for (const d of [pref, 0, -pref]) if (this.landsSafe(p, d)) { dir = d; break; }
+      if (dir === 0) { /* parado no ar: mantém */ }
+    }
+    // não volta a andar para dentro de um tremor que ainda está no chão
+    if (dir !== 0) for (const z of Game.projectiles) {
+      if (z.kind !== 'zone' || z.dead) continue;
+      const zd = z.x + z.w / 2 - p.cx;
+      if (Math.sign(zd) === dir && Math.abs(zd) < z.w / 2 + 34) { dir = 0; break; }
+    }
+    if (dir !== 0) this.lastDir = dir;
+
+    if (dir !== 0) {
+      H(dir > 0 ? 'right' : 'left');
+      this.navigate(p, dir, dx, dy, kind, jump, H);
+    }
+
+    // preso?
+    if (dir !== 0 && Math.abs(p.x - this.lastX) < .3 && p.kbT === 0 && p.healT === 0) this.stuck++;
+    else this.stuck = Math.max(0, this.stuck - 2);
+    this.lastX = p.x;
+    if (this.stuck === 40 || this.stuck === 100) jump(20);
+    if (this.stuck > 220 && kind === 'enemy' && !tgt.e.isBoss) { this.ignore.set(tgt.e, now + 600); this.stuck = 0; }
+    if (this.stuck > 420) { this.stuck = 0; Game.recall(); }
+
+    if (!(kind === 'enemy')) this.attackIfPossible(p, foes, H);
+  },
+
+  // ataca se algum golpe (frente, costas, cima, baixo) alcançar um inimigo
+  // quantos quadros faltam (estimativa conservadora) até o chefe conseguir acertar de novo
+  bossWindow(b) {
+    const t = b.t, ph2 = b.ph2, AIR = 26; // tempo mínimo de voo de um salto
+    if (b.state === 'sleep' || b.state === 'roar') return 999;
+    if (b.kind === 'guardiao') {
+      const idle = ph2 ? 26 : 44;
+      if (b.state === 'stun') return (ph2 ? 30 : 50) - t + idle + AIR;
+      if (b.state === 'recover') return ph2 ? (18 - t) + AIR : (30 - t) + idle + AIR;
+      if (b.state === 'idle') return idle - t + AIR;
+      return 0;
+    }
+    if (b.kind === 'grilo') {
+      const idle = ph2 ? 24 : 40;
+      if (b.state === 'stun') return (ph2 ? 28 : 46) - t + idle + AIR;
+      if (b.state === 'recover') return ph2 ? (18 - t) + AIR : (30 - t) + idle + AIR;
+      if (b.state === 'idle') return idle - t + AIR;
+      if (b.state === 'summon') return 44 - t + idle;
+      return 0;
+    }
+    if (b.flier && b.cfg) {
+      const hover = b.c('hover'), tele = b.c('tele');
+      if (b.state === 'rest') return b.c('rest') - t + 40 + hover + tele;
+      if (b.state === 'rise') return 30 + hover + tele;
+      if (b.state === 'hover') return hover - t + tele;
+      return 0;
+    }
+    if (b.kind === 'tarasca') {
+      const walk = ph2 ? 40 : 56, rec = ph2 ? 22 : 34;
+      if (b.state === 'stun') return (ph2 ? 34 : 50) - t + rec + walk + 20;
+      if (b.state === 'recover') return rec - t + walk + 20;
+      if (b.state === 'walk') return walk - t + 20;
+      return 0;
+    }
+    if (b.kind === 'colosso') {
+      const walk = ph2 ? 44 : 60;
+      if (b.state === 'recover') return (ph2 ? 22 : 36) - t + walk + 20;
+      if (b.state === 'walk') return walk - t + 20;
+      return 0;
+    }
+    if (b.kind === 'rainha') {
+      const hover = ph2 ? 70 : 100, tele = ph2 ? 22 : 32;
+      if (b.state === 'rest') return (ph2 ? 40 : 60) - t + 40 + hover + tele;
+      if (b.state === 'rise') return 30 + hover + tele;
+      if (b.state === 'hover') return hover - t + tele;
+      return 0;
+    }
+    if (b.kind === 'raiz') {
+      const walk = ph2 ? 50 : 70;
+      if (b.state === 'recover') return (ph2 ? 24 : 40) - t + walk + 24;
+      if (b.state === 'walk') return walk - t + 24;
+      return 0;
+    }
+    return 0;
+  },
+
+  attackIfPossible(p, foes, H) {
+    if (p.atkCD > 0 || p.dashT) return false;
+    if (Cls.ranged() && Cls.canShoot()) return this.shootIfPossible(p, foes, H);
+    // golpe para frente empurra para trás: não ataca de costas para espinhos
+    const risky = f => { const bx = f > 0 ? p.x - 22 : p.x + p.w + 22; const foot = Math.floor((p.y + p.h - 1) / T);
+      for (let ty = foot; ty <= foot + 4; ty++) if (World.at(Math.floor(bx / T), ty) === '^' || World.at(Math.floor((p.x + (f > 0 ? -8 : p.w + 8)) / T), ty) === '^') return true; return false; };
+    for (const e of foes) {
+      if (e.dead || e.untargetable) continue;
+      const eb = { x: e.x - 2 + e.vx * 3, y: e.y - 2 + e.vy * 3, w: e.w + 4, h: e.h + 4 };
+      // segura só a direção do golpe (o golpe novo vira o personagem para o lado segurado)
+      const aim = f => { this.c.held.delete('left'); this.c.held.delete('right'); H(f > 0 ? 'right' : 'left'); this.c.hit.add('attack'); return true; };
+      // em cima do inimigo: golpe para baixo primeiro (sem ficar virando de um lado para o outro)
+      if (!p.onGround && p.y + p.h <= e.y + 8 && overlap(p.boxFor('down'), eb)) { this.c.held.delete('left'); this.c.held.delete('right'); H('down'); this.c.hit.add('attack'); return true; }
+      const ahead = Math.abs(e.cx - p.cx) < 8 ? p.facing : Math.sign(e.cx - p.cx);
+      if (overlap(p.boxFor('fwd', ahead), eb) && !risky(ahead)) return aim(ahead);
+      if (overlap(p.boxFor('fwd', -ahead), eb) && !risky(-ahead)) return aim(-ahead);
+      if (overlap(p.boxFor('up'), eb)) { H('up'); this.c.hit.add('attack'); return true; }
+      if (!p.onGround && overlap(p.boxFor('down'), eb)) { H('down'); this.c.hit.add('attack'); return true; }
+    }
+    return false;
+  },
+
+  // Arqueiro/Mago: atira no inimigo mais próximo em linha (sem virar no meio de uma esquiva)
+  shootIfPossible(p, foes, H) {
+    const t = Cls.target(p, foes);
+    if (!t) return false;
+    const c = this.c, horiz = c.held.has('left') ? -1 : c.held.has('right') ? 1 : 0;
+    if (t.up) { H('up'); c.hit.add('attack'); return true; }
+    if (horiz && horiz !== t.dir) return false;
+    H(t.dir > 0 ? 'right' : 'left'); c.hit.add('attack'); return true;
+  },
+  // posição para quem ataca de longe: retorna a direção de movimento (ou null = usar a lógica normal)
+  rangedMove(p, e, dx, dy, H, jump) {
+    const adx = Math.abs(dx), gap = adx - (e.w / 2 + p.w / 2);
+    const lined = !!Cls.target(p, [e]);
+    if (e.isBoss) {
+      let dir;
+      if (e.flier && e.state !== 'rest') {
+        let away = -Math.sign(dx) || 1;
+        const room = away < 0 ? p.cx - 2 * T : (World.w - 2) * T - p.cx;
+        if (room < 20) away = -away;
+        dir = adx < 50 ? away : adx > 120 ? Math.sign(dx) : 0;
+      } else {
+        const away = -Math.sign(dx) || 1;
+        const wallBehind = World.isSolid(Math.floor((p.cx + away * 14) / T), Math.floor((p.y + p.h - 1) / T));
+        if (gap < 46) { if (wallBehind) { dir = -away; if (gap < 20) jump(20); } else dir = away; }
+        else if (gap > 140 || !lined) dir = Math.sign(dx);
+        else dir = 0;
+      }
+      if (this.attackIfPossible(p, Game.enemies.filter(m => !m.dead), H)) return 0;
+      return dir;
+    }
+    if (this.attackIfPossible(p, [e], H)) return 0;
+    if (lined) return 0; // em linha: espera a recarga parado
+    return null;
+  },
+
+  // pula paredes, buracos e espinhos no caminho
+  navigate(p, dir, dx, dy, kind, jump) {
+    const foot = Math.floor((p.y + p.h - 1) / T);
+    const ahead = Math.floor((dir > 0 ? p.x + p.w + 5 : p.x - 5) / T);
+    if (p.onGround) {
+      const wall = World.isSolid(ahead, foot) || World.isSolid(ahead, foot - 1);
+      const gap = !World.isSolid(ahead, foot + 1) && !World.isOneWay(ahead, foot + 1);
+      let spikes = false;
+      for (let k = 0; k < 3; k++) {
+        const sx = Math.floor((dir > 0 ? p.x + p.w + 2 + k * 8 : p.x - 2 - k * 8) / T);
+        if (World.at(sx, foot) === '^' || World.at(sx, foot + 1) === '^') spikes = true;
+      }
+      const targetBelow = dy > 20;
+      const targetAbove = dy < -28 && Math.abs(dx) < 60 && kind !== 'enemy';
+      if (wall || spikes || (gap && !targetBelow) || targetAbove) jump(20);
+    } else {
+      // no ar perto de espinhos: se a queda já é segura, não faz nada;
+      // senão usa o pulo duplo; o dash só se ele garantir a travessia
+      let danger = false;
+      for (let k = 0; k < 6; k++) {
+        const sx = Math.floor((p.cx + dir * k * 12) / T);
+        for (let ty = foot; ty <= foot + 4; ty++) if (World.at(sx, ty) === '^') danger = true;
+      }
+      if (!danger || this.landsSafe(p, dir)) return;
+      if (S.abilities.double && p.canDouble && p.vy > -1) { this.c.hit.add('jump'); this.c.held.add('jump'); this.jumpT = 14; return; }
+      if (S.abilities.dash && p.airDash && p.dashCD === 0 && p.vy > -1) {
+        const after = { x: p.x + dir * DASH_SPD * DASH_T, y: p.y, vy: 0, w: p.w, h: p.h };
+        if (this.landsSafe(after, dir)) this.c.hit.add('dash');
+      }
+    }
+  },
+
+  // simula o resto do salto andando na direção d e diz se cai longe dos espinhos
+  landsSafe(p, d) {
+    let x = p.x, y = p.y, vy = p.vy;
+    for (let i = 0; i < 90; i++) {
+      vy = Math.min(vy + GRAV, MAXFALL);
+      const nx = x + d * RUN;
+      const tx0 = Math.floor(nx / T), tx1 = Math.floor((nx + p.w - .01) / T), ty = Math.floor((y + p.h / 2) / T);
+      if (!World.isSolid(tx0, ty) && !World.isSolid(tx1, ty)) x = nx;
+      y += vy;
+      const fy = Math.floor((y + p.h - .01) / T);
+      const a = Math.floor(x / T), b = Math.floor((x + p.w - .01) / T);
+      for (let tx = Math.floor((x - 4) / T); tx <= Math.floor((x + p.w + 4) / T); tx++) if (World.at(tx, fy) === '^' && (y + p.h) > fy * T + 4) return false;
+      for (let tx = a; tx <= b; tx++) if (vy > 0 && (World.isSolid(tx, fy) || World.isOneWay(tx, fy))) return true;
+    }
+    return true;
+  },
+
+  spikesBelow(p) {
+    const foot = Math.floor((p.y + p.h - 1) / T);
+    for (const x of [p.x - 6, p.cx, p.x + p.w + 6]) {
+      const tx = Math.floor(x / T);
+      for (let ty = foot; ty <= foot + 5; ty++) {
+        const t = World.at(tx, ty);
+        if (t === '^') return true;
+        if (t === '#') break;
+      }
+    }
+    return false;
+  },
+
+  // evita alvos do outro lado de fileiras de espinhos largas demais sem dash
+  reachable(p, tx, ty) {
+    if (S.abilities.dash) return true;
+    const foot = Math.floor((p.y + p.h - 1) / T);
+    const x0 = Math.floor(Math.min(p.cx, tx) / T), x1 = Math.floor(Math.max(p.cx, tx) / T);
+    for (let ty2 = foot; ty2 <= foot + 2; ty2++) {
+      let run = 0;
+      for (let x = x0; x <= x1; x++) {
+        if (World.at(x, ty2) === '^') { if (++run >= 5) return false; } else run = 0;
+      }
+    }
+    return true;
+  },
+
+  // esquivas de ataques de chefes; retorna true se assumiu o movimento
+  dodge(p, H, jump) {
+    const b = Game.boss;
+    // Rainha: no aviso (tele) escolhe UMA direção, a com mais espaço, e mantém até o fim do mergulho.
+    // Ela trava o alvo onde o personagem está no fim do aviso, então quem continua correndo escapa.
+    if (b && !b.dead && b.flier && (b.state === 'tele' || b.state === 'swoop')) {
+      if (this.qDir == null) {
+        const left = p.cx - 2 * T, right = (World.w - 2) * T - p.cx;
+        this.qDir = right > left ? 1 : -1;
+      }
+      H(this.qDir > 0 ? 'right' : 'left'); this.jumpT = 0; return true;
+    } else this.qDir = null;
+    // muralha de raízes: nasce colada no corpo da Raiz; pula logo antes de ela subir e deixa passar por baixo
+    if (b && !b.dead && b.state === 'slamWind') {
+      const gap = Math.abs(b.cx - p.cx) - (b.w + p.w) / 2;
+      if (gap < 40) {
+        if (b.t >= (b.kind === 'colosso' || b.kind === 'tarasca' ? 19 : 17) && p.onGround) jump(20);
+        return true;
+      }
+    }
+    // salto do Guardião: prevê onde ele cai e sai da área (ou passa por baixo se estiver encurralado)
+    if (b && !b.dead && b.state === 'leap') {
+      const landX = b.cx + b.vx * 18;
+      let away = p.cx < landX ? -1 : 1;
+      const room = away < 0 ? p.cx - 2 * T : (World.w - 2) * T - p.cx;
+      if (room < 36) away = -away;
+      if (Math.abs(landX - p.cx) < 80) {
+        this.jumpT = 0;
+        H(away > 0 ? 'right' : 'left');
+        return true;
+      }
+    }
+    for (const pr of Game.projectiles) {
+      if (pr.dead) continue;
+      const pcx = pr.x + pr.w / 2, dx = pcx - p.cx;
+      if (pr.kind === 'wave' && Math.sign(pr.vx) === -Math.sign(dx)) {
+        // onda vindo: espera parado e pula na hora certa (considera a velocidade de aproximação)
+        const gap = Math.abs(dx) - (pr.w + p.w) / 2;
+        const above = pr.y + pr.h < p.y + p.h - 6; // onda numa plataforma acima: passa por cima, não pule
+        if (above && gap < 50 && gap > -12) { this.jumpT = 0; return true; }
+        if (!above && gap < 70 && gap > -4) {
+          if (p.onGround && gap < Math.abs(pr.vx) * 7 + 4) jump(20);
+          return true;
+        }
+      }
+      if ((pr.kind === 'spore' || pr.kind === 'thorn') && pr.y < p.y && pr.y > p.y - 90 && Math.abs(dx) < 16) {
+        H(dx > 0 ? 'left' : 'right'); return true;
+      }
+      // margem maior depois que já começou a fugir deste tremor (evita o vai-e-vem na borda)
+      if (pr.kind === 'zone' && Math.abs(dx) < pr.w / 2 + (this.zoneRef === pr ? 26 : 10)) {
+        // corre para o lado com mais espaço
+        const left = p.cx - 2 * T, right = (World.w - 2) * T - p.cx;
+        // decide o lado uma vez por tremor (antes recalculava a cada quadro e ficava indo e voltando)
+        if (this.zoneRef !== pr) { this.zoneRef = pr; this.zoneAway = null; }
+        let away = this.zoneAway || ((pr.locked || pr.active) ? (dx > 0 ? -1 : 1) : (right > left ? 1 : -1));
+        // chefe de corpo presente (Colosso): nunca foge do tremor correndo para dentro dele
+        if (b && !b.dead && !b.noContact && !b.ghost) {
+          const bd = b.cx - p.cx;
+          if (Math.sign(bd) === away && Math.abs(bd) < b.w / 2 + 60) {
+            const room = -away < 0 ? p.cx - 2 * T : (World.w - 2) * T - p.cx;
+            if (room > 30) away = -away;
+            else if (!p.onGround && S.abilities.double && p.canDouble && p.vy > 0) { this.c.hit.add('jump'); H('jump'); this.jumpT = 14; }
+            else if (p.onGround && Math.abs(bd) < b.w / 2 + 30) jump(20);
+          }
+        }
+        this.zoneAway = away;
+        H(away > 0 ? 'right' : 'left');
+        if (p.onGround && World.isSolid(Math.floor((p.cx + away * 12) / T), Math.floor((p.y + p.h - 1) / T))) jump(20);
+        return true;
+      }
+    }
+    if (b && !b.dead) {
+      const dx = b.cx - p.cx;
+      if (b.state === 'charge' && Math.sign(b.vx) === -Math.sign(dx)) {
+        // investida: espera e pula quando ele estiver perto (antes pulava cedo demais e caía na frente)
+        const gap = Math.abs(dx) - (b.w + p.w) / 2;
+        if (b.y + b.h < p.y + p.h - 6) { if (gap < 60) { this.jumpT = 0; return true; } } // investida numa plataforma acima
+        else if (gap < 140) {
+          if (p.onGround && gap < Math.abs(b.vx) * 9 + 6) jump(20);
+          if (!p.onGround && S.abilities.double && p.canDouble && p.vy > 0) { this.c.hit.add('jump'); H('jump'); this.jumpT = 14; }
+          return true;
+        }
+      }
+      if (b.state === 'windup' && Math.abs(dx) < 50) { H(dx > 0 ? 'left' : 'right'); return true; }
+      // (salto tratado no início)
+      if (b.state === 'emerge' && Math.abs(dx) < 44) { H(dx > 0 ? 'left' : 'right'); return true; }
+    }
+    return false;
+  },
+};

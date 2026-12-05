@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hollow JP · v0.2 idle</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- barra de título estilo cliente -->
+    <header id="titlebar">
+      <span class="dot"></span>
+      <b>Hollow JP</b>
+      <span class="ver">v0.2</span>
+      <span class="sep"></span>
+      <span id="tb-area">—</span>
+      <span class="grow"></span>
+      <span id="fps" class="muted">-- FPS</span>
+      <button class="tb-btn" id="tb-mute" title="Som">🔊</button>
+      <button class="tb-btn" id="tb-menu" title="Menu (Esc)">Menu</button>
+    </header>
+
+    <main id="stage">
+      <canvas id="game"></canvas>
+
+      <!-- barra de navegação superior -->
+      <nav id="navbar">
+        <button class="nav-avatar" data-panel="p-perfil" title="Perfil"><canvas id="nav-portrait" width="40" height="40"></canvas><em id="nav-lv" class="badge lv">1</em><span>Perfil</span></button>
+        <button class="nav-auto" id="nav-auto" title="Modo automático (T)"><i>⟳</i><span>AUTO</span><small id="nav-auto-sub">Ligado</small></button>
+        <div class="nav-speed" id="nav-speed" title="Velocidade do jogo">
+          <small>VELOCIDADE</small>
+          <div><button data-speed="1">1x</button><button data-speed="2">2x</button><button data-speed="3">3x</button><button data-speed="5">5x</button></div>
+        </div>
+        <!-- DEV/TESTE: botão temporário para subir de nível (remover depois) -->
+        <div class="nav-speed nav-dev" id="nav-dev" title="TESTE: subir de nível na hora">
+          <small>TESTE · NÍVEL</small>
+          <div><button data-lv="1">+1</button><button data-lv="5">+5</button><button data-lv="10">+10</button></div>
+        </div>
+        <button class="nav-btn" data-panel="p-hunts" title="Áreas de caça"><i>🌲</i><span>Hunts</span></button>
+        <button class="nav-btn" data-panel="p-bosses" title="Chefes semanais"><i>💀</i><span>Bosses</span></button>
+        <button class="nav-btn" data-panel="p-loja" title="Loja: flechas e cargas de magia"><i>🛒</i><span>Loja</span></button>
+        <button class="nav-btn" data-panel="p-forja" title="Forja: melhorar equipamentos"><i>⚒️</i><span>Forja</span></button>
+        <button class="nav-btn" data-panel="p-equip" title="Equipamento (E)"><i>⚔️</i><span>Equip.</span><em id="nav-gear-count" class="badge">0</em></button>
+        <button class="nav-btn" data-panel="p-tarefas" title="Tarefas diárias e desafios (L)"><i>📜</i><span>Tarefas</span><em id="nav-quest-count" class="badge attr">0</em></button>
+        <button class="nav-btn" data-panel="p-status" title="Status (U)"><i>📈</i><span>Status</span><em id="nav-attr-count" class="badge attr">0</em></button>
+        <button class="nav-btn" data-panel="p-mochila" title="Mochila (I)"><i>🎒</i><span>Mochila</span><em id="nav-bag-count" class="badge">0</em></button>
+        <button class="nav-btn" data-panel="p-mapa" title="Mapa (M)"><i>🗺️</i><span>Mapa</span></button>
+        <button class="nav-btn" data-panel="p-registro" title="Registro"><i>📊</i><span>Analyzer</span></button>
+        <button class="nav-btn" data-panel="p-bestiario" title="Bestiário"><i>📖</i><span>Bestiário</span></button>
+        <button class="nav-btn" data-action="menu" title="Menu (Esc)"><i>⚙️</i><span>Menu</span></button>
+      </nav>
+
+      <div id="area-pill"></div>
+      <div id="toasts"></div>
+
+      <!-- PERFIL -->
+      <section class="panel" id="p-perfil" data-pos="left:10px;top:10px">
+        <div class="ph"><span class="pico">✦</span><div class="ptitle"><small>HOLLOW JP</small>PERFIL</div>
+          <div class="pbtns"><button data-act="lock" title="Travar">🔓</button><button data-act="min" title="Minimizar">▭</button><button data-act="close" title="Fechar">✕</button></div></div>
+        <div class="pb">
+          <div class="hero">
+            <canvas id="portrait" width="44" height="44"></canvas>
+            <div class="hero-info">
+              <div class="hero-name"><span id="pf-cls">Andarilho</span> <span class="lv" id="pf-lv">Nv 1</span></div>
+              <div class="masks" id="pf-masks"></div>
+              <div class="bar-label"><span id="pf-xp-pct">XP · 0%</span><span id="pf-xp-txt">0 / 25</span></div>
+              <div class="bar xp"><div id="pf-xp"></div></div>
+              <div class="bar-label" style="margin-top:4px"><span>Essência</span><span id="pf-ess-txt">0 / 99</span></div>
+              <div class="bar ess"><div id="pf-ess"></div><i class="mark" style="left:33.3%"></i><i class="mark" style="left:66.6%"></i></div>
+            </div>
+          </div>
+          <div class="cls-res" id="pf-res"></div>
+          <div class="tf-box" id="pf-tf"></div>
+          <div class="chips" id="pf-chips"></div>
+          <div class="pfoot"><span class="bot-tag" id="pf-bot-tag">Bot</span> <b id="pf-bot">Caçando</b><span class="grow"></span><span class="frag">◆ <b id="pf-frags">0</b></span><span class="frag gold-frag" title="Fragmentos Dourados">✦ <b id="pf-gold">0</b></span></div>
+        </div>
+      </section>
+
+      <!-- MAPA -->
+      <section class="panel" id="p-mapa" data-pos="right:10px;top:10px">
+        <div class="ph"><span class="pico">🗺</span><div class="ptitle"><small>HOLLOW JP</small>MAPA</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="min">▭</button><button data-act="close">✕</button></div></div>
+        <div class="pb">
+          <canvas id="minimap" width="300" height="150"></canvas>
+          <div class="map-legend"><span><i class="lg you"></i>Você</span><span><i class="lg bench"></i>Banco</span><span><i class="lg echo"></i>Eco</span></div>
+        </div>
+      </section>
+
+      <!-- ANALYZER / REGISTRO -->
+      <section class="panel" id="p-registro" data-pos="left:10px;bottom:10px">
+        <div class="ph"><span class="pico">📊</span><div class="ptitle">ANALYZER</div>
+          <span class="ptimer">⏱ <b id="rg-time">00:00:00</b></span>
+          <div class="pbtns"><button data-act="reset" title="Zerar sessão">↻</button><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb">
+          <div class="rg-main">
+            <div class="rg-area" id="rg-area">CLAREIRA MUSGOSA</div>
+            <div class="rg-rate"><b id="rg-rate">0</b><small>/h</small><div class="muted">Fragmentos por hora</div></div>
+          </div>
+          <div class="rg-grid">
+            <div><small>XP por hora</small><b id="rg-xph">0</b></div>
+            <div><small>Abates</small><b id="rg-kills">0</b></div>
+            <div><small>Mortes</small><b id="rg-deaths">0</b></div>
+            <div><small>Dano</small><b id="rg-dmg">0</b></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MOCHILA -->
+      <section class="panel" id="p-mochila" data-pos="right:10px;bottom:10px">
+        <div class="ph"><span class="pico">🎒</span><div class="ptitle">Mochila · <span id="bag-count">0</span></div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="min">▭</button><button data-act="close">✕</button></div></div>
+        <div class="pb">
+          <div class="bag-top" id="bag-abilities"></div>
+          <div class="bag-grid" id="bag-grid"></div>
+        </div>
+      </section>
+
+      <!-- HUNTS -->
+      <section class="panel" id="p-hunts" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">🌲</span><div class="ptitle"><small>HOLLOW JP</small>HUNTS</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb"><div class="hint">Escolha onde o Andarilho vai caçar. Áreas mais difíceis rendem mais.</div><label class="check"><input type="checkbox" id="autoadvance"> Avançar sozinho para a melhor área liberada</label><div id="hunt-pin" class="hint"></div><div id="hunt-list"></div></div>
+      </section>
+
+      <!-- BOSSES -->
+      <section class="panel" id="p-bosses" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">💀</span><div class="ptitle"><small>SEMANAIS</small>BOSSES</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb"><div class="hint">Cada chefe pode ser enfrentado <b>1 vez por semana em cada dificuldade</b>. Vencer no Fácil libera o Difícil; vencer no Difícil libera o Extreme. O modo AUTO luta por você, ou assuma o controle!</div><div id="boss-list"></div></div>
+      </section>
+
+      <!-- EQUIPAMENTO -->
+      <section class="panel" id="p-equip" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">⚔</span><div class="ptitle"><small>ARMAS &amp; ARMADURAS</small>EQUIPAMENTO</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb">
+          <div class="eq-opts">
+            <label class="check"><input type="checkbox" id="autoequip"> Equipar sozinho o que for melhor</label>
+            <label class="check">Vender sozinho: <select id="autosell"><option value="-1">nada</option><option value="0">Comuns</option><option value="1">até Raras</option><option value="2">até Super Raras</option></select></label>
+          </div>
+          <div id="eq-slots"></div>
+          <div id="eq-total" class="u-stats"></div>
+          <div class="q-sec">Mochila de equipamentos <small id="eq-bagcount"></small></div>
+          <div class="eq-actions"><button class="sbtn" data-gact="best">Equipar os melhores</button><button class="sbtn warn" data-gact="sell0">Vender Comuns</button><button class="sbtn warn" data-gact="sell1">Vender até Raras</button></div>
+          <div id="eq-bag"></div>
+          <div id="eq-detail"></div>
+        </div>
+      </section>
+
+      <!-- TAREFAS -->
+      <section class="panel" id="p-tarefas" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">📜</span><div class="ptitle"><small>DIÁRIAS &amp; DESAFIOS</small>TAREFAS</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb">
+          <div class="q-gold">✦ Fragmentos Dourados: <b id="q-gold">0</b><small>Caem das criaturas raras: ✨ Dourada (+3) e 🌌 Celestial (+30). Use no Perfil: 10 para a Transformação Dourada (dano x2 por 5 min), 20 para a Azul (dano x4 por 3 min), 40 para o Instinto Superior (dano x10 por 1 min) ou 100 para o Instinto Superior + Kaioken (dano x20 por 2 min).</small></div>
+          <label class="check"><input type="checkbox" id="autoclaim"> Resgatar recompensas automaticamente</label>
+          <div id="quest-list"></div>
+        </div>
+      </section>
+
+      <!-- FORJA -->
+      <section class="panel" id="p-status" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">📈</span><div class="ptitle"><small>ATRIBUTOS</small>STATUS</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb">
+          <div class="st-head">
+            <div>Fragmentos <b>◆ <span id="st-points">0</span></b><small>Use fragmentos para subir os atributos · Shift+clique = até +5</small></div>
+          </div>
+          <label class="check"><input type="checkbox" id="attrauto"> Comprar Status automaticamente</label>
+          <div id="status-list"></div>
+        </div>
+      </section>
+      <section class="panel" id="p-loja" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">🛒</span><div class="ptitle"><small>SUPRIMENTOS</small>LOJA</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb"><div id="shop-list"></div></div>
+      </section>
+      <section class="panel" id="p-forja" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">⚒</span><div class="ptitle"><small>MELHORAR EQUIPAMENTOS</small>FORJA</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb">
+          <label class="check"><input type="checkbox" id="autobuy"> Melhorar equipamentos automaticamente</label>
+          <div id="forja-list"></div>
+        </div>
+      </section>
+
+      <!-- BESTIÁRIO -->
+      <section class="panel" id="p-bestiario" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">📖</span><div class="ptitle"><small>HOLLOW JP</small>BESTIÁRIO</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb" id="bestiary-list"></div>
+      </section>
+
+      <!-- barra do chefe -->
+      <div id="bossbar" class="hidden"><div class="bb-name" id="bb-name"></div><div class="bb-bar"><div id="bb-fill"></div></div></div>
+
+      <!-- caixas de diálogo -->
+      <div id="dialog" class="hidden"><div class="dlg-box"><div id="dlg-text"></div><div class="dlg-hint">↑ / Espaço / Enter para fechar</div></div></div>
+      <div id="popup" class="hidden"><div class="pop-box"><div class="pop-sub" id="pop-sub"></div><div class="pop-icon" id="pop-icon"></div><div class="pop-title" id="pop-title"></div><div class="pop-desc" id="pop-desc"></div><div class="dlg-hint" id="pop-hint"></div></div></div>
+
+      <!-- pausa -->
+      <div id="pause" class="overlay hidden">
+        <div class="menu-box">
+          <h2>Pausado</h2>
+          <button class="mbtn" data-m="resume">Continuar</button>
+          <button class="mbtn" data-m="layout">Restaurar painéis</button>
+          <button class="mbtn" data-m="switch">Trocar personagem</button>
+          <button class="mbtn" data-m="newgame">Novo jogo</button>
+          <div class="controls" id="pause-controls"></div>
+        </div>
+      </div>
+
+      <!-- tela de título -->
+      <div id="title" class="overlay">
+        <div class="title-box">
+          <div class="logo">HOLLOW <span>JP</span></div>
+          <div class="sub">versão 0.2 idle</div>
+          <div class="t-pick">Escolha seu personagem</div>
+          <div class="t-classes" id="t-classes"></div>
+          <div class="title-btns">
+            <button class="mbtn gold" id="t-continue">Continuar</button>
+            <button class="mbtn" id="t-new">Novo jogo</button>
+          </div>
+          <div class="controls" id="title-controls"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/input.js"></script>
+  <script src="js/classes.js"></script>
+  <script src="js/rooms.js"></script>
+  <script src="js/gear.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/bosses.js"></script>
+  <script src="js/quests.js"></script>
+  <script src="js/bot.js"></script>
+</body>
+</html>
