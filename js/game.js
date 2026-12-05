@@ -77,7 +77,7 @@ const Stats = {
   attrCost(a) { return Math.floor(a.base * Math.pow(a.mult, this.attr(a.id))); },
   attrMaxed(a) { return a.max !== undefined && this.attr(a.id) >= a.max; },
   maxHp() { return 5 + this.attr('vit') + (S.items.coracao ? 1 : 0) + (S.items.ambar ? 1 : 0) + (S.items.escama ? 1 : 0) + Gear.sum('hp'); },
-  dmg() { return Math.floor((6 + this.attr('for') * 2 + Math.floor(S.level * 0.8) + Gear.sum('dmg')) * (S.items.ambar ? 1.1 : 1) * Transform.mult()); },
+  dmg() { return Math.floor((6 + this.attr('for') * 2 + Math.floor(S.level * 0.8) + Gear.sum('dmg')) * (S.items.ambar ? 1.1 : 1) * (1 + Rings.dmgBonus()) * Transform.mult()); },
   crit() { return Math.min(.75, this.attr('pre') * .01 + (S.items.ferrao ? .05 : 0) + Gear.sum('crit') / 100); },
   block() { return Math.min(.5, Gear.sum('block') / 100); },
   healTime() { return Math.round(50 * (1 - Math.min(.6, this.attr('esp') * .02 + Gear.sum('heal') / 100))); },
@@ -987,6 +987,7 @@ const Game = {
     const dmg = Math.max(1, Math.round((base + Math.floor(Math.random() * 3) - 1) * mult)) * (crit ? 2 : 1);
     const dir = o.dir !== undefined ? o.dir : p.atkDir === 'fwd' ? p.facing : Math.sign(e.cx - p.cx) || p.facing;
     e.hurt(dmg, dir);
+    Rings.onHit(e, dmg, o);
     S.stats.damage += dmg; S.stats.hits++; Session.damage += dmg;
     if (!o.noSoul) S.essence = Math.min(99, S.essence + (o.ranged && CLS === 'mago' ? Math.round(Stats.soul() / 2) : Stats.soul()));
     FX.num(e.cx + (Math.random() - .5) * 8, e.y - 2, (crit ? 'CRÍTICO ' : '') + '-' + dmg, crit ? '#ffb347' : undefined);
@@ -1120,10 +1121,11 @@ const Game = {
     if (Input.hit('up') && p.state === 'normal' && !Bot.controlling()) this.interact();
     p.update();
     Transform.tick();
+    Rings.tickPlayer();
 
     const spd = this.arena ? arenaDiff().speed : 1;
     for (const e of this.enemies) {
-      e.update();
+      if (!Rings.tickEnemy(e)) e.update(); // anel: queimadura e lentidão
       // Difícil/Extreme: o chefe age mais rápido (atualizações extras)
       if (spd > 1 && e.isBoss && !e.dead) { e.spdAcc = (e.spdAcc || 0) + spd - 1; while (e.spdAcc >= 1 && !e.dead) { e.spdAcc--; e.update(); } }
       if (e.rare && this.frame % 4 === 0) FX.parts.push({ x: e.x + Math.random() * e.w, y: e.y + Math.random() * e.h, vx: 0, vy: -.4, life: 26, max: 26, size: 1, color: Math.random() < .5 ? e.colors[0] : e.colors[1], grav: 0, drag: 1, glow: true });

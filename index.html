@@ -39,6 +39,7 @@
         </div>
         <button class="nav-btn" data-panel="p-hunts" title="Áreas de caça"><i>🌲</i><span>Hunts</span></button>
         <button class="nav-btn" data-panel="p-bosses" title="Chefes semanais"><i>💀</i><span>Bosses</span></button>
+        <button class="nav-btn" data-panel="p-aneis" title="Anéis: invocar com Fragmentos Dourados"><i>💍</i><span>Anéis</span></button>
         <button class="nav-btn" data-panel="p-loja" title="Loja: flechas e cargas de magia"><i>🛒</i><span>Loja</span></button>
         <button class="nav-btn" data-panel="p-forja" title="Forja: melhorar equipamentos"><i>⚒️</i><span>Forja</span></button>
         <button class="nav-btn" data-panel="p-equip" title="Equipamento (E)"><i>⚔️</i><span>Equip.</span><em id="nav-gear-count" class="badge">0</em></button>
@@ -171,6 +172,11 @@
           <div id="status-list"></div>
         </div>
       </section>
+      <section class="panel" id="p-aneis" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">💍</span><div class="ptitle"><small>INVOCAÇÃO</small>ANÉIS</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
+        <div class="pb"><div id="ring-list"></div></div>
+      </section>
       <section class="panel" id="p-loja" data-pos="left:50%;top:92px;transform:translateX(-50%)">
         <div class="ph"><span class="pico">🛒</span><div class="ptitle"><small>SUPRIMENTOS</small>LOJA</div>
           <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
@@ -237,6 +243,7 @@
   <script src="js/game.js"></script>
   <script src="js/bosses.js"></script>
   <script src="js/quests.js"></script>
+  <script src="js/rings.js"></script>
   <script src="js/bot.js"></script>
 </body>
 </html>

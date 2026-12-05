@@ -19,7 +19,7 @@ const CONTROLS_HTML = `
   <div><kbd>↑</kbd> / <kbd>W</kbd></div><span>Interagir / banco</span>
   <div><kbd>M</kbd> <kbd>I</kbd> <kbd>Esc</kbd></div><span>Mapa · Mochila · Pausa</span>`;
 
-const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja'];
+const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis'];
 
 const UI = {
   dirty: true, full: true, tick: 0, popupT: 0,
@@ -56,6 +56,13 @@ const UI = {
     $('pf-tf').addEventListener('click', e => { const b = e.target.closest('[data-tf]'); if (b) Transform.start(+b.dataset.tf); });
     $('t-classes').addEventListener('click', e => { const b = e.target.closest('[data-cls]'); if (!b || b.dataset.cls === CLS) return; setClass(b.dataset.cls); Sfx.play('ui'); this.showTitle(); });
     $('pf-res').addEventListener('click', e => { if (e.target.closest('[data-shop]')) { if (!this.visible('p-loja')) this.togglePanel('p-loja'); } });
+    $('ring-list').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.summon) Rings.summon(+b.dataset.summon);
+      else if (b.dataset.requip) Rings.equip(+b.dataset.requip);
+      else if (b.dataset.rscrap) { const r = Rings.ensure().list.find(x => x.id === +b.dataset.rscrap); if (r && (r.r < 2 || this.sure('rscrap' + r.id, `Desfazer ${Rings.name(r)} (${RING_RARITIES[r.r].name})?`))) Rings.scrap(r.id); }
+      else if (b.dataset.rscrapall !== undefined) Rings.scrapNormals();
+    });
     $('shop-list').addEventListener('click', e => { const b = e.target.closest('[data-buyammo]'); if (b) Cls.buyAmmo(+b.dataset.buyammo); });
     $('shop-list').addEventListener('change', e => { if (e.target.id === 'autoammo') { S.autoAmmo = e.target.checked; if (S.autoAmmo && S.ammo < 40) Cls.autoAmmo(); writeSave(); this.full = true; this.dirty = true; } });
     $('t-new').addEventListener('click', () => {
@@ -218,7 +225,8 @@ const UI = {
     if (World.room) $('tb-area').textContent = World.room.name;
     // habilidades e itens só como ícones (nome no tooltip) para o Perfil não crescer
     const chips = Object.entries(ABILITIES).map(([k, a]) => `<span class="chip ${S.abilities[k] ? '' : 'off'}" title="${S.abilities[k] ? `${a.name}: ${a.desc}` : 'Habilidade ainda não obtida'}">${S.abilities[k] ? a.icon : '?'}</span>`).join('')
-      + Object.entries(ITEMS).filter(([k]) => S.items[k]).map(([, it]) => `<span class="chip" title="${it.name}: ${it.desc}">${it.icon}</span>`).join('');
+      + Object.entries(ITEMS).filter(([k]) => S.items[k]).map(([, it]) => `<span class="chip" title="${it.name}: ${it.desc}">${it.icon}</span>`).join('')
+      + ((r) => r ? `<span class="chip ring-chip" style="border-color:${RING_RARITIES[r.r].color}" title="💍 ${Rings.name(r)} (${RING_RARITIES[r.r].name}): ${Rings.desc(r)}">💍${RING_ELEMENTS[r.el].icon}</span>` : '')(Rings.equipped());
     if ($('pf-chips').dataset.v !== chips) { $('pf-chips').innerHTML = chips; $('pf-chips').dataset.v = chips; }
 
     // registro
@@ -240,6 +248,7 @@ const UI = {
       this.renderBosses();
       this.renderForja();
       this.renderShop();
+      this.renderRings();
       this.renderStatus();
       this.renderQuests();
       this.renderGear();
@@ -428,6 +437,30 @@ const UI = {
       else if (CLS === 'mago' && S.essence < SPELL_ESS) html += '<small class="warn">Sem Essência: golpe 5x mais fraco</small>';
     }
     if (this._res !== html) { this._res = html; $('pf-res').innerHTML = html; $('pf-res').style.display = html ? '' : 'none'; }
+  },
+  ringCard(r, eq, isNew) {
+    const R = RING_RARITIES[r.r], E = RING_ELEMENTS[r.el];
+    return `<div class="ring r${r.r} el-${r.el} ${eq ? 'eq' : ''} ${isNew ? 'new' : ''}" style="--rc:${R.color};--ec:${E.colors[0]}">
+      <div class="ring-ic">💍<i>${E.icon}</i></div>
+      <div class="ring-info"><b style="color:${R.color}">${Rings.name(r)}</b><small>${R.name} · ${E.name} · dano +${Math.round(R.dmg * 100)}%</small><em>${Rings.desc(r)}</em></div>
+      <div class="ring-btns"><button class="sbtn ${eq ? 'gold' : ''}" data-requip="${r.id}">${eq ? 'Equipado' : 'Equipar'}</button><button class="sbtn" data-rscrap="${r.id}" title="Desfazer: devolve ${R.refund} ✦">+${R.refund}✦</button></div>
+    </div>`;
+  },
+  renderRings() {
+    if (!this.visible('p-aneis')) return;
+    const RG = Rings.ensure(), g = S.gold || 0, eq = Rings.equipped();
+    const tot = RING_RARITIES.reduce((a, b) => a + b.chance, 0);
+    let html = `<div class="ring-top"><span>✦ Fragmentos Dourados: <b>${fmt(g)}</b></span>
+      <button class="sbtn ${g >= RING_COST ? 'gold' : ''}" data-summon="1" ${g >= RING_COST ? '' : 'disabled'}>Invocar 1x · ${RING_COST}✦</button>
+      <button class="sbtn ${g >= RING_COST10 ? 'gold' : ''}" data-summon="10" ${g >= RING_COST10 ? '' : 'disabled'}>Invocar 10x · ${RING_COST10}✦</button></div>
+      <div class="ring-odds">${RING_RARITIES.map(r => `<span style="color:${r.color}">${r.name} ${(r.chance / tot * 100).toFixed(1).replace('.0', '')}%</span>`).join(' · ')} · 10x garante uma Rara ou melhor</div>`;
+    const last = RG.last.map(id => RG.list.find(r => r.id === id)).filter(Boolean);
+    if (last.length) html += `<div class="ring-sec">Última invocação</div><div class="ring-pull">${last.map(r => `<span class="pull r${r.r}" style="--rc:${RING_RARITIES[r.r].color}" title="${Rings.name(r)} · ${RING_RARITIES[r.r].name}">💍<i>${RING_ELEMENTS[r.el].icon}</i></span>`).join('')}</div>`;
+    html += `<div class="ring-sec">Equipado</div>${eq ? this.ringCard(eq, true) : '<div class="hint">Nenhum anel equipado. Invoque um anel com Fragmentos Dourados.</div>'}`;
+    const rest = RG.list.filter(r => r !== eq).sort((a, b) => b.r - a.r || a.el.localeCompare(b.el));
+    html += `<div class="ring-sec">Bolsa de anéis (${RG.list.length}/${RING_MAX})${rest.some(r => r.r === 0) ? ' <button class="sbtn" data-rscrapall>Desfazer todos os Normais</button>' : ''}</div>`;
+    html += rest.length ? rest.map(r => this.ringCard(r, false, RG.last.includes(r.id))).join('') : '<div class="hint">Vazia.</div>';
+    if (this._rings !== html) { this._rings = html; $('ring-list').innerHTML = html; }
   },
   renderShop() {
     const sp = Cls.supply();
