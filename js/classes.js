@@ -130,8 +130,9 @@ class Shot {
         const a = cur + Math.max(-.09, Math.min(.09, d));
         this.vx = Math.cos(a) * spd; this.vy = Math.sin(a) * spd;
       }
-      if (this.t % 2 === 0) FX.parts.push({ x: this.x, y: this.y, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, life: 16, max: 16, size: 1, color: Math.random() < .5 ? '#c890ff' : '#7a4ad8', grav: 0, drag: .95, glow: true });
+      if (this.t % 2 === 0 && !Rings.equipped()) FX.parts.push({ x: this.x, y: this.y, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, life: 16, max: 16, size: 1, color: Math.random() < .5 ? '#c890ff' : '#7a4ad8', grav: 0, drag: .95, glow: true });
     }
+    Rings.trail(this);
     this.x += this.vx; this.y += this.vy;
     if (--this.life <= 0) return this.end(null);
     if (World.isSolid(Math.floor(this.x / T), Math.floor(this.y / T))) return this.end(null);

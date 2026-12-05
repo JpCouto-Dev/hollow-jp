@@ -300,9 +300,11 @@ const Art = {
     else { ox = -8; a0 = Math.PI * 1.42; a1 = Math.PI * .58; }
     const end = a0 + (a1 - a0) * sweep;
     const ccw = (p.atkDir === 'down') || (p.atkDir === 'fwd' && f < 0);
+    const ring = Rings.equipped();
     c.save();
     c.globalAlpha = alpha;
     c.lineCap = 'round';
+    if (ring) { this.ringSlash(c, ring, cx + ox, cy + oy, a0, end, ccw, alpha); c.restore(); return; }
     c.strokeStyle = 'rgba(255,240,200,.35)'; c.lineWidth = 6;
     c.beginPath(); c.arc(cx + ox, cy + oy, 13, a0, end, ccw); c.stroke();
     c.strokeStyle = '#fff8e6'; c.lineWidth = 3;
@@ -310,6 +312,42 @@ const Art = {
     c.strokeStyle = '#f2c94c'; c.lineWidth = 1;
     c.beginPath(); c.arc(cx + ox, cy + oy, 10, a0, end, ccw); c.stroke();
     c.restore();
+  },
+  // golpe com o elemento do anel: cores do elemento, maior e com mais camadas conforme a raridade
+  ringSlash(c, ring, x, y, a0, end, ccw, alpha) {
+    const k = ring.r, C = RING_ELEMENTS[ring.el].colors, R = 13 + k * 1.5, el = ring.el;
+    const arc = (col, w, rad, ja) => {
+      c.strokeStyle = col; c.lineWidth = w; c.beginPath();
+      if (!ja) { c.arc(x, y, rad, a0, end, ccw); c.stroke(); return; }
+      // traço irregular (raio elétrico / chama)
+      const n = 10;
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + (end - a0) * i / n, rr = rad + (Math.random() - .5) * ja;
+        if (i) c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      c.stroke();
+    };
+    const hex = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+    c.globalCompositeOperation = el === 'sombrio' ? 'source-over' : 'lighter';
+    // brilho largo (cresce com a raridade)
+    arc(hex(C[0], .22 + k * .08), 6 + k * 3, R);
+    if (el === 'sombrio') arc('rgba(20,0,40,.75)', 3 + k, R);
+    // camada principal
+    const jag = el === 'eletrico' ? 3 + k * 1.5 : el === 'fogo' && k >= 2 ? 2.5 : 0;
+    arc(el === 'sombrio' ? C[0] : C[1], 2.5 + k * .5, R, jag);
+    arc(C[2], 1, R - 3);
+    // Ultra Rara e Lendária: segundo corte (eco) e brilho branco no centro
+    if (k >= 2) { arc(hex(C[0], .5), 1.5, R + 4, el === 'eletrico' ? 5 : 0); }
+    if (k >= 3) {
+      arc('rgba(255,255,255,.85)', 1.2, R, el === 'eletrico' ? 4 : 0);
+      arc(hex(C[1], .35), 10, R + 2);
+      // ponta do golpe brilhando
+      const tx = x + Math.cos(end) * R, ty = y + Math.sin(end) * R;
+      const g = c.createRadialGradient(tx, ty, 0, tx, ty, 7);
+      g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(.4, hex(C[0], .6)); g.addColorStop(1, hex(C[0], 0));
+      c.fillStyle = g; c.fillRect(tx - 7, ty - 7, 14, 14);
+    }
+    c.globalCompositeOperation = 'source-over';
   },
 
   // desenha uma grade de meio-pixels (cada caractere = 0,5 px lógico)
@@ -641,17 +679,27 @@ const Art = {
 
   // flecha e orbe mágico do jogador
   shot(c, s, X, Y, f) {
+    const ring = Rings.equipped(), k = ring ? ring.r : -1, C = ring ? RING_ELEMENTS[ring.el].colors : null;
+    // anel: brilho do elemento em volta do projétil (maior na Lendária)
+    if (ring) {
+      const rad = 4 + k * 2 + (k >= 3 ? Math.sin(f * .5) * 1.5 : 0);
+      const g = c.createRadialGradient(X, Y, 0, X, Y, rad);
+      g.addColorStop(0, C[2]); g.addColorStop(.35, C[0] + 'cc'); g.addColorStop(1, C[0] + '00');
+      c.save(); c.globalCompositeOperation = ring.el === 'sombrio' ? 'source-over' : 'lighter';
+      c.fillStyle = g; c.beginPath(); c.arc(X, Y, rad, 0, Math.PI * 2); c.fill(); c.restore();
+    }
     if (s.kind === 'arrow') {
       c.save(); c.translate(X, Y); c.rotate(Math.atan2(s.vy, s.vx));
       c.fillStyle = '#c8a070'; c.fillRect(-7, -.5, 9, 1);
-      c.fillStyle = '#e8e8f0'; c.fillRect(2, -1, 2, 2); c.fillRect(4, -.5, 1, 1);
+      c.fillStyle = ring ? C[k >= 2 ? 2 : 1] : '#e8e8f0'; c.fillRect(2, -1, 2, 2); c.fillRect(4, -.5, 1, 1);
+      if (k >= 3) { c.fillStyle = C[0]; c.fillRect(-7, -1, 9, .5); c.fillRect(-7, .5, 9, .5); }
       c.fillStyle = '#d8344a'; c.fillRect(-8, -1.5, 2, 1); c.fillRect(-8, .5, 2, 1);
       c.restore();
     } else {
       const r = 3 + Math.sin(f * .4) * .6;
       c.save(); c.globalCompositeOperation = 'lighter';
-      c.fillStyle = 'rgba(122,74,216,.45)'; c.beginPath(); c.arc(X, Y, r + 2.5, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#c890ff'; c.beginPath(); c.arc(X, Y, r, 0, Math.PI * 2); c.fill();
+      c.fillStyle = ring ? C[0] + '73' : 'rgba(122,74,216,.45)'; c.beginPath(); c.arc(X, Y, r + 2.5 + Math.max(0, k), 0, Math.PI * 2); c.fill();
+      c.fillStyle = ring ? C[ring.el === 'sombrio' ? 2 : 1] : '#c890ff'; c.beginPath(); c.arc(X, Y, r, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#ffffff'; c.beginPath(); c.arc(X, Y, r * .45, 0, Math.PI * 2); c.fill();
       c.restore();
     }

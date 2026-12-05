@@ -176,11 +176,28 @@ const Rings = {
     }
     return false;
   },
+  // rastro do elemento atrás das flechas e magias
+  trail(s) {
+    const r = this.equipped(); if (!r) return;
+    const k = r.r, C = RING_ELEMENTS[r.el].colors, n = [1, 1, 2, 3][k];
+    if (k === 0 && s.t % 2) return;
+    for (let i = 0; i < n; i++) {
+      const up = r.el === 'fogo' ? -.3 : r.el === 'gelo' ? .15 : 0;
+      FX.parts.push({ x: s.x - s.vx * i / n, y: s.y - s.vy * i / n, vx: (Math.random() - .5) * (r.el === 'eletrico' ? 1.6 : .5), vy: up + (Math.random() - .5) * .5, life: 12 + k * 5, max: 12 + k * 5, size: k >= 2 && i === 0 ? 2 : 1, color: C[Math.floor(Math.random() * 3)], grav: 0, drag: .94, glow: true });
+    }
+    if (k >= 3 && s.t % 3 === 0) { const a = s.t * .7; FX.parts.push({ x: s.x + Math.cos(a) * 4, y: s.y + Math.sin(a) * 4, vx: 0, vy: 0, life: 10, max: 10, size: 1, color: '#ffffff', grav: 0, drag: 1, glow: true }); }
+  },
   // partículas do anel em volta do personagem (Rara ou melhor)
   tickPlayer() {
     const r = this.equipped(), p = Game.player;
-    if (!r || r.r < 1 || p.state === 'dead') return;
+    if (!r || p.state === 'dead') return;
     const C = RING_ELEMENTS[r.el].colors, k = r.r;
+    // faíscas saindo do golpe da espada (mais na Lendária)
+    if (p.atkT > 4 && !p.atkRanged) {
+      const n = [1, 2, 3, 5][k], dx = p.atkDir === 'fwd' ? p.facing : 0, dy = p.atkDir === 'up' ? -1 : p.atkDir === 'down' ? 1 : 0;
+      for (let i = 0; i < n; i++) FX.parts.push({ x: p.cx + dx * (10 + Math.random() * 10) + (dy ? (Math.random() - .5) * 20 : 0), y: p.cy + dy * (10 + Math.random() * 10) + (dx ? (Math.random() - .5) * 20 : 0), vx: dx * (.5 + Math.random()) + (Math.random() - .5) * .6, vy: dy * (.5 + Math.random()) + (r.el === 'fogo' ? -.6 : (Math.random() - .5) * .6), life: 12 + k * 4, max: 12 + k * 4, size: k >= 2 ? 2 : 1, color: C[Math.floor(Math.random() * 3)], grav: 0, drag: .93, glow: true });
+    }
+    if (k < 1) return;
     if (Game.frame % [0, 14, 8, 4][k] === 0) FX.parts.push({ x: p.cx + (Math.random() - .5) * 12, y: p.y + p.h - Math.random() * p.h, vx: (Math.random() - .5) * .3, vy: r.el === 'gelo' ? .15 : -.4, life: 24, max: 24, size: 1, color: C[Math.floor(Math.random() * 3)], grav: 0, drag: .98, glow: true });
     if (k >= 3 && Game.frame % 3 === 0) { const a = Game.frame * .12; FX.parts.push({ x: p.cx + Math.cos(a) * 11, y: p.cy + Math.sin(a) * 6, vx: 0, vy: 0, life: 10, max: 10, size: 1, color: C[0], grav: 0, drag: 1, glow: true }); } // órbita do Lendário
   },
