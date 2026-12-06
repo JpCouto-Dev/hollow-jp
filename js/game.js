@@ -3,7 +3,7 @@
 //  Motor principal: mundo, física, jogador, inimigos, progressão idle
 // ============================================================
 const GRAV = 0.3, MAXFALL = 7, RUN = 2.0, JUMP = 5.6, DJUMP = 5.0, DASH_SPD = 5, DASH_T = 11;
-const RS = 2; // escala de render
+let RS = 2; // escala de render: 2x em telas pequenas, 4x em telas grandes (ajustada em resize)
 const HEAL_COST = 33, VIEW_H = 270, OFFLINE_CAP_H = 12, OFFLINE_EFF = 0.5;
 let VIEW_W = 480;
 
@@ -1539,7 +1539,13 @@ const Game = {
 function resize() {
   const r = canvas.getBoundingClientRect();
   VIEW_W = Math.max(320, Math.min(760, Math.round(VIEW_H * r.width / Math.max(1, r.height))));
-  canvas.width = VIEW_W * RS; canvas.height = VIEW_H * RS; // resolução interna 2x (personagem em meio-pixel)
+  // resolução interna: 4x quando a tela é grande (auras e efeitos ficam lisos, sem serrilhado), 2x nas pequenas;
+  // sempre par, para o personagem em meio-pixel continuar certinho
+  const dev = r.height * (window.devicePixelRatio || 1);
+  RS = dev > VIEW_H * 2.6 ? 4 : 2;
+  canvas.width = VIEW_W * RS; canvas.height = VIEW_H * RS;
+  // ampliando: pixel duro (arte em pixel); reduzindo: suave (não some linha da arte)
+  canvas.style.imageRendering = canvas.height > dev + 1 ? 'auto' : 'pixelated';
   lightC.width = VIEW_W; lightC.height = VIEW_H;
   ctx.imageSmoothingEnabled = false;
 }

@@ -178,7 +178,7 @@ const AuraSheet = {
       const ref = set.ref || (set.ref = Math.max(...set.frames.slice(9, 36).filter(Boolean).map(z => z.ah)));
       const k = GH / ref, kx = k * (1 + .02 * Math.sin(f * .3)), cx = X + p.w / 2, base = Y + p.h + 3;
       // um pouco transparente (pedido do usuário: dá para ver o fundo através da aura)
-      c.save(); c.imageSmoothingEnabled = true; c.globalCompositeOperation = op; c.globalAlpha = alpha * (op === 'source-over' ? AURA_ALPHA : 1);
+      c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.globalCompositeOperation = op; c.globalAlpha = alpha * (op === 'source-over' ? AURA_ALPHA : 1);
       c.drawImage(q.cv, cx - q.ax * kx, base - q.ab * k, q.w * kx, q.h * k);
       c.restore();
       return true;
