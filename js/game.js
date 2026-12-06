@@ -1443,7 +1443,8 @@ const Game = {
     for (const sh of this.shots) sh.draw(ctx, sh.x - cx, sh.y - cy, f);
     if (!p.atkRanged) Art.slash(ctx, p, pX, pY);
 
-    for (const pt of FX.parts) {
+    // partículas: sprites das pranchas de VFX (fumaça aqui, antes da luz); sem elas, o quadradinho antigo
+    if (!(typeof VFX !== 'undefined' && VFX.drawParts(ctx, FX.parts, cx, cy, 'dark'))) for (const pt of FX.parts) {
       ctx.globalAlpha = Math.min(1, pt.life / (pt.max * .5));
       ctx.fillStyle = pt.color;
       ctx.fillRect(Math.round(pt.x - cx), Math.round(pt.y - cy), pt.size, pt.size);
@@ -1480,10 +1481,12 @@ const Game = {
     ctx.globalCompositeOperation = 'lighter';
     Ambience.drawGlow(ctx, FX.ambient, cx, cy);
     ctx.globalCompositeOperation = 'lighter';
-    for (const pt of FX.parts) if (pt.glow) {
+    // as partículas que brilham (todas menos a fumaça) somam luz depois da escuridão
+    if (!(typeof VFX !== 'undefined' && VFX.drawParts(ctx, FX.parts, cx, cy, 'glow'))) for (const pt of FX.parts) if (pt.glow) {
       ctx.globalAlpha = Math.min(1, pt.life / (pt.max * .5)) * .6;
       ctx.fillStyle = pt.color; ctx.fillRect(Math.round(pt.x - cx) - 1, Math.round(pt.y - cy) - 1, 3, 3);
     }
+    ctx.globalCompositeOperation = 'lighter';
     if (typeof Impact !== 'undefined') Impact.draw(ctx, cx, cy, f); // impactos, ondas e brilhos (Etapa 4)
     if (typeof Powers !== 'undefined') Powers.draw(ctx, cx, cy); // explosão das magias
     if (typeof Souls !== 'undefined') Souls.draw(ctx, cx, cy); // brilho dos fragmentos pegos

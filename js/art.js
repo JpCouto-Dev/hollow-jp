@@ -1141,8 +1141,8 @@ Object.assign(Art, {
         const life = 70 + rnd(i + 20) * 50, t = ((f + rnd(i + 30) * life) % life) / life;
         const x = cx + (rnd(i + 40) - .5) * 40 + Math.sin(t * 6 + i) * 2, y = base - t * (40 + rnd(i + 50) * 25);
         const a = Math.sin(Math.PI * t);
-        if (i % 4 === 0) { c.globalCompositeOperation = 'source-over'; c.fillStyle = `rgba(40,30,50,${a * .8})`; c.fillRect(x, y, 1, 1); c.globalCompositeOperation = 'lighter'; }
-        else { c.fillStyle = `rgba(255,${210 + rnd(i) * 40 | 0},120,${a})`; c.fillRect(x - .25, y - .25, .8, .8); }
+        if (i % 4 === 0) { c.globalCompositeOperation = 'source-over'; c.fillStyle = `rgba(40,30,50,${a * .8})`; c.beginPath(); c.moveTo(x, y - 1); c.lineTo(x + .9, y + .6); c.lineTo(x - .8, y + .5); c.closePath(); c.fill(); c.globalCompositeOperation = 'lighter'; }
+        else if (!(typeof VFX !== 'undefined' && VFX.dot(c, x, y, '#ffb030', 4, a, i))) { c.fillStyle = `rgba(255,${210 + rnd(i) * 40 | 0},120,${a})`; c.fillRect(x - .25, y - .25, .8, .8); }
       }
       spiral(0, 30, 34, 1.6);
       spiral(Math.PI, 24, 46, 1.3);
@@ -1251,8 +1251,8 @@ Object.assign(Art, {
         const per = 120 + rnd(i + 400) * 80, t = ((f + rnd(i + 410) * per) % per) / per;
         const side = i % 2 ? 1 : -1, x = cx + side * (16 + rnd(i + 420) * 16), y = base - 4 - t * 46;
         const a = Math.sin(Math.PI * t), s = 1.2 + rnd(i + 430) * 1.6;
-        c.fillStyle = `rgba(28,26,44,${a})`; c.fillRect(x - s / 2, y - s / 2, s, s);
-        c.fillStyle = `rgba(90,110,170,${a * .8})`; c.fillRect(x - s / 2, y - s / 2, s * .5, .5);
+        c.fillStyle = `rgba(28,26,44,${a})`; c.beginPath(); c.moveTo(x, y - s * .7); c.lineTo(x + s * .6, y + s * .4); c.lineTo(x - s * .6, y + s * .5); c.closePath(); c.fill();
+        c.strokeStyle = `rgba(90,110,170,${a * .8})`; c.lineWidth = .4; c.beginPath(); c.moveTo(x - s * .5, y + s * .3); c.lineTo(x, y - s * .6); c.stroke();
       }
     } else {
       // faíscas e relâmpagos pequenos passando por cima do corpo
@@ -1264,7 +1264,7 @@ Object.assign(Art, {
       for (let i = 0; i < 10; i++) {
         const life = 30 + rnd(i + 500) * 30, t = ((f + rnd(i + 510) * life) % life) / life;
         const x = cx + (rnd(i + 520 + Math.floor((f + rnd(i + 510) * life) / life)) - .5) * 40, y = base - 2 - t * 40;
-        c.fillStyle = `rgba(190,230,255,${Math.sin(Math.PI * t)})`; c.fillRect(x - .3, y - .3, .7, .7);
+        if (!(typeof VFX !== 'undefined' && VFX.dot(c, x, y, '#5ab0ff', 4, Math.sin(Math.PI * t), i))) { c.fillStyle = `rgba(190,230,255,${Math.sin(Math.PI * t)})`; c.fillRect(x - .3, y - .3, .7, .7); }
       }
     }
     c.restore();

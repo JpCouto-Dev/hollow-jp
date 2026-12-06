@@ -68,6 +68,14 @@ const Ambience = {
   drawGlow(c, list, cx, cy) {
     for (const a of list) {
       const X = Math.round(a.x - cx), Y = Math.round(a.y - cy), fade = Math.min(1, a.life / 60);
+      const V = typeof VFX !== 'undefined' && VFX.ready, sd = (a.seed || (a.seed = 1 + (Math.random() * 999) | 0));
+      if (V && a.kind !== 'streak') {
+        // vagalumes, poeira de luz, esporos, brasas e faíscas: sprites das pranchas de VFX
+        const al = a.kind === 'fly' ? (.5 + Math.sin(a.t * .08) * .5) * fade : a.kind === 'ember' ? (.6 + Math.sin(a.t * .3) * .3) * fade
+          : a.kind === 'spark' ? Math.max(0, Math.sin(Math.PI * a.life / 80)) : (.35 + Math.sin(a.t * .04) * .25) * fade;
+        VFX.dot(c, a.x - cx, a.y - cy, a.col, a.kind === 'fly' ? 6 : a.kind === 'spark' ? 6 : a.kind === 'ember' ? 5 : 4, al, sd);
+        continue;
+      }
       if (a.kind === 'fly') {
         c.globalAlpha = (.5 + Math.sin(a.t * .08) * .5) * fade;
         c.fillStyle = a.col; c.fillRect(X, Y, 1, 1); c.fillStyle = Scenery.rgba(a.col, .35); c.fillRect(X - 1, Y - 1, 3, 3);
