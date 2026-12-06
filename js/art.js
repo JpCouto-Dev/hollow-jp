@@ -1275,7 +1275,8 @@ Object.assign(Art, {
   kaiokenAura(c, p, X, Y, f, front) {
     const cx = X + p.w / 2, base = Y + p.h + 1, mid = base - p.h * .5;
     const rnd = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-    const pul = .5 + .5 * Math.sin(f * .2); // pulsação do vermelho
+    const pul = .5 + .5 * Math.sin(f * .2); // pulsação do contorno (vermelho <-> branco)
+    const Z = 2; // tamanho da aura prateada (pedido do usuário: 2x)
     c.save();
     c.globalCompositeOperation = 'lighter';
     c.lineCap = 'round';
@@ -1284,10 +1285,10 @@ Object.assign(Art, {
       const life = 26 + rnd(i + seed) * 22, cyc = Math.floor((f + rnd(i + seed + 1) * life) / life), t = ((f + rnd(i + seed + 1) * life) % life) / life;
       // direção: em volta do corpo todo, mais para os lados e para cima
       const ang = -Math.PI / 2 + (rnd(cyc * 7.3 + i + seed) - .5) * Math.PI * 1.7;
-      const r0 = 6 + rnd(cyc + i * 3) * 3, r1 = r0 + reach * (.6 + .4 * rnd(cyc * 2 + i));
-      const r = r0 + (r1 - r0) * t, x = cx + Math.cos(ang) * r * .9, y = mid + Math.sin(ang) * r - t * 10;
-      const L = 5 + 7 * (1 - t), dx = Math.cos(ang) * .9, dy = Math.sin(ang) - .6, n = Math.hypot(dx, dy);
-      const bend = (rnd(cyc * 5 + i) - .5) * 6;
+      const r0 = 6 + rnd(cyc + i * 3) * 3, r1 = r0 + reach * Z * (.6 + .4 * rnd(cyc * 2 + i));
+      const r = r0 + (r1 - r0) * t, x = cx + Math.cos(ang) * r * .9, y = mid + Math.sin(ang) * r - t * 10 * Z;
+      const L = (5 + 7 * (1 - t)) * Z, dx = Math.cos(ang) * .9, dy = Math.sin(ang) - .6, n = Math.hypot(dx, dy);
+      const bend = (rnd(cyc * 5 + i) - .5) * 6 * Z;
       const a = Math.sin(Math.PI * t) * alpha;
       const x2 = x - dx / n * L, y2 = y - dy / n * L;
       c.strokeStyle = `rgba(190,190,230,${a * .35})`; c.lineWidth = 3.4 * (1 - t * .5);
@@ -1297,7 +1298,7 @@ Object.assign(Art, {
     };
     // labareda prateada que envolve o corpo todo (pontas para fora e para cima)
     const shell = (rx, ry, h, col, ph) => {
-      const n = 16, oy = mid + 3; c.beginPath(); c.moveTo(cx - rx, base);
+      const n = 16, oy = base - 2 - ry * .55; c.beginPath(); c.moveTo(cx - rx, base);
       for (let i = 0; i <= n; i++) {
         const a = Math.PI + Math.PI * i / n; // da esquerda, por cima, até a direita
         const spike = i % 2 === 0, up = -Math.sin(a);
@@ -1308,34 +1309,34 @@ Object.assign(Art, {
     };
     if (!front) {
       // brilho prateado em volta
-      const g = c.createRadialGradient(cx, mid, 2, cx, mid, 44);
-      g.addColorStop(0, 'rgba(235,235,255,.55)'); g.addColorStop(.5, 'rgba(170,170,215,.22)'); g.addColorStop(1, 'rgba(120,110,180,0)');
-      c.fillStyle = g; c.fillRect(cx - 46, mid - 46, 92, 92);
+      const g = c.createRadialGradient(cx, mid - 10, 2, cx, mid - 10, 44 * Z);
+      g.addColorStop(0, 'rgba(235,235,255,.4)'); g.addColorStop(.5, 'rgba(170,170,215,.18)'); g.addColorStop(1, 'rgba(120,110,180,0)');
+      c.fillStyle = g; c.fillRect(cx - 46 * Z, mid - 10 - 46 * Z, 92 * Z, 92 * Z);
       // chão iluminado
       c.save(); c.translate(cx, base); c.scale(1, .2);
-      const gr = c.createRadialGradient(0, 0, 3, 0, 0, 30);
+      const gr = c.createRadialGradient(0, 0, 3, 0, 0, 30 * Z);
       gr.addColorStop(0, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(170,170,230,0)');
-      c.fillStyle = gr; c.fillRect(-30, -30, 60, 60); c.restore();
+      c.fillStyle = gr; c.fillRect(-30 * Z, -30 * Z, 60 * Z, 60 * Z); c.restore();
       // riscos prateados subindo do chão
-      for (let i = 0; i < 22; i++) {
-        const off = (rnd(i + 600) - .5) * 44, w = .5 + rnd(i + 610) * (i < 5 ? 2.6 : 1.3);
-        const h = (22 + rnd(i + 620) * 40) * (.65 + .35 * Math.sin(f * (.1 + rnd(i + 630) * .12) + i * 1.3));
-        const near = 1 - Math.min(1, Math.abs(off) / 22);
+      for (let i = 0; i < 30; i++) {
+        const off = (rnd(i + 600) - .5) * 44 * Z, w = .5 + rnd(i + 610) * (i < 5 ? 2.6 : 1.3);
+        const h = (22 + rnd(i + 620) * 40) * Z * (.65 + .35 * Math.sin(f * (.1 + rnd(i + 630) * .12) + i * 1.3));
+        const near = 1 - Math.min(1, Math.abs(off) / (22 * Z));
         const lg = c.createLinearGradient(0, base, 0, base - h);
         lg.addColorStop(0, `rgba(255,255,255,${.45 + .35 * near})`); lg.addColorStop(.45, `rgba(190,190,235,${.25 + .25 * near})`); lg.addColorStop(1, 'rgba(140,130,200,0)');
         c.fillStyle = lg; c.fillRect(cx + off - w / 2, base - h, w, h);
       }
       // labaredas prateadas envolvendo o corpo
-      shell(17, 20, 18, 'rgba(170,170,220,.3)', 0);
-      shell(13, 16, 13, 'rgba(215,215,245,.35)', 2);
-      shell(9, 12, 8, 'rgba(255,255,255,.35)', 4);
+      shell(17 * Z, 20 * Z, 18 * Z, 'rgba(170,170,220,.2)', 0);
+      shell(13 * Z, 16 * Z, 13 * Z, 'rgba(215,215,245,.18)', 2);
+      shell(9 * Z, 12 * Z, 8 * Z, 'rgba(255,255,255,.14)', 4);
       // energia saindo do corpo
-      for (let i = 0; i < 26; i++) wisp(i, 700, 34, .9);
+      for (let i = 0; i < 40; i++) wisp(i, 700, 34, .9);
       // pedras subindo
       c.globalCompositeOperation = 'source-over';
       for (let i = 0; i < 12; i++) {
         const per = 100 + rnd(i + 800) * 80, t = ((f + rnd(i + 810) * per) % per) / per;
-        const side = i % 2 ? 1 : -1, x = cx + side * (12 + rnd(i + 820) * 22) + Math.sin(t * 5 + i) * 2, y = base - 3 - t * 58;
+        const side = i % 2 ? 1 : -1, x = cx + side * (12 + rnd(i + 820) * 22) * Z + Math.sin(t * 5 + i) * 2, y = base - 3 - t * 58 * Z;
         const a = Math.sin(Math.PI * t), s = .8 + rnd(i + 840) * 1.8;
         c.fillStyle = `rgba(30,26,40,${a})`;
         c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * .8, y + s * .6); c.lineTo(x - s * .7, y + s * .5); c.closePath(); c.fill();
@@ -1345,45 +1346,45 @@ Object.assign(Art, {
       this.redOutline(c, p, X, Y, pul);
     } else {
       // um pouco da energia passa por cima do corpo
-      for (let i = 0; i < 8; i++) wisp(i, 900, 24, .55);
+      for (let i = 0; i < 10; i++) wisp(i, 900, 24, .55);
       // estrelinhas brancas
       for (let i = 0; i < 6; i++) {
         const per = 50 + rnd(i + 950) * 50, k = Math.floor((f + rnd(i + 960) * per) / per), t = ((f + rnd(i + 960) * per) % per) / per;
-        const x = cx + (rnd(k * 13 + i + 970) - .5) * 70, y = base - 8 - rnd(k * 7 + i + 980) * 60, s = 1.2 * Math.sin(Math.PI * t);
+        const x = cx + (rnd(k * 13 + i + 970) - .5) * 70 * Z, y = base - 8 - rnd(k * 7 + i + 980) * 60 * Z, s = 1.2 * Math.sin(Math.PI * t);
         if (s < .3) continue;
         c.fillStyle = 'rgba(255,255,255,.95)';
         c.beginPath(); c.moveTo(x, y - s * 2.4); c.lineTo(x + s * .4, y - s * .4); c.lineTo(x + s * 2.4, y); c.lineTo(x + s * .4, y + s * .4);
         c.lineTo(x, y + s * 2.4); c.lineTo(x - s * .4, y + s * .4); c.lineTo(x - s * 2.4, y); c.lineTo(x - s * .4, y - s * .4); c.closePath(); c.fill();
       }
-      // leve brilho vermelho por cima, no ritmo do contorno
-      const rg = c.createRadialGradient(cx, mid, 1, cx, mid, 12);
-      rg.addColorStop(0, `rgba(255,30,40,${.08 + .14 * pul})`); rg.addColorStop(1, 'rgba(255,0,30,0)');
-      c.fillStyle = rg; c.fillRect(cx - 12, mid - 14, 24, 28);
     }
     c.restore();
   },
-  // silhueta do quadro atual do boneco em vermelho, desenhada em volta (8 direções) para virar contorno
-  redSil: new WeakMap(),
+  // silhueta do quadro atual do boneco (vermelha e branca), desenhada em volta para virar contorno fino
+  redSil: new WeakMap(), whiteSil: new WeakMap(),
   redOutline(c, p, X, Y, pul) {
     if (typeof Hero === 'undefined' || !Hero.hasAnim(CLS)) return;
     const Q = Hero.animFrame(CLS, p, false); if (!Q || !Q.cv) return;
-    let R = this.redSil.get(Q.cv);
-    if (!R) {
-      R = document.createElement('canvas'); R.width = Q.w; R.height = Q.h;
-      const g = R.getContext('2d'); g.drawImage(Q.cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ff2a2a'; g.fillRect(0, 0, Q.w, Q.h);
-      this.redSil.set(Q.cv, R);
-    }
+    const sil = (M, col) => {
+      let R = M.get(Q.cv);
+      if (!R) {
+        R = document.createElement('canvas'); R.width = Q.w; R.height = Q.h;
+        const g = R.getContext('2d'); g.drawImage(Q.cv, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, Q.w, Q.h);
+        M.set(Q.cv, R);
+      }
+      return R;
+    };
+    const R = sil(this.redSil, '#ff2a2a'), Wh = sil(this.whiteSil, '#ffffff');
     c.save();
     c.translate(Math.round((X + p.w / 2) * 2) / 2, Math.round(Y * 2) / 2);
     if (p.facing < 0) c.scale(-1, 1);
     c.scale(.5, .5);
     const ox = -Q.ax, oy = 28 - (Q.ay + 1);
-    // halo largo e fraco + borda forte e fina
-    const wide = 4 + 2.5 * pul, thin = 2;
-    c.globalAlpha = .3 + .3 * pul;
-    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; c.drawImage(R, ox + Math.cos(a) * wide, oy + Math.sin(a) * wide); }
-    c.globalAlpha = .85 + .15 * pul;
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; c.drawImage(R, ox + Math.round(Math.cos(a) * thin), oy + Math.round(Math.sin(a) * thin)); }
+    // linha fina (1 meio-pixel) + halo bem leve; pulsa do vermelho para o branco
+    const ring = (im, alpha, d, n) => { c.globalAlpha = alpha; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; c.drawImage(im, ox + Math.cos(a) * d, oy + Math.sin(a) * d); } };
+    ring(R, (.25 + .1 * pul) * (1 - pul), 1.6 + .6 * pul, 8);
+    ring(Wh, (.25 + .1 * pul) * pul, 1.6 + .6 * pul, 8);
+    ring(R, 1 - pul, 1, 8);
+    ring(Wh, pul, 1, 8);
     c.restore();
   },
   aura(c, p, X, Y, f) {
