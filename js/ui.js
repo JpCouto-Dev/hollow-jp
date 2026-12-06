@@ -448,7 +448,7 @@ const UI = {
     const btns = TRANSFORMS.map((tf, i) => {
       if (Transform.active() && (S.transformLv || 0) >= i) return '';
       const ok = Transform.can(i);
-      return `<button class="tf-btn lv${i} ${ok ? 'ready' : ''}" data-tf="${i}" ${ok ? '' : 'disabled'} title="${tf.name}: gasta ${tf.cost} Fragmentos Dourados, dano x${tf.mult} por ${tf.time / 3600} min"><b>⚡x${tf.mult}</b><small>${ok ? `${tf.cost}✦` : `${Math.min(g, tf.cost)}/${tf.cost}✦`}</small></button>`;
+      return `<button class="tf-btn lv${i} ${ok ? 'ready' : ''}" data-tf="${i}" ${ok ? '' : 'disabled'} title="${tf.name}: gasta ${tf.cost} Fragmentos Dourados, dano x${tf.mult} por ${tf.time / 60} s"><b>⚡x${tf.mult}</b><small>${ok ? `${tf.cost}✦` : `${Math.min(g, tf.cost)}/${tf.cost}✦`}</small></button>`;
     }).join('');
     if (btns) html += `<div class="tf-btns">${btns}</div>`;
     if (this._tf !== html) { this._tf = html; $('pf-tf').innerHTML = html; }

@@ -161,13 +161,13 @@ const Quests = {
 };
 
 // ---------- Transformações (gastam Fragmentos Dourados) ----------
-// 0: Dourada (10 ✦, x2, 5 min) · 1: Azul (20 ✦, x4, 3 min) · 2: Instinto Superior (40 ✦, x10, 1 min)
-// 3: Instinto Superior + Kaioken (100 ✦, x20, 2 min)
+// 0: Dourada (10 ✦, x2) · 1: Azul (20 ✦, x4) · 2: Instinto Superior (40 ✦, x10)
+// 3: Instinto Superior + Kaioken (100 ✦, x20) — todas duram 30 segundos
 const TRANSFORMS = [
-  { name: 'Dourada', cost: 10, mult: 2, time: 60 * 60 * 5, colors: ['#ffd23a', '#fff2b0', '#ffb020', '#ffffff'], aura: ['255,170,20', '255,225,90', '255,250,210', '255,230,120', '255,190,40'], text: '#ffd23a' },
-  { name: 'Azul', cost: 20, mult: 4, time: 60 * 60 * 3, colors: ['#3ad0ff', '#c8f4ff', '#1a7aff', '#ffffff'], aura: ['30,120,255', '60,200,255', '210,245,255', '120,220,255', '40,150,255'], text: '#6ad8ff' },
-  { name: 'Instinto Superior', cost: 40, mult: 10, time: 60 * 60 * 1, colors: ['#e8eeff', '#ffffff', '#9aa8d8', '#c8d8ff'], aura: ['170,185,235', '225,232,255', '255,255,255', '215,225,255', '150,165,225'], text: '#dfe8ff' },
-  { name: 'Instinto Superior + Kaioken', short: 'Kaioken', cost: 100, mult: 20, time: 60 * 60 * 2, colors: ['#ff3a3a', '#ffffff', '#c8d8ff', '#ff8a8a'], aura: ['170,185,235', '225,232,255', '255,255,255', '215,225,255', '150,165,225'], kaio: '255,30,30', text: '#ff5a5a' },
+  { name: 'Dourada', cost: 10, mult: 2, time: 60 * 30, colors: ['#ffd23a', '#fff2b0', '#ffb020', '#ffffff'], aura: ['255,170,20', '255,225,90', '255,250,210', '255,230,120', '255,190,40'], text: '#ffd23a' },
+  { name: 'Azul', cost: 20, mult: 4, time: 60 * 30, colors: ['#3ad0ff', '#c8f4ff', '#1a7aff', '#ffffff'], aura: ['30,120,255', '60,200,255', '210,245,255', '120,220,255', '40,150,255'], text: '#6ad8ff' },
+  { name: 'Instinto Superior', cost: 40, mult: 10, time: 60 * 30, colors: ['#e8eeff', '#ffffff', '#9aa8d8', '#c8d8ff'], aura: ['170,185,235', '225,232,255', '255,255,255', '215,225,255', '150,165,225'], text: '#dfe8ff' },
+  { name: 'Instinto Superior + Kaioken', short: 'Kaioken', cost: 100, mult: 20, time: 60 * 30, colors: ['#ff3a3a', '#ffffff', '#c8d8ff', '#ff8a8a'], aura: ['170,185,235', '225,232,255', '255,255,255', '215,225,255', '150,165,225'], kaio: '255,30,30', text: '#ff5a5a' },
 ];
 const TRANSFORM_COST = TRANSFORMS[0].cost, TRANSFORM_TIME = TRANSFORMS[0].time, TRANSFORM_MULT = TRANSFORMS[0].mult;
 const Transform = {
@@ -190,17 +190,17 @@ const Transform = {
     FX.num(p.cx, p.y - 14, ['TRANSFORMAÇÃO!', 'TRANSFORMAÇÃO AZUL!', 'INSTINTO SUPERIOR!', 'KAIOKEN!!'][i], tf.text);
     Game.shake = 18 + i * 6; Game.flash = 1; Game.hitstop = 10 + i * 4;
     Sfx.shout('Má oiii!'); // só o áudio da transformação (sfx/silvio.mp3)
-    UI.toast(`⚡ Transformação ${tf.name}! Dano x${tf.mult} por ${tf.time / 3600} minuto${tf.time > 3600 ? 's' : ''}`, 'gold', tf.text);
+    UI.toast(`⚡ Transformação ${tf.name}! Dano x${tf.mult} por ${tf.time / 60} segundos`, 'gold', tf.text);
     writeSave(); UI.dirty = true; UI.full = true;
     return true;
   },
   // chamado a cada quadro de jogo
   tick() {
     if (!this.active()) return;
-    S.transformT--;
+    S.transformT = Math.min(S.transformT, Transform.cur().time) - 1; // saves antigos com tempo maior
     const p = Game.player, tf = this.cur();
     if (Game.frame % (S.transformLv ? 2 : 3) === 0) FX.parts.push({ x: p.x + Math.random() * p.w, y: p.y + p.h - Math.random() * 6, vx: (Math.random() - .5) * .3, vy: -.9 - Math.random() * .8, life: 22, max: 22, size: 1, color: Math.random() < .6 ? tf.colors[0] : tf.colors[1], grav: 0, drag: .97, glow: true });
-    if (S.transformT === 60 * 30) UI.toast('A transformação acaba em 30 segundos', 'info');
+    if (S.transformT === 60 * 10) UI.toast('A transformação acaba em 10 segundos', 'info');
     if (S.transformT <= 0) {
       FX.burst(p.cx, p.cy, 20, tf.colors, { speed: 2, life: 30, grav: 0, glow: true });
       UI.toast('A transformação acabou', 'info');
