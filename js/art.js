@@ -1269,38 +1269,38 @@ Object.assign(Art, {
     }
     c.restore();
   },
-  // Instinto Superior + Kaioken (imagem do usuário): torre de labaredas prateadas abrindo em V para cima,
-  // cheia de estilhaços escuros voando, relâmpagos brancos, energia vermelha saindo do corpo (riscos,
-  // faíscas e um raio vermelho por cima) e o contorno colado no boneco pulsando vermelho/branco.
+  // Instinto Superior + Kaioken (imagem do usuário): chama prateada de base larga afinando para cima,
+  // estilhaços escuros voando, relâmpagos brancos; o vermelho fica só no contorno colado no boneco,
+  // pulsando vermelho/branco.
   kaiokenAura(c, p, X, Y, f, front) {
     const cx = X + p.w / 2, base = Y + p.h + 1, mid = base - p.h * .5;
     const rnd = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
     const pul = .5 + .5 * Math.sin(f * .2); // pulsação do contorno (vermelho <-> branco)
-    const H = 78, W = 40; // altura da torre e meia-largura no topo
+    const H = 84, W = 34; // altura da chama e meia-largura na base
+    // perfil de chama (pedido do usuário): base larga, afinando até a ponta lá em cima
+    const wf = u => W * Math.pow(Math.max(0, 1 - u), .8) * (.82 + .18 * Math.sin(Math.min(1, u * 4) * Math.PI / 2));
     c.save();
     c.globalCompositeOperation = 'lighter';
     c.lineCap = 'round'; c.lineJoin = 'round';
-    // caminho de uma labareda: nasce no pé, sobe abrindo para o lado (V) e ondulando
+    // caminho de uma labareda: nasce no pé (em qualquer ponto da base larga) e sobe fechando para o centro
     const tongue = (i, seed) => {
-      const side = rnd(i + seed) < .5 ? -1 : 1, x0 = rnd(i + seed + 1) * 9, sp = .35 + rnd(i + seed + 2) * .65, ph = rnd(i + seed + 3) * 6.28;
-      const hh = H * (.55 + .45 * rnd(i + seed + 4)) * (.85 + .15 * Math.sin(f * .13 + ph));
-      return u => [cx + side * (x0 + Math.pow(u, 1.25) * W * sp) + Math.sin(u * 7 + f * .16 + ph) * 2.2 * u, base - 1 - u * hh];
+      const x0 = (rnd(i + seed + 1) * 2 - 1) * W * .85, ph = rnd(i + seed + 3) * 6.28;
+      const hh = H * (.45 + .55 * rnd(i + seed + 4)) * (1 - Math.abs(x0) / W * .45) * (.85 + .15 * Math.sin(f * .13 + ph));
+      return u => [cx + x0 * Math.pow(1 - u, .8) + Math.sin(u * 7 + f * .16 + ph) * 2.2 * u, base - 1 - u * hh];
     };
     const vbody = (k, col, ph) => {
       const n = 12, L = [], R = [];
       for (let j = 0; j <= n; j++) {
-        const u = j / n, w = 5 + Math.pow(u, 1.15) * W * k, jl = Math.sin(f * .21 + j * 2.3 + ph) * 3 * u, jr = Math.sin(f * .19 + j * 1.7 + ph + 2) * 3 * u;
-        L.push([cx - w + jl, base - u * H * k * .8]); R.push([cx + w + jr, base - u * H * k * .8]);
+        // bordas com línguas de fogo (recortes que sobem e tremulam), mais soltas perto da ponta
+        const u = j / n, w = wf(u) * k, lob = (j % 2 ? 1 : -.4) * (2 + 4 * u);
+        const jl = Math.sin(f * .21 + j * 2.3 + ph) * 2.5 * u, jr = Math.sin(f * .19 + j * 1.7 + ph + 2) * 2.5 * u;
+        L.push([cx - w - lob * .5 + jl, base - u * H * k - (j % 2 ? 3 * u : 0)]); R.push([cx + w + lob * .5 + jr, base - u * H * k - (j % 2 ? 3 * u : 0)]);
       }
+      // ponta da chama balançando
+      L[n] = R[n] = [cx + Math.sin(f * .11 + ph) * 4, base - H * k * (1.05 + .08 * Math.sin(f * .23 + ph))];
       c.beginPath(); c.moveTo(L[0][0], L[0][1]);
       for (const q of L) c.lineTo(q[0], q[1]);
-      // topo: línguas de fogo subindo
-      const m = 9, xl = L[n][0], xr = R[n][0], yt = L[n][1];
-      for (let j = 1; j < m * 2; j++) {
-        const x = xl + (xr - xl) * j / (m * 2), tip = j % 2 === 1, h = tip ? H * k * (.12 + .22 * Math.abs(Math.sin(f * .17 + j * 1.9 + ph))) * (1 - Math.abs(j / m - 1) * .5) : 0;
-        c.lineTo(x, yt - h + (tip ? 0 : 4));
-      }
-      for (let j = n; j >= 0; j--) c.lineTo(R[j][0], R[j][1]);
+      for (let j = n - 1; j >= 0; j--) c.lineTo(R[j][0], R[j][1]);
       c.closePath(); c.fillStyle = col; c.fill();
     };
     const strokePath = (P, u0, u1, n) => { c.beginPath(); for (let k = 0; k <= n; k++) { const [x, y] = P(u0 + (u1 - u0) * k / n); k ? c.lineTo(x, y) : c.moveTo(x, y); } };
@@ -1328,7 +1328,7 @@ Object.assign(Art, {
       for (let i = 0; i < n; i++) {
         const per = 60 + rnd(i + seed) * 70, t = ((f + rnd(i + seed + 1) * per) % per) / per, cyc = Math.floor((f + rnd(i + seed + 1) * per) / per);
         const side = rnd(cyc * 3.1 + i + seed) < .5 ? -1 : 1, sp = .2 + rnd(cyc * 5.7 + i + seed) * .9;
-        const x = cx + side * (4 + Math.pow(t, 1.1) * W * 1.15 * sp), y = base - 4 - t * H * (.5 + .5 * rnd(cyc + i + seed + 9)) + Math.sin(t * 3.14) * 4;
+        const ht = t * (.5 + .5 * rnd(cyc + i + seed + 9)), x = cx + side * (wf(ht) * sp + t * 8), y = base - 4 - ht * H + Math.sin(t * 3.14) * 4;
         const s = 1.2 + rnd(i + seed + 7) * 2.4, a = Math.min(1, Math.sin(Math.PI * t) * 1.6) * a0;
         shard(x, y, s, side * (.4 + t * 2.5) + rnd(i + seed) * 3, a);
       }
@@ -1336,7 +1336,7 @@ Object.assign(Art, {
     };
     if (!front) {
       // brilho prateado alto atrás de tudo
-      c.save(); c.translate(cx, base - H * .42); c.scale(1, 1.6);
+      c.save(); c.translate(cx, base - H * .3); c.scale(1, 1.5);
       const g = c.createRadialGradient(0, 0, 2, 0, 0, W * 1.25);
       g.addColorStop(0, 'rgba(230,230,255,.42)'); g.addColorStop(.55, 'rgba(160,155,210,.18)'); g.addColorStop(1, 'rgba(110,90,170,0)');
       c.fillStyle = g; c.fillRect(-W * 1.3, -W * 1.3, W * 2.6, W * 2.6); c.restore();
@@ -1345,7 +1345,7 @@ Object.assign(Art, {
       const gr = c.createRadialGradient(0, 0, 3, 0, 0, W * 1.3);
       gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.4, 'rgba(210,205,245,.35)'); gr.addColorStop(1, 'rgba(170,170,230,0)');
       c.fillStyle = gr; c.fillRect(-W * 1.3, -W * 1.3, W * 2.6, W * 2.6); c.restore();
-      // corpo da labareda em V, em camadas
+      // corpo da chama, em camadas
       vbody(1.05, 'rgba(150,145,205,.16)', 0);
       vbody(.85, 'rgba(200,200,240,.16)', 2);
       vbody(.6, 'rgba(235,235,255,.18)', 4);
@@ -1353,9 +1353,9 @@ Object.assign(Art, {
       // labaredas curtas tremulando por todo o volume
       for (let i = 0; i < 46; i++) {
         const per = 18 + rnd(i + 1100) * 16, cyc = Math.floor((f + rnd(i + 1110) * per) / per), t = ((f + rnd(i + 1110) * per) % per) / per;
-        const u = rnd(cyc * 3.3 + i + 1120), side = rnd(cyc * 1.7 + i) < .5 ? -1 : 1, w = (5 + Math.pow(u, 1.15) * W) * rnd(cyc * 2.9 + i + 1130);
-        const x = cx + side * w, y = base - u * H * .8 - t * 10, len = 6 + rnd(i + 1140) * 8, a = Math.sin(Math.PI * t) * (1 - u * .4);
-        const ex = x + side * len * (.15 + u * .35), ey = y - len;
+        const u = Math.pow(rnd(cyc * 3.3 + i + 1120), 1.4) * .85, side = rnd(cyc * 1.7 + i) < .5 ? -1 : 1, w = wf(u) * rnd(cyc * 2.9 + i + 1130);
+        const x = cx + side * w, y = base - u * H - t * 10, len = 6 + rnd(i + 1140) * 8, a = Math.sin(Math.PI * t) * (1 - u * .4);
+        const ex = x - side * len * .25, ey = y - len;
         c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - side * 2, y - len * .5, ex, ey);
         c.strokeStyle = 'rgba(180,180,235,' + (a * .25) + ')'; c.lineWidth = 3; c.stroke();
         c.strokeStyle = 'rgba(255,255,255,' + (a * .8) + ')'; c.lineWidth = .9; c.stroke();
@@ -1374,26 +1374,6 @@ Object.assign(Art, {
         if (rnd(tick * 7 + i) < .35) continue;
         bolt(tongue(tick * 3 + i, 40), tick * 13 + i * 31, 6, 11, 'rgba(255,255,255,.95)', 'rgba(190,190,240,.35)');
       }
-      // energia vermelha atrás do corpo (pintada por cima do branco, para o vermelho não sumir)
-      c.globalCompositeOperation = 'source-over';
-      const rg = c.createRadialGradient(cx, mid - 4, 1, cx, mid - 4, 30);
-      rg.addColorStop(0, 'rgba(235,20,40,' + (.5 + .2 * pul) + ')'); rg.addColorStop(.45, 'rgba(200,0,35,' + (.22 + .1 * pul) + ')'); rg.addColorStop(1, 'rgba(160,0,30,0)');
-      c.fillStyle = rg; c.fillRect(cx - 32, mid - 36, 64, 64);
-      // riscos vermelhos saindo do corpo (para cima e para os lados)
-      for (let i = 0; i < 24; i++) {
-        const per = 14 + rnd(i + 500) * 14, cyc = Math.floor((f + rnd(i + 510) * per) / per), t = ((f + rnd(i + 510) * per) % per) / per;
-        const ang = -Math.PI / 2 + (rnd(cyc * 4.3 + i) - .5) * Math.PI * 1.5, r0 = 5 + t * 14, r1 = r0 + 6 + rnd(cyc + i) * 14;
-        const a = Math.sin(Math.PI * t);
-        c.beginPath(); c.moveTo(cx + Math.cos(ang) * r0, mid + Math.sin(ang) * r0 * 1.2); c.lineTo(cx + Math.cos(ang) * r1, mid + Math.sin(ang) * r1 * 1.2);
-        c.strokeStyle = 'rgba(230,20,45,' + (a * .45) + ')'; c.lineWidth = 2; c.stroke();
-        c.strokeStyle = 'rgba(255,70,80,' + (a * .95) + ')'; c.lineWidth = .7; c.stroke();
-      }
-      c.globalCompositeOperation = 'lighter';
-      // raio vermelho por cima do boneco, de vez em quando
-      if (rnd(Math.floor(f / 6) * 3.3) < .55) {
-        const sd = Math.floor(f / 6) * 17, s0 = rnd(sd) < .5 ? -1 : 1, x1 = cx + s0 * (8 + rnd(sd + 1) * 14), y1 = base - H * (.5 + rnd(sd + 2) * .35);
-        bolt(u => [cx + (x1 - cx) * u, mid - 6 + (y1 - mid + 6) * u], sd, 5, 9, 'rgba(255,150,150,.95)', 'rgba(255,20,40,.45)');
-      }
       // estilhaços escuros voando dentro da aura
       shards(38, 800, .95);
       // contorno colado no boneco (pulsa vermelho <-> branco)
@@ -1407,11 +1387,11 @@ Object.assign(Art, {
         c.strokeStyle = 'rgba(245,245,255,' + (Math.sin(Math.PI * t) * .45) + ')'; c.lineWidth = .9; c.stroke();
       }
       shards(6, 990, .9);
-      // faíscas vermelhas e brancas em volta do corpo
+      // faíscas brancas em volta do corpo
       for (let i = 0; i < 10; i++) {
         const per = 24 + rnd(i + 1000) * 24, cyc = Math.floor((f + rnd(i + 1010) * per) / per), t = ((f + rnd(i + 1010) * per) % per) / per;
         const x = cx + (rnd(cyc * 7 + i + 1020) - .5) * 30, y = mid + 8 - t * 26 - rnd(cyc + i + 1030) * 10, a = Math.sin(Math.PI * t);
-        const col = i % 3 ? '#ff3040' : '#ffffff';
+        const col = '#ffffff';
         if (!(typeof VFX !== 'undefined' && VFX.dot(c, x, y, col, 4, a, i))) { c.fillStyle = col; c.globalAlpha = a; c.beginPath(); c.arc(x, y, .6, 0, 6.3); c.fill(); c.globalAlpha = 1; }
       }
     }
