@@ -1269,92 +1269,150 @@ Object.assign(Art, {
     }
     c.restore();
   },
-  // Instinto Superior + Kaioken (pedido do usuário): energia prateada saindo do corpo para todos os
-  // lados (labaredas e fiapos que nascem no boneco e se espalham subindo), riscos prateados do chão,
-  // pedras subindo e um contorno vermelho bem marcado colado no boneco, pulsando.
+  // Instinto Superior + Kaioken (imagem do usuário): torre de labaredas prateadas abrindo em V para cima,
+  // cheia de estilhaços escuros voando, relâmpagos brancos, energia vermelha saindo do corpo (riscos,
+  // faíscas e um raio vermelho por cima) e o contorno colado no boneco pulsando vermelho/branco.
   kaiokenAura(c, p, X, Y, f, front) {
     const cx = X + p.w / 2, base = Y + p.h + 1, mid = base - p.h * .5;
     const rnd = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
     const pul = .5 + .5 * Math.sin(f * .2); // pulsação do contorno (vermelho <-> branco)
-    const Z = 2; // tamanho da aura prateada (pedido do usuário: 2x)
+    const H = 78, W = 40; // altura da torre e meia-largura no topo
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.lineCap = 'round';
-    // fiapo de energia: nasce perto do corpo e sai para fora, curvando para cima
-    const wisp = (i, seed, reach, alpha) => {
-      const life = 26 + rnd(i + seed) * 22, cyc = Math.floor((f + rnd(i + seed + 1) * life) / life), t = ((f + rnd(i + seed + 1) * life) % life) / life;
-      // direção: em volta do corpo todo, mais para os lados e para cima
-      const ang = -Math.PI / 2 + (rnd(cyc * 7.3 + i + seed) - .5) * Math.PI * 1.7;
-      const r0 = 6 + rnd(cyc + i * 3) * 3, r1 = r0 + reach * Z * (.6 + .4 * rnd(cyc * 2 + i));
-      const r = r0 + (r1 - r0) * t, x = cx + Math.cos(ang) * r * .9, y = mid + Math.sin(ang) * r - t * 10 * Z;
-      const L = (5 + 7 * (1 - t)) * Z, dx = Math.cos(ang) * .9, dy = Math.sin(ang) - .6, n = Math.hypot(dx, dy);
-      const bend = (rnd(cyc * 5 + i) - .5) * 6 * Z;
-      const a = Math.sin(Math.PI * t) * alpha;
-      const x2 = x - dx / n * L, y2 = y - dy / n * L;
-      c.strokeStyle = `rgba(190,190,230,${a * .35})`; c.lineWidth = 3.4 * (1 - t * .5);
-      c.beginPath(); c.moveTo(x2, y2); c.quadraticCurveTo((x + x2) / 2 + bend, (y + y2) / 2, x, y); c.stroke();
-      c.strokeStyle = `rgba(250,250,255,${a})`; c.lineWidth = 1.1 * (1 - t * .5);
-      c.beginPath(); c.moveTo(x2, y2); c.quadraticCurveTo((x + x2) / 2 + bend, (y + y2) / 2, x, y); c.stroke();
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    // caminho de uma labareda: nasce no pé, sobe abrindo para o lado (V) e ondulando
+    const tongue = (i, seed) => {
+      const side = rnd(i + seed) < .5 ? -1 : 1, x0 = rnd(i + seed + 1) * 9, sp = .35 + rnd(i + seed + 2) * .65, ph = rnd(i + seed + 3) * 6.28;
+      const hh = H * (.55 + .45 * rnd(i + seed + 4)) * (.85 + .15 * Math.sin(f * .13 + ph));
+      return u => [cx + side * (x0 + Math.pow(u, 1.25) * W * sp) + Math.sin(u * 7 + f * .16 + ph) * 2.2 * u, base - 1 - u * hh];
     };
-    // labareda prateada que envolve o corpo todo (pontas para fora e para cima)
-    const shell = (rx, ry, h, col, ph) => {
-      const n = 16, oy = base - 2 - ry * .55; c.beginPath(); c.moveTo(cx - rx, base);
-      for (let i = 0; i <= n; i++) {
-        const a = Math.PI + Math.PI * i / n; // da esquerda, por cima, até a direita
-        const spike = i % 2 === 0, up = -Math.sin(a);
-        const k = spike ? 1 + h * (.4 + .6 * Math.abs(Math.sin(f * .24 + i * 1.9 + ph))) * (.4 + .6 * up) / ry : 1;
-        c.lineTo(cx + Math.cos(a) * rx * (spike ? .85 + .15 * k : 1), oy + Math.sin(a) * ry * k);
+    const vbody = (k, col, ph) => {
+      const n = 12, L = [], R = [];
+      for (let j = 0; j <= n; j++) {
+        const u = j / n, w = 5 + Math.pow(u, 1.15) * W * k, jl = Math.sin(f * .21 + j * 2.3 + ph) * 3 * u, jr = Math.sin(f * .19 + j * 1.7 + ph + 2) * 3 * u;
+        L.push([cx - w + jl, base - u * H * k * .8]); R.push([cx + w + jr, base - u * H * k * .8]);
       }
-      c.lineTo(cx + rx, base); c.closePath(); c.fillStyle = col; c.fill();
+      c.beginPath(); c.moveTo(L[0][0], L[0][1]);
+      for (const q of L) c.lineTo(q[0], q[1]);
+      // topo: línguas de fogo subindo
+      const m = 9, xl = L[n][0], xr = R[n][0], yt = L[n][1];
+      for (let j = 1; j < m * 2; j++) {
+        const x = xl + (xr - xl) * j / (m * 2), tip = j % 2 === 1, h = tip ? H * k * (.12 + .22 * Math.abs(Math.sin(f * .17 + j * 1.9 + ph))) * (1 - Math.abs(j / m - 1) * .5) : 0;
+        c.lineTo(x, yt - h + (tip ? 0 : 4));
+      }
+      for (let j = n; j >= 0; j--) c.lineTo(R[j][0], R[j][1]);
+      c.closePath(); c.fillStyle = col; c.fill();
+    };
+    const strokePath = (P, u0, u1, n) => { c.beginPath(); for (let k = 0; k <= n; k++) { const [x, y] = P(u0 + (u1 - u0) * k / n); k ? c.lineTo(x, y) : c.moveTo(x, y); } };
+    // relâmpago em zigue-zague ao longo de um caminho
+    const bolt = (P, seed, wide, steps, core, glow) => {
+      const pts = [];
+      for (let k = 0; k <= steps; k++) {
+        const [x, y] = P(k / steps), j = k && k < steps ? (rnd(seed + k * 3.7) - .5) * wide : 0;
+        pts.push([x + j, y + j * .3]);
+      }
+      const path = () => { c.beginPath(); pts.forEach((q, k) => k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); };
+      path(); c.strokeStyle = glow; c.lineWidth = 2.6; c.stroke();
+      path(); c.strokeStyle = core; c.lineWidth = .7; c.stroke();
+    };
+    // estilhaço escuro (losango comprido com borda clara), girando
+    const shard = (x, y, s, ang, a) => {
+      c.save(); c.translate(x, y); c.rotate(ang);
+      c.beginPath(); c.moveTo(0, -s * 1.6); c.lineTo(s * .55, 0); c.lineTo(0, s * 1.2); c.lineTo(-s * .5, 0); c.closePath();
+      c.fillStyle = 'rgba(22,18,30,' + a + ')'; c.fill();
+      c.strokeStyle = 'rgba(150,150,185,' + (a * .6) + ')'; c.lineWidth = .4; c.stroke();
+      c.restore();
+    };
+    const shards = (n, seed, a0) => {
+      c.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < n; i++) {
+        const per = 60 + rnd(i + seed) * 70, t = ((f + rnd(i + seed + 1) * per) % per) / per, cyc = Math.floor((f + rnd(i + seed + 1) * per) / per);
+        const side = rnd(cyc * 3.1 + i + seed) < .5 ? -1 : 1, sp = .2 + rnd(cyc * 5.7 + i + seed) * .9;
+        const x = cx + side * (4 + Math.pow(t, 1.1) * W * 1.15 * sp), y = base - 4 - t * H * (.5 + .5 * rnd(cyc + i + seed + 9)) + Math.sin(t * 3.14) * 4;
+        const s = 1.2 + rnd(i + seed + 7) * 2.4, a = Math.min(1, Math.sin(Math.PI * t) * 1.6) * a0;
+        shard(x, y, s, side * (.4 + t * 2.5) + rnd(i + seed) * 3, a);
+      }
+      c.globalCompositeOperation = 'lighter';
     };
     if (!front) {
-      // brilho prateado em volta
-      const g = c.createRadialGradient(cx, mid - 10, 2, cx, mid - 10, 44 * Z);
-      g.addColorStop(0, 'rgba(235,235,255,.4)'); g.addColorStop(.5, 'rgba(170,170,215,.18)'); g.addColorStop(1, 'rgba(120,110,180,0)');
-      c.fillStyle = g; c.fillRect(cx - 46 * Z, mid - 10 - 46 * Z, 92 * Z, 92 * Z);
+      // brilho prateado alto atrás de tudo
+      c.save(); c.translate(cx, base - H * .42); c.scale(1, 1.6);
+      const g = c.createRadialGradient(0, 0, 2, 0, 0, W * 1.25);
+      g.addColorStop(0, 'rgba(230,230,255,.42)'); g.addColorStop(.55, 'rgba(160,155,210,.18)'); g.addColorStop(1, 'rgba(110,90,170,0)');
+      c.fillStyle = g; c.fillRect(-W * 1.3, -W * 1.3, W * 2.6, W * 2.6); c.restore();
       // chão iluminado
       c.save(); c.translate(cx, base); c.scale(1, .2);
-      const gr = c.createRadialGradient(0, 0, 3, 0, 0, 30 * Z);
-      gr.addColorStop(0, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(170,170,230,0)');
-      c.fillStyle = gr; c.fillRect(-30 * Z, -30 * Z, 60 * Z, 60 * Z); c.restore();
-      // riscos prateados subindo do chão
-      for (let i = 0; i < 30; i++) {
-        const off = (rnd(i + 600) - .5) * 44 * Z, w = .5 + rnd(i + 610) * (i < 5 ? 2.6 : 1.3);
-        const h = (22 + rnd(i + 620) * 40) * Z * (.65 + .35 * Math.sin(f * (.1 + rnd(i + 630) * .12) + i * 1.3));
-        const near = 1 - Math.min(1, Math.abs(off) / (22 * Z));
-        const lg = c.createLinearGradient(0, base, 0, base - h);
-        lg.addColorStop(0, `rgba(255,255,255,${.45 + .35 * near})`); lg.addColorStop(.45, `rgba(190,190,235,${.25 + .25 * near})`); lg.addColorStop(1, 'rgba(140,130,200,0)');
-        c.fillStyle = lg; c.fillRect(cx + off - w / 2, base - h, w, h);
+      const gr = c.createRadialGradient(0, 0, 3, 0, 0, W * 1.3);
+      gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.4, 'rgba(210,205,245,.35)'); gr.addColorStop(1, 'rgba(170,170,230,0)');
+      c.fillStyle = gr; c.fillRect(-W * 1.3, -W * 1.3, W * 2.6, W * 2.6); c.restore();
+      // corpo da labareda em V, em camadas
+      vbody(1.05, 'rgba(150,145,205,.16)', 0);
+      vbody(.85, 'rgba(200,200,240,.16)', 2);
+      vbody(.6, 'rgba(235,235,255,.18)', 4);
+      vbody(.35, 'rgba(255,255,255,.22)', 6);
+      // labaredas curtas tremulando por todo o volume
+      for (let i = 0; i < 46; i++) {
+        const per = 18 + rnd(i + 1100) * 16, cyc = Math.floor((f + rnd(i + 1110) * per) / per), t = ((f + rnd(i + 1110) * per) % per) / per;
+        const u = rnd(cyc * 3.3 + i + 1120), side = rnd(cyc * 1.7 + i) < .5 ? -1 : 1, w = (5 + Math.pow(u, 1.15) * W) * rnd(cyc * 2.9 + i + 1130);
+        const x = cx + side * w, y = base - u * H * .8 - t * 10, len = 6 + rnd(i + 1140) * 8, a = Math.sin(Math.PI * t) * (1 - u * .4);
+        const ex = x + side * len * (.15 + u * .35), ey = y - len;
+        c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - side * 2, y - len * .5, ex, ey);
+        c.strokeStyle = 'rgba(180,180,235,' + (a * .25) + ')'; c.lineWidth = 3; c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,' + (a * .8) + ')'; c.lineWidth = .9; c.stroke();
       }
-      // labaredas prateadas envolvendo o corpo
-      shell(17 * Z, 20 * Z, 18 * Z, 'rgba(170,170,220,.2)', 0);
-      shell(13 * Z, 16 * Z, 13 * Z, 'rgba(215,215,245,.18)', 2);
-      shell(9 * Z, 12 * Z, 8 * Z, 'rgba(255,255,255,.14)', 4);
-      // energia saindo do corpo
-      for (let i = 0; i < 40; i++) wisp(i, 700, 34, .9);
-      // pedras subindo
+      // labaredas longas: cada uma corre de baixo para cima pelo seu caminho
+      for (let i = 0; i < 26; i++) {
+        const P = tongue(i, 700), per = 30 + rnd(i + 760) * 26, t = ((f + rnd(i + 770) * per) % per) / per;
+        const u0 = Math.max(0, t * 1.2 - .45), u1 = Math.min(1, t * 1.2), a = Math.sin(Math.PI * t);
+        strokePath(P, u0, u1, 7);
+        c.strokeStyle = 'rgba(170,170,225,' + (a * .22) + ')'; c.lineWidth = 4.5 - u1 * 2.5; c.stroke();
+        c.strokeStyle = 'rgba(250,250,255,' + (a * .85) + ')'; c.lineWidth = 1.5 - u1 * .9; c.stroke();
+      }
+      // relâmpagos brancos subindo dentro da torre (mudam de forma a cada poucos quadros)
+      const tick = Math.floor(f / 5);
+      for (let i = 0; i < 4; i++) {
+        if (rnd(tick * 7 + i) < .35) continue;
+        bolt(tongue(tick * 3 + i, 40), tick * 13 + i * 31, 6, 11, 'rgba(255,255,255,.95)', 'rgba(190,190,240,.35)');
+      }
+      // energia vermelha atrás do corpo (pintada por cima do branco, para o vermelho não sumir)
       c.globalCompositeOperation = 'source-over';
-      for (let i = 0; i < 12; i++) {
-        const per = 100 + rnd(i + 800) * 80, t = ((f + rnd(i + 810) * per) % per) / per;
-        const side = i % 2 ? 1 : -1, x = cx + side * (12 + rnd(i + 820) * 22) * Z + Math.sin(t * 5 + i) * 2, y = base - 3 - t * 58 * Z;
-        const a = Math.sin(Math.PI * t), s = .8 + rnd(i + 840) * 1.8;
-        c.fillStyle = `rgba(30,26,40,${a})`;
-        c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * .8, y + s * .6); c.lineTo(x - s * .7, y + s * .5); c.closePath(); c.fill();
+      const rg = c.createRadialGradient(cx, mid - 4, 1, cx, mid - 4, 30);
+      rg.addColorStop(0, 'rgba(235,20,40,' + (.5 + .2 * pul) + ')'); rg.addColorStop(.45, 'rgba(200,0,35,' + (.22 + .1 * pul) + ')'); rg.addColorStop(1, 'rgba(160,0,30,0)');
+      c.fillStyle = rg; c.fillRect(cx - 32, mid - 36, 64, 64);
+      // riscos vermelhos saindo do corpo (para cima e para os lados)
+      for (let i = 0; i < 24; i++) {
+        const per = 14 + rnd(i + 500) * 14, cyc = Math.floor((f + rnd(i + 510) * per) / per), t = ((f + rnd(i + 510) * per) % per) / per;
+        const ang = -Math.PI / 2 + (rnd(cyc * 4.3 + i) - .5) * Math.PI * 1.5, r0 = 5 + t * 14, r1 = r0 + 6 + rnd(cyc + i) * 14;
+        const a = Math.sin(Math.PI * t);
+        c.beginPath(); c.moveTo(cx + Math.cos(ang) * r0, mid + Math.sin(ang) * r0 * 1.2); c.lineTo(cx + Math.cos(ang) * r1, mid + Math.sin(ang) * r1 * 1.2);
+        c.strokeStyle = 'rgba(230,20,45,' + (a * .45) + ')'; c.lineWidth = 2; c.stroke();
+        c.strokeStyle = 'rgba(255,70,80,' + (a * .95) + ')'; c.lineWidth = .7; c.stroke();
       }
-      // contorno vermelho colado no boneco (silhueta engrossada), pulsando
-      c.globalCompositeOperation = 'source-over'; // por cima do brilho, para o vermelho ficar bem marcado
+      c.globalCompositeOperation = 'lighter';
+      // raio vermelho por cima do boneco, de vez em quando
+      if (rnd(Math.floor(f / 6) * 3.3) < .55) {
+        const sd = Math.floor(f / 6) * 17, s0 = rnd(sd) < .5 ? -1 : 1, x1 = cx + s0 * (8 + rnd(sd + 1) * 14), y1 = base - H * (.5 + rnd(sd + 2) * .35);
+        bolt(u => [cx + (x1 - cx) * u, mid - 6 + (y1 - mid + 6) * u], sd, 5, 9, 'rgba(255,150,150,.95)', 'rgba(255,20,40,.45)');
+      }
+      // estilhaços escuros voando dentro da aura
+      shards(38, 800, .95);
+      // contorno colado no boneco (pulsa vermelho <-> branco)
+      c.globalCompositeOperation = 'source-over';
       this.redOutline(c, p, X, Y, pul);
     } else {
-      // um pouco da energia passa por cima do corpo
-      for (let i = 0; i < 10; i++) wisp(i, 900, 24, .55);
-      // estrelinhas brancas
-      for (let i = 0; i < 6; i++) {
-        const per = 50 + rnd(i + 950) * 50, k = Math.floor((f + rnd(i + 960) * per) / per), t = ((f + rnd(i + 960) * per) % per) / per;
-        const x = cx + (rnd(k * 13 + i + 970) - .5) * 70 * Z, y = base - 8 - rnd(k * 7 + i + 980) * 60 * Z, s = 1.2 * Math.sin(Math.PI * t);
-        if (s < .3) continue;
-        c.fillStyle = 'rgba(255,255,255,.95)';
-        c.beginPath(); c.moveTo(x, y - s * 2.4); c.lineTo(x + s * .4, y - s * .4); c.lineTo(x + s * 2.4, y); c.lineTo(x + s * .4, y + s * .4);
-        c.lineTo(x, y + s * 2.4); c.lineTo(x - s * .4, y + s * .4); c.lineTo(x - s * 2.4, y); c.lineTo(x - s * .4, y - s * .4); c.closePath(); c.fill();
+      // algumas labaredas e estilhaços passam na frente do corpo
+      for (let i = 0; i < 8; i++) {
+        const P = tongue(i, 900), per = 28 + rnd(i + 960) * 20, t = ((f + rnd(i + 970) * per) % per) / per;
+        strokePath(P, Math.max(0, t * 1.2 - .4), Math.min(1, t * 1.2), 6);
+        c.strokeStyle = 'rgba(245,245,255,' + (Math.sin(Math.PI * t) * .45) + ')'; c.lineWidth = .9; c.stroke();
+      }
+      shards(6, 990, .9);
+      // faíscas vermelhas e brancas em volta do corpo
+      for (let i = 0; i < 10; i++) {
+        const per = 24 + rnd(i + 1000) * 24, cyc = Math.floor((f + rnd(i + 1010) * per) / per), t = ((f + rnd(i + 1010) * per) % per) / per;
+        const x = cx + (rnd(cyc * 7 + i + 1020) - .5) * 30, y = mid + 8 - t * 26 - rnd(cyc + i + 1030) * 10, a = Math.sin(Math.PI * t);
+        const col = i % 3 ? '#ff3040' : '#ffffff';
+        if (!(typeof VFX !== 'undefined' && VFX.dot(c, x, y, col, 4, a, i))) { c.fillStyle = col; c.globalAlpha = a; c.beginPath(); c.arc(x, y, .6, 0, 6.3); c.fill(); c.globalAlpha = 1; }
       }
     }
     c.restore();
