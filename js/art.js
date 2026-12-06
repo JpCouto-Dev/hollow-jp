@@ -1170,13 +1170,16 @@ Object.assign(Art, {
     c.globalCompositeOperation = 'lighter';
     c.lineCap = 'round'; c.lineJoin = 'round';
     // relâmpago: zigue-zague com galhos; muda de forma a cada poucos quadros
-    const bolt = (x0, y0, x1, y1, seed, wide, steps) => {
-      const pts = [[x0, y0]];
+    const bolt = (x0, y0, x1, y1, seed, wide, steps) => boltPath(t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t], seed, wide, steps);
+    // relâmpago seguindo um caminho (t de 0 a 1); o zigue-zague é para os lados do caminho
+    const boltPath = (P, seed, wide, steps) => {
+      const pts = [P(0)];
       for (let i = 1; i < steps; i++) {
-        const t = i / steps, j = (rnd(seed + i * 3.7) - .5) * wide;
-        pts.push([x0 + (x1 - x0) * t + j, y0 + (y1 - y0) * t + (rnd(seed + i * 5.1) - .5) * 3]);
+        const t = i / steps, [x, y] = P(t), [xa, ya] = P(Math.max(0, t - .01)), [xb, yb] = P(Math.min(1, t + .01));
+        const dx = xb - xa, dy = yb - ya, L = Math.hypot(dx, dy) || 1, j = (rnd(seed + i * 3.7) - .5) * wide;
+        pts.push([x - dy / L * j, y + dx / L * j]);
       }
-      pts.push([x1, y1]);
+      pts.push(P(1));
       const path = () => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const q of pts) c.lineTo(q[0], q[1]); };
       path(); c.strokeStyle = 'rgba(40,90,255,.35)'; c.lineWidth = 3.2; c.stroke();
       path(); c.strokeStyle = 'rgba(90,170,255,.8)'; c.lineWidth = 1.3; c.stroke();
@@ -1226,8 +1229,22 @@ Object.assign(Art, {
       flame(22, 26, 'rgba(40,90,255,.5)', 0);
       flame(16, 19, 'rgba(90,170,255,.6)', 2);
       flame(9, 12, 'rgba(220,245,255,.7)', 4);
-      // relâmpagos grandes dos lados, do chão até bem alto
-      for (let i = 0; i < 4; i++) {
+      // TESTE (pedido do usuário): relâmpagos que sobem e voltam para baixo em volta do boneco
+      // (arcos por cima da cabeça e laços dos lados). BLUE_ARC = false volta aos raios retos dos lados.
+      if (Art.BLUE_ARC) {
+        // arco grande por cima da cabeça, de um lado ao outro
+        for (let i = 0; i < 2; i++) {
+          if (rnd(tick * 7 + i * 31) < .15) continue;
+          const R = 15 + rnd(tick * 2 + i * 5) * 9 + i * 5, H = 40 + rnd(tick * 3 + i * 7) * 16 + i * 6, dir = (tick + i) % 2 ? 1 : -1;
+          boltPath(t => [cx - dir * R * Math.cos(Math.PI * t), base - 2 - H * Math.sin(Math.PI * t)], tick * 17 + i * 101, 7, 14);
+        }
+        // laços dos lados: sobem e descem de novo no chão
+        for (let i = 0; i < 4; i++) {
+          if (rnd(tick * 5 + i * 47) < .2) continue;
+          const side = i % 2 ? 1 : -1, a = 9 + rnd(i + 300) * 5 + (i > 1 ? 7 : 0), w = 9 + rnd(tick + i * 13) * 8, H = 22 + rnd(tick * 3 + i) * 22;
+          boltPath(t => [cx + side * (a + w * t), base - 2 - H * Math.sin(Math.PI * t)], tick * 29 + i * 61, 6, 10);
+        }
+      } else for (let i = 0; i < 4; i++) {
         if (rnd(tick * 7 + i * 31) < .2) continue; // de vez em quando um some (piscar)
         const side = i % 2 ? 1 : -1, x0 = cx + side * (8 + rnd(i + 300) * 10), x1 = cx + side * (16 + rnd(tick + i * 13) * 20);
         bolt(x0, base - 2, x1, base - 48 - rnd(tick * 3 + i) * 26, tick * 17 + i * 101, 12, 8);
@@ -1256,6 +1273,7 @@ Object.assign(Art, {
     }
     c.restore();
   },
+  BLUE_ARC: true,
   aura(c, p, X, Y, f) {
     if (!(S.transformLv || 0)) return this.goldAura(c, p, X, Y, f, false);
     if (S.transformLv === 1) return this.blueAura(c, p, X, Y, f, false);
