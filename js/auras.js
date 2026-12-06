@@ -68,7 +68,17 @@ const AuraSheet = {
     const q = R[this.frameIdx(el, R.length)], sx = 1 + .025 * Math.sin(f * .3), sy = 1 + .02 * Math.sin(f * .23 + 1);
     const w = q.w * k * sx, h = q.h * k * sy, cx = X + p.w / 2, base = Y + p.h + 3;
     c.save(); c.imageSmoothingEnabled = true; c.globalCompositeOperation = op; c.globalAlpha = alpha;
-    c.drawImage(q.cv, cx - w / 2, base - h, w, h);
+    // base mais larga (pedido do usuário: Instinto Superior e Kaioken +20% na base): faixas horizontais
+    // que vão da largura normal lá em cima até a mais larga embaixo
+    const B = [1, 1, 1.2, 1.2][lv];
+    if (B === 1) c.drawImage(q.cv, cx - w / 2, base - h, w, h);
+    else {
+      const n = 14, sh = q.h / n, dh = h / n;
+      for (let i = 0; i < n; i++) {
+        const t = (i + .5) / n, ww = w * (1 + (B - 1) * t * t);
+        c.drawImage(q.cv, 0, i * sh, q.w, sh, cx - ww / 2, base - h + i * dh, ww, dh + .6);
+      }
+    }
     c.restore();
     return true;
   },
