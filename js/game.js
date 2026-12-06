@@ -1433,6 +1433,7 @@ const Game = {
       if (!blink) Art.player(ctx, p, pX, pY);
       // Dourada: metade da frente da espiral e as estrelinhas, por cima do boneco
       if (Transform.active() && p.state !== 'dead' && !(S.transformLv || 0)) Art.goldAura(ctx, p, pX, pY, f, true);
+      if (Transform.active() && p.state !== 'dead' && S.transformLv === 1) Art.blueAura(ctx, p, pX, pY, f, true); // Azul: faíscas por cima
       ctx.globalAlpha = 1;
       // nome que o jogador deu ao personagem, pequenininho em cima da cabeça
       const nm = Slots.get(); if (nm && p.state !== 'dead') this.drawName(nm.name, pX + p.w / 2, pY - 8);

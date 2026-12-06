@@ -1160,8 +1160,105 @@ Object.assign(Art, {
     }
     c.restore();
   },
+  // Azul (pedido do usuário, imagem de referência): relâmpagos grandes em zigue-zague subindo
+  // em volta, riscos de luz azul subindo do chão, chamas azuis nos pés, pedras flutuando e um
+  // anel de luz no chão. front = faíscas e relâmpagos pequenos por cima do boneco.
+  blueAura(c, p, X, Y, f, front) {
+    const cx = X + p.w / 2, base = Y + p.h + 1, mid = base - p.h * .55;
+    const rnd = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    // relâmpago: zigue-zague com galhos; muda de forma a cada poucos quadros
+    const bolt = (x0, y0, x1, y1, seed, wide, steps) => {
+      const pts = [[x0, y0]];
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps, j = (rnd(seed + i * 3.7) - .5) * wide;
+        pts.push([x0 + (x1 - x0) * t + j, y0 + (y1 - y0) * t + (rnd(seed + i * 5.1) - .5) * 3]);
+      }
+      pts.push([x1, y1]);
+      const path = () => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (const q of pts) c.lineTo(q[0], q[1]); };
+      path(); c.strokeStyle = 'rgba(40,90,255,.35)'; c.lineWidth = 3.2; c.stroke();
+      path(); c.strokeStyle = 'rgba(90,170,255,.8)'; c.lineWidth = 1.3; c.stroke();
+      path(); c.strokeStyle = 'rgba(235,248,255,.95)'; c.lineWidth = .5; c.stroke();
+      // galhos
+      for (let i = 2; i < pts.length - 1; i += 2) {
+        if (rnd(seed + i * 9.3) < .45) continue;
+        const [bx, by] = pts[i], dir = rnd(seed + i * 2.2) < .5 ? -1 : 1, L = 4 + rnd(seed + i) * 7;
+        const ex = bx + dir * L, ey = by - L * (.3 + rnd(seed + i * 4.4) * .6);
+        c.beginPath(); c.moveTo(bx, by); c.lineTo((bx + ex) / 2 + dir * 1.5, (by + ey) / 2 + 1); c.lineTo(ex, ey);
+        c.strokeStyle = 'rgba(120,190,255,.7)'; c.lineWidth = .8; c.stroke();
+      }
+    };
+    const tick = Math.floor(f / 4);
+    if (!front) {
+      // brilho azul de fundo
+      const g = c.createRadialGradient(cx, mid, 1, cx, mid, 42);
+      g.addColorStop(0, 'rgba(90,160,255,.6)'); g.addColorStop(.45, 'rgba(40,90,255,.25)'); g.addColorStop(1, 'rgba(20,40,200,0)');
+      c.fillStyle = g; c.fillRect(cx - 44, mid - 44, 88, 88);
+      // anel de luz no chão
+      c.save(); c.translate(cx, base); c.scale(1, .2);
+      const gr = c.createRadialGradient(0, 0, 4, 0, 0, 30);
+      gr.addColorStop(0, 'rgba(160,215,255,.65)'); gr.addColorStop(.7, 'rgba(60,130,255,.35)'); gr.addColorStop(1, 'rgba(30,70,255,0)');
+      c.fillStyle = gr; c.fillRect(-30, -30, 60, 60);
+      c.strokeStyle = `rgba(150,210,255,${.5 + .2 * Math.sin(f * .2)})`; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, 24, 0, Math.PI * 2); c.stroke();
+      c.restore();
+      // riscos de luz azul subindo do chão (finos, muitos)
+      for (let i = 0; i < 24; i++) {
+        const off = (rnd(i + 200) - .5) * 46, w = .5 + rnd(i + 210) * (i < 5 ? 3.5 : 1.6);
+        const h = (26 + rnd(i + 220) * 44) * (.65 + .35 * Math.sin(f * (.1 + rnd(i + 230) * .12) + i * 1.7));
+        const near = 1 - Math.min(1, Math.abs(off) / 24);
+        const lg = c.createLinearGradient(0, base, 0, base - h);
+        lg.addColorStop(0, `rgba(200,235,255,${.55 + .35 * near})`); lg.addColorStop(.4, `rgba(70,140,255,${.4 + .3 * near})`); lg.addColorStop(1, 'rgba(30,60,255,0)');
+        c.fillStyle = lg; c.fillRect(cx + off - w / 2, base - h, w, h);
+      }
+      // chamas azuis nos pés
+      const flame = (w, h, col, ph) => {
+        c.beginPath(); c.moveTo(cx - w, base + 1);
+        const n = 10;
+        for (let i = 0; i <= n; i++) {
+          const x = cx - w + (2 * w) * i / n, k = 1 - Math.abs(i - n / 2) / (n / 2) * .5;
+          const tip = h * k * (.5 + .5 * Math.abs(Math.sin(f * .25 + i * 2.3 + ph)));
+          c.lineTo(x - w / n * .5, base - tip); c.lineTo(x, base - tip * .3);
+        }
+        c.lineTo(cx + w, base + 1); c.closePath(); c.fillStyle = col; c.fill();
+      };
+      flame(22, 26, 'rgba(40,90,255,.5)', 0);
+      flame(16, 19, 'rgba(90,170,255,.6)', 2);
+      flame(9, 12, 'rgba(220,245,255,.7)', 4);
+      // relâmpagos grandes dos lados, do chão até bem alto
+      for (let i = 0; i < 4; i++) {
+        if (rnd(tick * 7 + i * 31) < .2) continue; // de vez em quando um some (piscar)
+        const side = i % 2 ? 1 : -1, x0 = cx + side * (8 + rnd(i + 300) * 10), x1 = cx + side * (16 + rnd(tick + i * 13) * 20);
+        bolt(x0, base - 2, x1, base - 48 - rnd(tick * 3 + i) * 26, tick * 17 + i * 101, 12, 8);
+      }
+      // pedras flutuando
+      c.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 8; i++) {
+        const per = 120 + rnd(i + 400) * 80, t = ((f + rnd(i + 410) * per) % per) / per;
+        const side = i % 2 ? 1 : -1, x = cx + side * (16 + rnd(i + 420) * 16), y = base - 4 - t * 46;
+        const a = Math.sin(Math.PI * t), s = 1.2 + rnd(i + 430) * 1.6;
+        c.fillStyle = `rgba(28,26,44,${a})`; c.fillRect(x - s / 2, y - s / 2, s, s);
+        c.fillStyle = `rgba(90,110,170,${a * .8})`; c.fillRect(x - s / 2, y - s / 2, s * .5, .5);
+      }
+    } else {
+      // faíscas e relâmpagos pequenos passando por cima do corpo
+      for (let i = 0; i < 2; i++) {
+        if (rnd(tick * 5 + i * 77) < .5) continue;
+        const x0 = cx + (rnd(tick + i * 9) - .5) * 14, y0 = base - 2 - rnd(tick * 2 + i) * 8;
+        bolt(x0, y0, x0 + (rnd(tick * 3 + i) - .5) * 14, y0 - 12 - rnd(tick + i * 5) * 12, tick * 23 + i * 57, 6, 4);
+      }
+      for (let i = 0; i < 10; i++) {
+        const life = 30 + rnd(i + 500) * 30, t = ((f + rnd(i + 510) * life) % life) / life;
+        const x = cx + (rnd(i + 520 + Math.floor((f + rnd(i + 510) * life) / life)) - .5) * 40, y = base - 2 - t * 40;
+        c.fillStyle = `rgba(190,230,255,${Math.sin(Math.PI * t)})`; c.fillRect(x - .3, y - .3, .7, .7);
+      }
+    }
+    c.restore();
+  },
   aura(c, p, X, Y, f) {
     if (!(S.transformLv || 0)) return this.goldAura(c, p, X, Y, f, false);
+    if (S.transformLv === 1) return this.blueAura(c, p, X, Y, f, false);
     const cx = X + p.w / 2, base = Y + p.h + 1, A = Transform.cur().aura, big = [1, 1.8, 2.2, 1.1][S.transformLv || 0], gs = [1, 1.5, 2, 1][S.transformLv || 0] /* pedidos do usuário: Azul 1,5x, Instinto Superior 2x */, K = Transform.cur().kaio;
     c.save();
     c.globalCompositeOperation = 'lighter';
