@@ -795,9 +795,11 @@ class Coin {
       this.vy += (dy / d * sp - this.vy) * .35;
     }
     this.x += this.vx; this.y += this.vy;
-    if (this.t % 2 === 0) FX.parts.push({ x: this.x + 2, y: this.y + 2, vx: 0, vy: 0, life: this.gold ? 16 : 10, max: this.gold ? 16 : 10, size: 1, color: this.gold ? '#ffd23a' : '#7fe0ff', grav: 0, drag: 1, glow: true });
+    // rastro de quadradinhos só no dourado (o azul agora é a chama das partículas de morte)
+    if (this.t % 2 === 0 && (this.gold || typeof Souls === 'undefined' || !Souls.ready)) FX.parts.push({ x: this.x + 2, y: this.y + 2, vx: 0, vy: 0, life: this.gold ? 16 : 10, max: this.gold ? 16 : 10, size: 1, color: this.gold ? '#ffd23a' : '#4a8cff', grav: 0, drag: 1, glow: true });
     if (this.t > 10 && (d < 7 || overlap(this, p)) && p.state !== 'dead') {
       this.dead = true; this.collect();
+      if (!this.gold && typeof Souls !== 'undefined') Souls.pop(this.x + 2, this.y + 2); // vira brilho ao pegar
       Sfx.play('coin');
     }
     if (this.t > 60 * 10) { this.dead = true; this.collect(); } // nunca perde fragmento
@@ -805,7 +807,11 @@ class Coin {
   collect() {
     if (this.gold) { gainGold(this.value); Sfx.play('relic'); } else gainFrags(this.value);
   }
-  draw(c, X, Y, f) { if (this.gold) Art.goldCoin(c, X, Y, f + this.x); else Art.coin(c, X, Y, f + this.x); }
+  draw(c, X, Y, f) {
+    if (this.gold) Art.goldCoin(c, X, Y, f + this.x);
+    else if (typeof Souls !== 'undefined' && Souls.ready) Souls.flame(c, X, Y, this.t, Math.floor(this.x)); // chama azul (partículas de morte)
+    else Art.coin(c, X, Y, f + this.x);
+  }
 }
 
 // ---------------- Jogo ----------------
@@ -1476,6 +1482,7 @@ const Game = {
     }
     if (typeof Impact !== 'undefined') Impact.draw(ctx, cx, cy, f); // impactos, ondas e brilhos (Etapa 4)
     if (typeof Powers !== 'undefined') Powers.draw(ctx, cx, cy); // explosão das magias
+    if (typeof Souls !== 'undefined') Souls.draw(ctx, cx, cy); // brilho dos fragmentos pegos
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 
