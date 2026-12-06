@@ -9,15 +9,18 @@ const LAYOUT_KEY = 'musgo_ui_v2';
 
 const MASK_SVG = cls => `<svg class="${cls}" viewBox="0 0 12 14"><path d="M3 0h6v1h2v2h1v5h-1v2h-1v2H8v2H4v-2H2v-2H1V8H0V3h1V1h2z" fill="#ece6d6"/><path d="M1 8h1v2h1v2h1v2H4v-2H2v-2H1z" fill="#b9b09a"/><rect x="3" y="4" width="2" height="4" fill="#141018"/><rect x="7" y="4" width="2" height="4" fill="#141018"/></svg>`;
 
-const CONTROLS_HTML = `
-  <div><kbd>T</kbd> ou botão AUTO</div><span>Liga/desliga o modo automático</span>
-  <div><kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd></div><span>Mover (assume o controle)</span>
-  <div><kbd>Espaço</kbd> / <kbd>Z</kbd></div><span>Pular (segure = mais alto)</span>
-  <div><kbd>J</kbd> / <kbd>X</kbd></div><span>Atacar (+ ↑ / ↓ no ar)</span>
-  <div><kbd>K</kbd> / <kbd>C</kbd> / <kbd>Shift</kbd></div><span>Dash (após obter)</span>
-  <div><kbd>F</kbd> segurar</div><span>Curar (33 de Essência)</span>
-  <div><kbd>↑</kbd> / <kbd>W</kbd></div><span>Interagir / banco</span>
-  <div><kbd>M</kbd> <kbd>I</kbd> <kbd>Esc</kbd></div><span>Mapa · Mochila · Pausa</span>`;
+// lista de comandos (usa as teclas que a pessoa escolheu em Menu > Controles)
+const keyKbd = a => Input.keys(a).map(c => '<kbd>' + Input.label(c) + '</kbd>').join(' / ') || '<kbd>—</kbd>';
+const controlsHTML = () => `
+  <div>${keyKbd('auto')} ou botão AUTO</div><span>Liga/desliga o modo automático</span>
+  <div>${keyKbd('left')} ${keyKbd('right')}</div><span>Mover (assume o controle)</span>
+  <div>${keyKbd('jump')}</div><span>Pular (segure = mais alto)</span>
+  <div>${keyKbd('attack')}</div><span>Atacar (segure = ataca sem parar)</span>
+  <div>${keyKbd('dash')}</div><span>Dash (após obter)</span>
+  <div>${keyKbd('heal')} segurar</div><span>Curar (33 de Essência)</span>
+  <div>${keyKbd('up')}</div><span>Interagir / banco</span>
+  <div>${keyKbd('map')} ${keyKbd('bag')} ${keyKbd('pause')}</div><span>Mapa · Mochila · Pausa</span>
+  <div class="ctl-tip">Troque as teclas em <b>Menu › Controles</b></div>`;
 
 const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis'];
 
@@ -25,8 +28,8 @@ const UI = {
   dirty: true, full: true, tick: 0, popupT: 0,
 
   init() {
-    $('title-controls').innerHTML = CONTROLS_HTML;
-    $('pause-controls').innerHTML = CONTROLS_HTML;
+    this.refreshControls();
+    this.setupKeys();
     this.drawPortraits();
 
     try { this.layout = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}'); } catch (e) { this.layout = {}; }
@@ -48,13 +51,29 @@ const UI = {
     document.querySelectorAll('#pause [data-m]').forEach(b => b.addEventListener('click', () => {
       const m = b.dataset.m;
       if (m === 'resume') this.togglePause(false);
+      if (m === 'keys') this.showKeys(true);
       if (m === 'layout') { Store.del(LAYOUT_KEY); this.layout = {}; document.querySelectorAll('.panel').forEach(p => this.applyLayout(p)); this.updateNav(); }
-      if (m === 'switch') { writeSave(); this.togglePause(false); Game.mode = 'title'; this.showTitle(); }
+      if (m === 'switch') { writeSave(); Store.set('musgo_online', ''); this.togglePause(false); Game.mode = 'title'; this.showTitle(); } // quem sai para trocar fica parado
       if (m === 'newgame' && this.sure('newgame', 'O progresso salvo será apagado.')) { this.togglePause(false); Game.newGame(); }
     }));
     $('t-continue').addEventListener('click', () => this.startFromTitle(true));
     $('pf-tf').addEventListener('click', e => { const b = e.target.closest('[data-tf]'); if (b) Transform.start(+b.dataset.tf); });
-    $('t-classes').addEventListener('click', e => { const b = e.target.closest('[data-cls]'); if (!b || b.dataset.cls === CLS) return; setClass(b.dataset.cls); Sfx.play('ui'); this.showTitle(); });
+    $('t-classes').addEventListener('click', e => {
+      const b = e.target.closest('[data-slot]'); if (!b) return;
+      if (b.dataset.slot === '+') return this.openCreate(false);
+      if (b.dataset.slot === SLOT) return;
+      setSlot(b.dataset.slot); Sfx.play('ui'); this.showTitle();
+    });
+    // criar / renomear personagem
+    $('t-pick').addEventListener('click', e => { const b = e.target.closest('[data-cls]'); if (!b) return; this._newCls = b.dataset.cls; Sfx.play('ui'); this.renderPick(); });
+    $('t-create-ok').addEventListener('click', () => this.confirmCreate());
+    $('t-create-cancel').addEventListener('click', () => this.closeCreate());
+    $('t-ren').addEventListener('click', () => { if (SLOT) this.openCreate(true); });
+    $('t-del').addEventListener('click', () => {
+      const sl = Slots.get(); if (!sl) return;
+      if (!this.sure('del_' + sl.id, `Apagar ${sl.name} de vez? Não dá para desfazer.`)) return;
+      Slots.remove(sl.id); Sfx.play('ui'); this.toast(`${sl.name} foi apagado`, 'info'); this.showTitle();
+    });
     $('pf-res').addEventListener('click', e => { if (e.target.closest('[data-shop]')) { if (!this.visible('p-loja')) this.togglePanel('p-loja'); } });
     $('ring-list').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -65,10 +84,7 @@ const UI = {
     });
     $('shop-list').addEventListener('click', e => { const b = e.target.closest('[data-buyammo]'); if (b) Cls.buyAmmo(+b.dataset.buyammo); });
     $('shop-list').addEventListener('change', e => { if (e.target.id === 'autoammo') { S.autoAmmo = e.target.checked; if (S.autoAmmo && S.ammo < 40) Cls.autoAmmo(); writeSave(); this.full = true; this.dirty = true; } });
-    $('t-new').addEventListener('click', () => {
-      if (readSave() && !this.sure('newgame_' + CLS, `O progresso do ${Cls.def().name} será apagado.`)) return;
-      this.startFromTitle(false);
-    });
+    $('t-new').addEventListener('click', () => this.openCreate(false));
 
     // cliques dentro dos painéis (delegação)
     $('hunt-list').addEventListener('click', e => { const b = e.target.closest('[data-hunt]'); if (b) Game.travel(b.dataset.hunt, true, +b.dataset.hd || 0); });
@@ -659,12 +675,61 @@ const UI = {
     $('pop-icon').textContent = o.icon || '';
     $('pop-title').textContent = o.title || o.name || '';
     $('pop-desc').textContent = o.desc || '';
-    $('pop-hint').textContent = S.auto ? 'Espaço / Enter para continuar · fecha sozinho em 8s' : 'Espaço / Enter para continuar';
+    $('pop-hint').textContent = Input.keyText('jump') + ' / Enter para continuar' + (S.auto ? ' · fecha sozinho em 8s' : '');
     $('popup').classList.remove('hidden');
     this.popupT = 0;
   },
   closePopup() { $('popup').classList.add('hidden'); this.dirty = true; },
+  // ---------- Menu > Controles: cada pessoa escolhe as suas teclas ----------
+  refreshControls() {
+    $('title-controls').innerHTML = controlsHTML();
+    $('pause-controls').innerHTML = controlsHTML();
+    const hint = document.querySelector('#dialog .dlg-hint'); if (hint) hint.textContent = Input.keyText('up') + ' / ' + Input.keyText('jump') + ' / Enter para fechar';
+    // dica das teclas nos botões da barra
+    const tip = { 'p-equip': ['gear', 'Equipamento'], 'p-tarefas': ['quests', 'Tarefas diárias e desafios'], 'p-status': ['status', 'Status'], 'p-mochila': ['bag', 'Mochila'], 'p-mapa': ['map', 'Mapa'] };
+    for (const [p, [a, n]] of Object.entries(tip)) { const b = document.querySelector('#navbar [data-panel="' + p + '"]'); if (b) b.title = n + ' (' + Input.keyText(a) + ')'; }
+    const menu = document.querySelector('#navbar [data-action="menu"]'); if (menu) menu.title = 'Menu (' + Input.keyText('pause') + ')';
+    if ($('tb-menu')) $('tb-menu').title = 'Menu (' + Input.keyText('pause') + ')';
+    if ($('nav-auto')) $('nav-auto').title = 'Modo automático (' + Input.keyText('auto') + ')';
+  },
+  setupKeys() {
+    $('keys-list').addEventListener('click', e => {
+      const x = e.target.closest('[data-kx]');
+      if (x) { e.stopPropagation(); Input.removeKey(x.dataset.ka, +x.dataset.kx); this.renderKeys(); this.refreshControls(); return; }
+      const b = e.target.closest('[data-ki]'); if (!b) return;
+      b.blur();
+      const a = b.dataset.ka, i = +b.dataset.ki;
+      this.renderKeys(a, i);
+      Input.capture = code => {
+        // Esc cancela (menos quando é a própria tecla do Menu que está sendo escolhida)
+        if (code !== 'Escape' || a === 'pause') { Input.setKey(a, i, code); Sfx.play('ui'); }
+        this.renderKeys(); this.refreshControls();
+      };
+    });
+    $('keys-reset').addEventListener('click', e => { e.target.blur(); Input.capture = null; Input.resetKeys(); Sfx.play('ui'); this.renderKeys(); this.refreshControls(); this.toast('Teclas voltaram ao padrão', 'info'); });
+    $('keys-back').addEventListener('click', e => { e.target.blur(); this.showKeys(false); });
+  },
+  showKeys(on) {
+    Input.capture = null;
+    $('pause').classList.toggle('keys-on', !!on);
+    if (on) this.renderKeys();
+  },
+  renderKeys(wa, wi) {
+    let html = '';
+    for (const [a, name] of Input.ACTIONS) {
+      const ks = Input.keys(a);
+      let chips = ks.map((c, i) => wa === a && wi === i
+        ? `<button class="kchip wait" data-ka="${a}" data-ki="${i}">aperte uma tecla…</button>`
+        : `<button class="kchip" data-ka="${a}" data-ki="${i}" title="Clique para trocar">${Input.label(c)}<i data-ka="${a}" data-kx="${i}" title="Tirar esta tecla">×</i></button>`).join('');
+      if (ks.length < 4) chips += wa === a && wi === ks.length
+        ? `<button class="kchip wait" data-ka="${a}" data-ki="${ks.length}">aperte uma tecla…</button>`
+        : `<button class="kchip add" data-ka="${a}" data-ki="${ks.length}" title="Adicionar outra tecla">+</button>`;
+      html += `<div class="krow"><span>${name}</span><div>${chips}</div></div>`;
+    }
+    $('keys-list').innerHTML = html;
+  },
   togglePause(on) {
+    if (!on) this.showKeys(false);
     $('pause').classList.toggle('hidden', !on);
     Game.mode = on ? 'pause' : 'play';
   },
@@ -672,30 +737,68 @@ const UI = {
   // ---------- título ----------
   showTitle() {
     $('title').classList.remove('hidden');
+    this.closeCreate(true);
     let html = '';
-    for (const [id, c] of Object.entries(CLASSES)) {
-      const sv = readSave(id);
-      html += `<button class="t-cls ${id === CLS ? 'sel' : ''}" data-cls="${id}">
-        <canvas width="96" height="96" data-por="${id}"></canvas>
-        <b>${c.icon} ${c.name}</b><em>${c.tag}</em>
-        <small>${c.desc}</small>
+    for (const sl of Slots.list) {
+      const sv = readSave(sl.id), c = CLASSES[sl.cls];
+      html += `<button class="t-cls ${sl.id === SLOT ? 'sel' : ''}" data-slot="${sl.id}">
+        <canvas width="96" height="96" data-por="${sl.cls}"></canvas>
+        <b>${sl.name}</b><em>${c.icon} ${c.name}</em>
         <span class="t-save">${sv ? `Nível ${sv.level} · ◆ ${fmt(sv.frags)}` : 'Novo'}</span>
       </button>`;
     }
+    if (Slots.list.length < MAX_SLOTS) html += `<button class="t-cls t-add" data-slot="+"><i>+</i><b>Novo</b><em>personagem</em></button>`;
     $('t-classes').innerHTML = html;
     document.querySelectorAll('#t-classes canvas').forEach(cv => Art.portrait(cv.getContext('2d'), 96, cv.dataset.por));
-    const has = !!readSave();
-    $('t-continue').disabled = !has;
-    $('t-continue').textContent = has ? `Continuar com o ${Cls.def().name}` : 'Continuar';
-    $('t-continue').classList.toggle('gold', has);
-    $('t-new').classList.toggle('gold', !has);
+    const sl = Slots.get(), has = !!readSave();
+    $('t-continue').disabled = !sl;
+    $('t-continue').textContent = sl ? (has ? `Continuar com ${sl.name}` : `Começar com ${sl.name}`) : 'Continuar';
+    $('t-continue').classList.toggle('gold', !!sl);
+    $('t-new').disabled = Slots.list.length >= MAX_SLOTS;
+    $('t-new').classList.toggle('gold', !sl);
+    $('t-ren').disabled = $('t-del').disabled = !sl;
+    $('t-count').textContent = `${Slots.list.length} de ${MAX_SLOTS} personagens`;
+  },
+  // tela de criar personagem (ou só trocar o nome, se rename)
+  openCreate(rename) {
+    if (!rename && Slots.list.length >= MAX_SLOTS) return this.toast(`Máximo de ${MAX_SLOTS} personagens. Apague um para criar outro.`, 'warn');
+    this._rename = !!rename;
+    this._newCls = rename ? CLS : (this._newCls || 'andarilho');
+    $('title').classList.add('creating');
+    $('t-create-h').textContent = rename ? 'Renomear personagem' : 'Novo personagem';
+    $('t-create-ok').textContent = rename ? 'Salvar nome' : 'Criar e jogar';
+    $('t-name').value = rename ? Slots.get().name : '';
+    $('t-name').maxLength = NAME_MAX;
+    $('t-pick').classList.toggle('hidden', !!rename);
+    this.renderPick();
+    Sfx.play('ui');
+    setTimeout(() => $('t-name').focus(), 30);
+  },
+  closeCreate(quiet) { $('title').classList.remove('creating'); $('t-name').blur(); },
+  renderPick() {
+    let html = '';
+    for (const [id, c] of Object.entries(CLASSES)) html += `<button class="t-cls ${id === this._newCls ? 'sel' : ''}" data-cls="${id}">
+        <canvas width="96" height="96" data-por="${id}"></canvas>
+        <b>${c.icon} ${c.name}</b><em>${c.tag}</em><small>${c.desc}</small></button>`;
+    $('t-pick').innerHTML = html;
+    document.querySelectorAll('#t-pick canvas').forEach(cv => Art.portrait(cv.getContext('2d'), 96, cv.dataset.por));
+    $('t-name').placeholder = CLASSES[this._newCls].name;
+  },
+  confirmCreate() {
+    const name = Slots.clean($('t-name').value);
+    if (this._rename) { Slots.rename(SLOT, name || Slots.get().name); this.showTitle(); return; }
+    const sl = Slots.create(this._newCls, name);
+    if (!sl) return this.toast(`Máximo de ${MAX_SLOTS} personagens`, 'warn');
+    this.closeCreate();
+    this.startFromTitle(false);
   },
   drawPortraits() {
     Art.portrait($('portrait').getContext('2d'), 44);
     Art.portrait($('nav-portrait').getContext('2d'), 40);
   },
-  titleConfirm() { this.startFromTitle(!!readSave()); },
+  titleConfirm() { if ($('title').classList.contains('creating')) return this.confirmCreate(); if (SLOT) this.startFromTitle(!!readSave()); },
   startFromTitle(cont) {
+    if (!SLOT) return this.openCreate(false);
     Sfx.init();
     $('title').classList.add('hidden');
     this.drawPortraits(); this._res = null;

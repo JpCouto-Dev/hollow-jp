@@ -10,10 +10,47 @@ const CLASSES = {
   arqueiro: { name: 'Arqueiro', icon: '🏹', tag: 'Distância · flechas', desc: 'Atira flechas de longe, mirando sozinho. As flechas são compradas na Loja.' },
   mago: { name: 'Mago', icon: '🔮', tag: 'Magia · cargas e Essência', desc: 'Orbes que perseguem o alvo e explodem em área. Cada magia gasta uma carga (da Loja) e Essência.' },
 };
-let CLS = CLASSES[Store.get('musgo_last_cls')] ? Store.get('musgo_last_cls') : 'andarilho';
-// o Andarilho mantém a chave antiga para não perder o progresso
-function saveKey(cls = CLS) { return cls === 'andarilho' ? 'musgo_save_v2' : 'musgo_save_v2_' + cls; }
-function setClass(cls) { CLS = cls; Store.set('musgo_last_cls', cls); }
+// ---------- personagens do jogador (até 10, qualquer classe, cada um com nome e save próprio) ----------
+// SLOT = id do personagem em jogo; CLS = a classe dele. Os 3 saves antigos (um por classe) viram os
+// primeiros personagens, com o id igual à classe, e continuam nas mesmas chaves.
+const SLOTS_KEY = 'musgo_slots', MAX_SLOTS = 10, NAME_MAX = 14;
+const LEGACY_KEY = { andarilho: 'musgo_save_v2', arqueiro: 'musgo_save_v2_arqueiro', mago: 'musgo_save_v2_mago' };
+const Slots = {
+  list: [],
+  load() {
+    try { const l = JSON.parse(Store.get(SLOTS_KEY) || 'null'); if (Array.isArray(l)) this.list = l.filter(x => x && x.id && CLASSES[x.cls]).slice(0, MAX_SLOTS); } catch (e) { }
+    if (!Store.get(SLOTS_KEY)) { // primeira vez: traz os saves antigos
+      for (const c in LEGACY_KEY) if (Store.get(LEGACY_KEY[c])) this.list.push({ id: c, cls: c, name: CLASSES[c].name });
+      this.save();
+    }
+  },
+  save() { Store.set(SLOTS_KEY, JSON.stringify(this.list)); },
+  get(id = SLOT) { return this.list.find(x => x.id === id) || null; },
+  key(id) { return LEGACY_KEY[id] || 'musgo_save_v3_' + id; },
+  clean(name) { return String(name || '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX); },
+  create(cls, name) {
+    if (this.list.length >= MAX_SLOTS || !CLASSES[cls]) return null;
+    let id = 'p' + Date.now().toString(36); while (this.get(id) || LEGACY_KEY[id]) id += 'x';
+    const sl = { id, cls, name: this.clean(name) || CLASSES[cls].name };
+    this.list.push(sl); this.save(); setSlot(id);
+    return sl;
+  },
+  rename(id, name) { const sl = this.get(id), n = this.clean(name); if (sl && n) { sl.name = n; this.save(); } },
+  remove(id) {
+    const i = this.list.findIndex(x => x.id === id); if (i < 0) return;
+    Store.del(this.key(id)); this.list.splice(i, 1); this.save();
+    if (SLOT === id) setSlot(this.list[0] ? this.list[0].id : null);
+  },
+};
+Slots.load();
+let SLOT = null, CLS = 'andarilho';
+function setSlot(id) {
+  const sl = Slots.get(id);
+  SLOT = sl ? sl.id : null; CLS = sl ? sl.cls : 'andarilho';
+  Store.set('musgo_last_slot', SLOT || '');
+}
+setSlot(Slots.get(Store.get('musgo_last_slot')) ? Store.get('musgo_last_slot') : Slots.get(Store.get('musgo_last_cls')) ? Store.get('musgo_last_cls') : (Slots.list[0] || {}).id);
+function saveKey(id = SLOT) { return id ? Slots.key(id) : null; }
 
 // suprimentos da Loja (S.ammo = flechas do Arqueiro ou cargas do Mago, cada um no seu save)
 const SUPPLIES = {

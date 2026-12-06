@@ -10,7 +10,7 @@ const Store = {
 // ============================================================
 const Input = (() => {
   const down = new Set(), pressed = new Set(), released = new Set();
-  const map = {
+  const DEFAULT = {
     left: ['ArrowLeft', 'KeyA'],
     right: ['ArrowRight', 'KeyD'],
     up: ['ArrowUp', 'KeyW'],
@@ -28,11 +28,20 @@ const Input = (() => {
     gear: ['KeyE'],
     auto: ['KeyT'],
   };
+  // teclas escolhidas pela pessoa (Menu > Controles); o que não foi mudado fica no padrão
+  const KEYS_KEY = 'musgo_keys';
+  const copy = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.slice()]));
+  const map = copy(DEFAULT);
+  try { const saved = JSON.parse(Store.get(KEYS_KEY) || 'null'); if (saved) for (const a in saved) if (map[a] && Array.isArray(saved[a])) map[a] = saved[a].filter(c => typeof c === 'string').slice(0, 4); } catch (e) { }
   // ações de jogo: quando o bot está no controle, elas vêm do bot
   const GAME = ['left', 'right', 'up', 'down', 'jump', 'attack', 'dash', 'heal'];
   const block = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab']);
   addEventListener('keydown', e => {
     Sfx.init();
+    // escolhendo tecla no Menu > Controles: a próxima tecla vai para lá, não para o jogo
+    if (api.capture) { e.preventDefault(); const f = api.capture; api.capture = null; f(e.code); return; }
+    // digitando (ex.: nome do personagem): a tecla é do campo de texto, não do jogo (Enter continua confirmando)
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
     if (block.has(e.code)) e.preventDefault();
     if (!down.has(e.code)) pressed.add(e.code);
     down.add(e.code);
@@ -48,6 +57,36 @@ const Input = (() => {
     anyGamePressed: () => GAME.some(a => any(pressed, a)),
     anyGameHeld: () => GAME.some(a => any(down, a)),
     endFrame() { pressed.clear(); released.clear(); },
+    // ---- troca de teclas ----
+    map, capture: null,
+    // ações que a pessoa pode trocar, na ordem da tela
+    ACTIONS: [
+      ['left', 'Andar para a esquerda'], ['right', 'Andar para a direita'], ['up', 'Cima / interagir / banco'], ['down', 'Baixo / descer plataforma'],
+      ['jump', 'Pular'], ['attack', 'Atacar'], ['dash', 'Dash'], ['heal', 'Curar (segurar)'],
+      ['auto', 'Modo automático'], ['map', 'Mapa'], ['bag', 'Mochila'], ['gear', 'Equipamento'], ['status', 'Status'], ['quests', 'Tarefas'], ['pause', 'Menu / pausa'],
+    ],
+    // a tecla sai de qualquer outra ação (uma tecla = uma ação só)
+    setKey(a, i, code) {
+      for (const k in map) if (k !== a && k !== 'confirm') map[k] = map[k].filter(c => c !== code);
+      const list = map[a].filter(c => c !== code);
+      if (i >= list.length) list.push(code); else list[i] = code;
+      map[a] = list.slice(0, 4); this.save();
+    },
+    removeKey(a, i) { map[a].splice(i, 1); this.save(); },
+    resetKeys() { for (const k in DEFAULT) map[k] = DEFAULT[k].slice(); Store.del(KEYS_KEY); down.clear(); },
+    save() { const out = {}; for (const [a] of this.ACTIONS) out[a] = map[a]; Store.set(KEYS_KEY, JSON.stringify(out)); down.clear(); },
+    keys(a) { return map[a] || []; },
+    // nome curto da tecla para mostrar na tela
+    label(code) {
+      const N = { Space: 'Espaço', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', ControlLeft: 'Ctrl', ControlRight: 'Ctrl dir.', AltLeft: 'Alt', AltRight: 'AltGr', Escape: 'Esc', Enter: 'Enter', NumpadEnter: 'Enter', Tab: 'Tab', Backspace: '⌫', CapsLock: 'Caps', Semicolon: 'Ç', Quote: '~', BracketLeft: '´', BracketRight: '[', Backslash: ']', Comma: ',', Period: '.', Slash: ';', IntlRo: '/', Minus: '-', Equal: '=', Backquote: "'" };
+      if (N[code]) return N[code];
+      if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+      if (/^Digit\d$/.test(code)) return code.slice(5);
+      if (/^Numpad/.test(code)) return 'Num ' + code.slice(6);
+      return code;
+    },
+    // texto curto das teclas de uma ação: "J / X"
+    keyText(a) { return this.keys(a).map(c => this.label(c)).join(' / ') || '—'; },
   };
   return api;
 })();

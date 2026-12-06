@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hollow JP · v0.2 idle</title>
-  <link rel="stylesheet" href="css/style.css?v=11">
+  <link rel="stylesheet" href="css/style.css?v=13">
   <link rel="stylesheet" href="css/skin.css?v=2">
 </head>
 <body>
@@ -211,10 +211,18 @@
         <div class="menu-box">
           <h2>Pausado</h2>
           <button class="mbtn" data-m="resume">Continuar</button>
+          <button class="mbtn" data-m="keys">Controles (teclas)</button>
           <button class="mbtn" data-m="layout">Restaurar painéis</button>
           <button class="mbtn" data-m="switch">Trocar personagem</button>
           <button class="mbtn" data-m="newgame">Novo jogo</button>
           <div class="controls" id="pause-controls"></div>
+          <!-- Menu > Controles: trocar as teclas -->
+          <div class="keys-view">
+            <h2>Controles</h2>
+            <p class="keys-help">Clique numa tecla para trocar e depois aperte a nova. <b>+</b> adiciona outra tecla, <b>×</b> tira. Uma tecla só pode ter uma função.</p>
+            <div id="keys-list"></div>
+            <div class="keys-btns"><button class="mbtn" id="keys-reset">Restaurar padrão</button><button class="mbtn gold" id="keys-back">Voltar</button></div>
+          </div>
         </div>
       </div>
 
@@ -223,11 +231,24 @@
         <div class="title-box">
           <div class="logo">HOLLOW <span>JP</span></div>
           <div class="sub">versão 0.2 idle</div>
-          <div class="t-pick">Escolha seu personagem</div>
-          <div class="t-classes" id="t-classes"></div>
-          <div class="title-btns">
-            <button class="mbtn gold" id="t-continue">Continuar</button>
-            <button class="mbtn" id="t-new">Novo jogo</button>
+          <div class="t-list">
+            <div class="t-pick">Escolha seu personagem <small id="t-count"></small></div>
+            <div class="t-classes" id="t-classes"></div>
+            <div class="title-btns">
+              <button class="mbtn gold" id="t-continue">Continuar</button>
+              <button class="mbtn" id="t-new">Novo personagem</button>
+              <div class="t-row"><button class="mbtn" id="t-ren">Renomear</button><button class="mbtn danger" id="t-del">Apagar</button></div>
+            </div>
+          </div>
+          <!-- criar personagem: nome + classe -->
+          <div class="t-create">
+            <div class="t-pick" id="t-create-h">Novo personagem</div>
+            <label class="t-name-l">Nome <input id="t-name" type="text" maxlength="14" autocomplete="off" spellcheck="false"></label>
+            <div class="t-classes" id="t-pick"></div>
+            <div class="title-btns">
+              <button class="mbtn gold" id="t-create-ok">Criar e jogar</button>
+              <button class="mbtn" id="t-create-cancel">Voltar</button>
+            </div>
           </div>
           <div class="controls" id="title-controls"></div>
         </div>
@@ -235,8 +256,8 @@
     </main>
   </div>
 
-  <script src="js/input.js?v=10"></script>
-  <script src="js/classes.js?v=16"></script>
+  <script src="js/input.js?v=12"></script>
+  <script src="js/classes.js?v=17"></script>
   <script src="js/rooms.js?v=10"></script>
   <script src="js/gear.js?v=10"></script>
   <script src="js/art.js?v=20"></script>
@@ -248,8 +269,8 @@
   <script src="js/hero-art.js?v=17"></script>
   <script src="js/hero-anim.js?v=17"></script>
   <script src="js/hero.js?v=17"></script>
-  <script src="js/ui.js?v=13"></script>
-  <script src="js/game.js?v=31"></script>
+  <script src="js/ui.js?v=15"></script>
+  <script src="js/game.js?v=32"></script>
   <script src="js/bosses.js?v=10"></script>
   <script src="js/quests.js?v=10"></script>
   <script src="js/rings.js?v=11"></script>

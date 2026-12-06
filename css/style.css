@@ -361,6 +361,23 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 /* escolha de personagem */
 .t-pick { margin-top: 16px; color: var(--gold-hi); font-family: Georgia, serif; letter-spacing: 2px; }
 .t-classes { display: grid; grid-template-columns: repeat(3, 170px); gap: 10px; margin: 10px auto 0; justify-content: center; }
+/* lista de personagens (até 10) */
+#t-classes { grid-template-columns: repeat(5, 118px); gap: 8px; max-height: 330px; overflow-y: auto; padding: 4px; }
+#t-classes .t-cls { padding: 8px 6px; }
+#t-classes .t-cls canvas { width: 56px; height: 56px; }
+#t-classes .t-cls b { font-size: 13px; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-add { justify-content: center; border-style: dashed !important; }
+.t-add i { font-style: normal; font-size: 30px; color: var(--gold); line-height: 1; }
+.t-pick small { font-size: 11px; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
+.t-row { display: flex; gap: 8px; } .t-row .mbtn { flex: 1; }
+.mbtn.danger:hover { border-color: #c04a3a; color: #ff8a7a; }
+.t-create { display: none; }
+#title.creating .t-list, #title.creating #title-controls { display: none; }
+#title.creating .t-create { display: block; }
+.t-name-l { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0 4px; color: var(--muted); font-size: 13px; }
+#t-name { width: 220px; padding: 7px 10px; border-radius: 7px; border: 1px solid #5a4220; background: #17120c; color: var(--gold-hi); font: inherit; font-size: 14px; outline: none; }
+#t-name:focus { border-color: var(--gold); }
+#t-pick.hidden { display: none; }
 .t-cls { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 8px; border-radius: 10px; border: 1px solid #3a2c18; background: linear-gradient(#1c160e, #110d08); color: var(--txt); cursor: pointer; text-align: center; transition: border-color .15s, transform .15s; }
 .t-cls:hover { border-color: var(--gold-dk); transform: translateY(-2px); }
 .t-cls.sel { border-color: var(--gold); box-shadow: 0 0 18px #d9b26a44; }
@@ -502,3 +519,25 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .hd-btn small { font-size: 10px; font-weight: 400; opacity: .75; }
 .hd-btn:hover { color: #fff; border-color: var(--hc); }
 .hd-btn.on { color: var(--hc); border-color: var(--hc); background: linear-gradient(color-mix(in srgb, var(--hc) 22%, #1a140d), #120e09); box-shadow: inset 0 1px 0 #ffffff22, 0 0 8px color-mix(in srgb, var(--hc) 45%, transparent); }
+
+/* Menu > Controles (troca de teclas) */
+.keys-view { display: none; }
+#pause.keys-on .menu-box > :not(.keys-view) { display: none; }
+#pause.keys-on .keys-view { display: block; }
+#pause.keys-on .menu-box { max-height: 92%; overflow-y: auto; }
+.keys-help { font-size: 12px; color: var(--muted); max-width: 440px; margin: 0 auto 10px; }
+#keys-list { display: grid; gap: 4px; text-align: left; min-width: 440px; }
+.krow { display: grid; grid-template-columns: 190px 1fr; align-items: center; gap: 10px; padding: 3px 6px; border-radius: 6px; }
+.krow:nth-child(odd) { background: #ffffff08; }
+.krow > span { font-size: 12px; color: var(--muted); }
+.krow > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.kchip { position: relative; min-width: 34px; padding: 3px 18px 3px 8px; border-radius: 5px; border: 1px solid #4a3a22; background: #1a140c; color: var(--gold-hi); font: inherit; font-size: 12px; cursor: pointer; }
+.kchip:hover { border-color: var(--gold-hi); }
+.kchip i { position: absolute; right: 3px; top: 1px; font-style: normal; font-size: 11px; color: #a06050; padding: 0 2px; }
+.kchip i:hover { color: #ff7060; }
+.kchip.add { padding: 3px 9px; color: var(--muted); border-style: dashed; }
+.kchip.wait { padding: 3px 9px; color: #fff; border-color: var(--gold-hi); background: #3a2a10; animation: kblink 1s infinite; }
+@keyframes kblink { 50% { background: #1a140c; } }
+.keys-btns { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+.keys-btns .mbtn { display: inline-block; width: auto; margin: 0; padding-left: 18px; padding-right: 18px; }
+.controls .ctl-tip { grid-column: 1 / -1; font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }

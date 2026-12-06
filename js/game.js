@@ -34,6 +34,7 @@ function defaultSave() {
 let S = defaultSave();
 function writeSave() {
   S.lastSeen = Date.now();
+  if (!SLOT) return;
   try { localStorage.setItem(saveKey(), JSON.stringify(S)); } catch (e) { }
 }
 // saves antigos: pontos de Status (por nível) e melhorias da Forja viram
@@ -52,9 +53,10 @@ function migrateEcon(o) {
   for (const id of ['soul', 'luck']) { const [b, m] = OLD_UPGRADES[id]; for (let i = 0; i < (u[id] || 0); i++) refund += Math.floor(b * Math.pow(m, i)); }
   o.attr = n; o.up = {}; o.frags = (o.frags || 0) + refund; o.econ = 2;
 }
-function readSave(cls = CLS) {
+function readSave(id = SLOT) {
+  if (!id) return null;
   try {
-    const s = JSON.parse(Store.get(saveKey(cls)));
+    const s = JSON.parse(Store.get(saveKey(id)));
     if (s && s.bench) {
       const d = defaultSave();
       const o = Object.assign(d, s, { stats: Object.assign(d.stats, s.stats), weekly: s.weekly || d.weekly });
@@ -759,6 +761,7 @@ const Game = {
 
   newGame() {
     S = defaultSave();
+    Store.set('musgo_online', SLOT || '');
     ensureWeek();
     Session.reset();
     this.arena = null;
@@ -783,7 +786,11 @@ const Game = {
     this.enterRoom(room, S.auto ? { spawn: true } : { bench: true });
     this.mode = 'play';
     UI.dirty = true; UI.full = true;
-    this.applyOffline(away);
+    // só o personagem que estava conectado continua farmando enquanto o jogo fica fechado;
+    // quem foi trocado por outro personagem fica parado (pedido do usuário)
+    const on = Store.get('musgo_online'), earn = on === null ? SLOT === Store.get('musgo_last_cls') : on === SLOT;
+    Store.set('musgo_online', SLOT);
+    if (earn) this.applyOffline(away);
   },
 
   // ----- ganhos offline -----
@@ -1276,6 +1283,13 @@ const Game = {
     this.updateCam(false);
   },
 
+  drawName(t, x, y) {
+    ctx.save(); ctx.font = '600 5px "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    const X = Math.round(x), Y = Math.round(y);
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(10,6,4,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(t, X, Y);
+    ctx.fillStyle = '#f2e6c8'; ctx.fillText(t, X, Y); ctx.restore();
+  },
+
   // ---------------- Render ----------------
   render() {
     ctx.setTransform(RS, 0, 0, RS, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -1345,6 +1359,8 @@ const Game = {
       if (Transform.active() && p.state !== 'dead') Art.aura(ctx, p, pX, pY, f);
       if (!blink) Art.player(ctx, p, pX, pY);
       ctx.globalAlpha = 1;
+      // nome que o jogador deu ao personagem, pequenininho em cima da cabeça
+      const nm = Slots.get(); if (nm && p.state !== 'dead') this.drawName(nm.name, pX + p.w / 2, pY - 8);
       if (p.state === 'rest') { ctx.fillStyle = '#f2d08a'; ctx.font = 'bold 8px monospace'; ctx.fillText('z', pX + 10 + Math.sin(f * .05) * 2, pY - 4 - (f % 60) / 10); }
     }
     for (const sh of this.shots) sh.draw(ctx, sh.x - cx, sh.y - cy, f);
