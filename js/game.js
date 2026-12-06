@@ -66,6 +66,14 @@ function readSave(id = SLOT) {
       // presente pedido pelo usuário (2026-12-06): +1.000 Fragmentos Dourados, uma única vez por personagem
       o.flags = o.flags || {};
       if (!o.flags.gift1000) { o.gold = (o.gold || 0) + 1000; o.flags.gift1000 = 1; }
+      // presente pedido pelo usuário (2026-12-06): um anel Lendário de cada elemento no Arqueiro, uma única vez
+      const sl = Slots.get(id);
+      if (sl && sl.cls === 'arqueiro' && !o.flags.giftLegendRings && typeof RING_ELEMENTS !== 'undefined') {
+        const R = o.rings = (o.rings && typeof o.rings === 'object') ? o.rings : {};
+        R.list = R.list || []; R.seq = R.seq || 1; if (R.eq === undefined) R.eq = null; R.last = R.last || [];
+        for (const el of Object.keys(RING_ELEMENTS)) R.list.push({ id: R.seq++, el, r: 3 });
+        o.flags.giftLegendRings = 1;
+      }
       return o;
     }
   } catch (e) { }
