@@ -523,6 +523,36 @@ class Enemy {
     if (this.hp <= 0) this.kill();
   }
   onHurt() { }
+  // ---- visão dos monstros de chão (pedido do usuário): enxergam o jogador e vão atrás ----
+  // vê o jogador se ele estiver perto, mais ou menos na mesma altura e sem parede no meio
+  seesPlayer(range) {
+    const p = Game.player;
+    if (p.state !== 'normal' || Game.mode !== 'play') return false;
+    const dx = p.cx - this.cx, dy = p.cy - this.cy;
+    if (Math.abs(dx) > range || dy < -56 || dy > 40) return false;
+    return Cls.los(this.cx, this.cy - 2, p.cx, p.cy - 2);
+  }
+  // há buraco, espinho ou porta logo à frente? (não cai da plataforma correndo atrás)
+  blockedAhead(dir) {
+    const ax = dir > 0 ? this.x + this.w + 1 : this.x - 1;
+    const tx = Math.floor(ax / T), ty = Math.floor((this.y + this.h + 2) / T), tyB = Math.floor((this.y + this.h - 2) / T);
+    const tb = World.at(tx, tyB);
+    return (!World.isSolid(tx, ty) && !World.isOneWay(tx, ty)) || tb === '^' || World.isDoor(tb);
+  }
+  // patrulha ou perseguição; devolve a velocidade a usar
+  groundAI(range, walk, run) {
+    const p = Game.player, sees = this.seesPlayer(range);
+    if (sees) { if (!this.aggro) FX.num(this.cx, this.y - 4, '!', '#ffcc33'); this.aggro = 90; }
+    else if (this.aggro > 0) this.aggro--;
+    if (this.aggro > 0) {
+      const dx = p.cx - this.cx;
+      if (Math.abs(dx) > 3) this.dir = Math.sign(dx);
+      // chegou na beirada ou em espinhos: espera ali, virado para o jogador
+      if (this.onGround && this.blockedAhead(this.dir)) return 0;
+      return this.dir * run;
+    }
+    return this.dir * walk;
+  }
   kill() {
     this.dead = true;
     S.stats.kills++; Session.kills++;
@@ -555,10 +585,11 @@ class Crawler extends Enemy {
   onHurt(dir) { this.kbT = 8; this.vx = dir * 2.6; this.vy = -1.5; }
   update() {
     if (this.flash) this.flash--;
-    if (this.kbT > 0) { this.kbT--; this.vx *= .85; } else this.vx = this.dir * (.5 + this.tier * .05);
+    const walk = .5 + this.tier * .05;
+    if (this.kbT > 0) { this.kbT--; this.vx *= .85; } else this.vx = this.groundAI(140, walk, walk * 1.9);
     this.vy = Math.min(this.vy + GRAV, MAXFALL);
     moveBody(this);
-    if (this.kbT === 0) {
+    if (this.kbT === 0 && !(this.aggro > 0)) {
       if (this.hitWall) this.dir *= -1;
       else if (this.onGround) {
         const ax = this.dir > 0 ? this.x + this.w + 1 : this.x - 1;
@@ -712,10 +743,11 @@ class Golem extends Enemy {
   onHurt(dir) { this.kbT = 4; this.vx = dir * 1.2; }
   update() {
     if (this.flash) this.flash--;
-    if (this.kbT > 0) { this.kbT--; this.vx *= .8; } else this.vx = this.dir * (.32 + this.tier * .015);
+    const walk = .32 + this.tier * .015;
+    if (this.kbT > 0) { this.kbT--; this.vx *= .8; } else this.vx = this.groundAI(120, walk, walk * 1.7);
     this.vy = Math.min(this.vy + GRAV, MAXFALL);
     moveBody(this);
-    if (this.kbT === 0) {
+    if (this.kbT === 0 && !(this.aggro > 0)) {
       if (this.hitWall) this.dir *= -1;
       else if (this.onGround) {
         const ax = this.dir > 0 ? this.x + this.w + 1 : this.x - 1;
