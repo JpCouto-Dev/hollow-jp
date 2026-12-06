@@ -184,9 +184,13 @@ const Bot = {
         }
       } else {
         const above = dy < -18, close = Math.abs(dx) < 18 + e.w / 2;
+        // monstro num degrau (ex.: em cima das pedras do Pântano): o pé dele fica acima do pé do herói.
+        // Ali nem o golpe nem os tiros alcançam (a pedra fica no meio), então sobe/pula até ele em vez de esperar.
+        const step = e.onGround && (e.y + e.h) < (p.y + p.h) - 6;
         // fica a uma distância de golpe, sem encostar
-        if (Math.abs(dx) < 10 + e.w / 2 && !above) dir = 0;
+        if (Math.abs(dx) < 10 + e.w / 2 && !above && !step) dir = 0;
         if (above && close && dy > -110 && p.onGround) jump(20);
+        else if (step && Math.abs(dx) < 30 + e.w / 2 && p.onGround) jump(16);
         // pulo duplo para alcançar alvos altos
         if (above && !e.isBoss && !p.onGround && S.abilities.double && p.canDouble && p.vy > -1 && dy < -30) { c.hit.add('jump'); c.held.add('jump'); this.jumpT = 14; }
       }
