@@ -35,7 +35,7 @@ const Bot = {
         ? { frags: old.frags * .7 + fr * .3, xp: old.xp * .7 + xr * .3, t: old.t + a.t }
         : { frags: fr, xp: xr, t: a.t };
     }
-    if (reset || a.t >= 60) this.acc = { t: 0, frags: 0, xp: 0, room: World.id };
+    if (reset || a.t >= 60) this.acc = { t: 0, frags: 0, xp: 0, room: huntKey(World.id, Game.huntD()) };
   },
 
   think() {
@@ -114,7 +114,10 @@ const Bot = {
     for (const [e, until] of this.ignore) if (until < now || e.dead) this.ignore.delete(e);
 
     const candidates = foes.filter(e => !this.ignore.has(e) && this.reachable(p, e.cx, e.y + e.h));
+    // relíquias de habilidade (ex.: Dash no Santuário) também são coletadas no AUTO
+    const relic = Game.props.find(o => o.type === 'relic' && !o.gone && this.reachable(p, o.x, o.y + 10));
     if (echo && this.reachable(p, echo.x + 6, echo.y + 16)) { tgt = { x: echo.x + 6, y: echo.y + 8 }; kind = 'echo'; }
+    else if (relic) { tgt = { x: relic.x, y: relic.y }; kind = 'relic'; }
     else if (candidates.length) {
       let best = null, bs = 1e9;
       for (const e of candidates) {
@@ -137,7 +140,7 @@ const Bot = {
       tgt = { x: sp.x + 5, y: sp.y + 7 }; kind = 'idle';
     }
     this.status = kind === 'enemy' ? (tgt.e.isBoss ? `Lutando: ${tgt.e.def.name}` : `Caçando ${BESTIARY[tgt.e.kind].name}${tgt.e.rare ? ' ' + RARE_TYPES[tgt.e.rare].name + ' ' + RARE_TYPES[tgt.e.rare].icon : ''}`)
-      : kind === 'echo' ? 'Recuperando o eco' : kind === 'coin' ? 'Coletando fragmentos' : kind === 'stash' ? 'Coletando cristais' : 'Aguardando inimigos';
+      : kind === 'echo' ? 'Recuperando o eco' : kind === 'coin' ? 'Coletando fragmentos' : kind === 'stash' ? 'Coletando cristais' : kind === 'relic' ? 'Pegando a relíquia' : 'Aguardando inimigos';
 
     // perseguição longa demais = ignora esse alvo por um tempo
     if (kind === 'enemy') {
@@ -192,8 +195,8 @@ const Bot = {
     // descer de galhos
     if (dy > 28 && p.onGround && p.standingOnOneWay() && Math.abs(dx) < 80) { H('down'); c.hit.add('jump'); }
 
-    // no ar sobre espinhos: nunca para no meio do salto
-    if (!p.onGround && this.spikesBelow(p)) {
+    // no ar sobre espinhos ou buraco: nunca para no meio do salto
+    if (!p.onGround && (this.spikesBelow(p) || this.pitBelow(p))) {
       const pref = dir || this.lastDir || 1;
       for (const d of [pref, 0, -pref]) if (this.landsSafe(p, d)) { dir = d; break; }
       if (dir === 0) { /* parado no ar: mantém */ }
@@ -347,7 +350,7 @@ const Bot = {
         const sx = Math.floor((dir > 0 ? p.x + p.w + 2 + k * 8 : p.x - 2 - k * 8) / T);
         if (World.at(sx, foot) === '^' || World.at(sx, foot + 1) === '^') spikes = true;
       }
-      const targetBelow = dy > 20;
+      const targetBelow = dy > 20 && !this.pitAt(ahead, foot + 1);
       const targetAbove = dy < -28 && Math.abs(dx) < 60 && kind !== 'enemy';
       if (wall || spikes || (gap && !targetBelow) || targetAbove) jump(20);
     } else {
@@ -358,6 +361,7 @@ const Bot = {
         const sx = Math.floor((p.cx + dir * k * 12) / T);
         for (let ty = foot; ty <= foot + 4; ty++) if (World.at(sx, ty) === '^') danger = true;
       }
+      if (this.pitBelow(p)) danger = true;
       if (!danger || this.landsSafe(p, dir)) return;
       if (S.abilities.double && p.canDouble && p.vy > -1) { this.c.hit.add('jump'); this.c.held.add('jump'); this.jumpT = 14; return; }
       if (S.abilities.dash && p.airDash && p.dashCD === 0 && p.vy > -1) {
@@ -379,11 +383,27 @@ const Bot = {
       const fy = Math.floor((y + p.h - .01) / T);
       const a = Math.floor(x / T), b = Math.floor((x + p.w - .01) / T);
       for (let tx = Math.floor((x - 4) / T); tx <= Math.floor((x + p.w + 4) / T); tx++) if (World.at(tx, fy) === '^' && (y + p.h) > fy * T + 4) return false;
+      for (let tx = a; tx <= b; tx++) if (this.isPit(World.at(tx, fy))) return false;
       for (let tx = a; tx <= b; tx++) if (vy > 0 && (World.isSolid(tx, fy) || World.isOneWay(tx, fy))) return true;
     }
     return true;
   },
 
+  // buraco que leva a outra sala (porta no fundo do mapa, ex.: Trilha das Raízes → Abismo)
+  isPit(t) { return t >= '0' && t <= '9'; },
+  pitAt(tx, ty) {
+    for (let y = ty; y < World.h; y++) {
+      const t = World.at(tx, y);
+      if (this.isPit(t)) return y >= World.h - 2;
+      if (World.isSolid(tx, y) || World.isOneWay(tx, y)) return false;
+    }
+    return false;
+  },
+  pitBelow(p) {
+    const foot = Math.floor((p.y + p.h - 1) / T);
+    for (const x of [p.x + 1, p.cx, p.x + p.w - 1]) if (this.pitAt(Math.floor(x / T), foot)) return true;
+    return false;
+  },
   spikesBelow(p) {
     const foot = Math.floor((p.y + p.h - 1) / T);
     for (const x of [p.x - 6, p.cx, p.x + p.w + 6]) {

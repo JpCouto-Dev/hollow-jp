@@ -1,0 +1,516 @@
+'use strict';
+// ============================================================
+//  Visual das referências do usuário (Desktop: "ref plano de fundo",
+//  "ref fundo" e "ref monstros"), convertidas por tools/mapa/build.js
+//  em js/refart-data.js:
+//   · fundo em 3 camadas (longe, meio, perto) em todas as áreas;
+//   · chão, paredes, plataformas e enfeites do mapa;
+//   · Besouro → gosma de caveira, Grilo → esqueleto de manto,
+//     Golem → goblin de chifres (só a aparência; vida, dano e
+//     comportamento continuam iguais).
+//  Para voltar ao visual anterior, tire as tags deste arquivo e de
+//  refart-data.js do index.html.
+// ============================================================
+
+const RefArt = {
+  img: {}, ready: false,
+  load() {
+    const jobs = [];
+    const add = (key, b64) => jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.img[key] = im; res(); }; im.onerror = res; im.src = 'data:image/png;base64,' + b64; }));
+    for (const [k, v] of Object.entries(REF_ART.bg)) add('bg_' + k, v);
+    for (const [k, v] of Object.entries(REF_ART.tile)) add('tile_' + k, v);
+    for (const [k, v] of Object.entries(REF_ART.deco)) add('deco_' + k, v.src);
+    for (const [m, def] of Object.entries(REF_ART.mob)) for (const [a, list] of Object.entries(def.anim)) list.forEach((v, i) => add(`mob_${m}_${a}_${i}`, v.src));
+    // fundo do pôr do sol (pedido do usuário): só nas hunts do nível Normal; carregado direto do arquivo
+    jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.sliceBg(im, 'bgN_', { far: [0, 427], mid: [431, 878], near: [883, 1280] }); res(); }; im.onerror = res; im.src = 'img/fundo-normal.webp?v=1'; }));
+    // ruínas místicas (pedido do usuário, img/medio/): fundo das hunts do Médio em 4 camadas com parallax
+    for (const n of [1, 2, 3, 4]) jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.img['bgM_p' + n] = im; res(); }; im.onerror = res; im.src = `img/medio/plano${n}.png?v=1`; }));
+    // enfeites de outono (pedido do usuário): também só nas hunts do Normal; cada item é recortado das pranchas
+    for (const n of [1, 2]) jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.cutDeco(im, 'N', n); res(); }; im.onerror = res; im.src = `img/deco-normal-${n}.webp?v=1`; }));
+    // enfeites e plataformas da caverna de runas (pedido do usuário): hunts do Médio
+    jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.cutDeco(im, 'M', 1); res(); }; im.onerror = res; im.src = 'img/medio/atlas.png?v=1'; }));
+    // caverna de lava com estátuas (pedido do usuário): fundo, enfeites e plataformas das hunts do Difícil
+    jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.sliceBg(im, 'bgD_', { far: [0, 425], mid: [433, 939], near: [947, 1280] }); res(); }; im.onerror = res; im.src = 'img/fundo-dificil.webp?v=1'; }));
+    jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.cutDeco(im, 'D', 1); res(); }; im.onerror = res; im.src = 'img/deco-dificil.webp?v=1'; }));
+    Promise.all(jobs).then(() => { this.ready = true; this.refresh(); });
+  },
+  // corta a imagem nas 3 camadas (sem as linhas de emenda) e reduz para 1/3, como as outras referências
+  sliceBg(im, pre, B) {
+    const k = im.height / 1280;
+    for (const [key, [y0, y1]] of Object.entries(B)) {
+      const sc = 640 / im.width, w = 640, h = Math.round((y1 - y0) * k * sc), [c, g] = makeCanvas(w, h); // largura sempre 640 (meia faixa), sem distorcer
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(im, 0, y0 * k, im.width, (y1 - y0) * k, 0, 0, w, h);
+      this.img[pre + key] = c;
+    }
+  },
+  // ---------- enfeites de outono das hunts do Normal ----------
+  // caixa [x0, y0, x1, y1] na prancha (1920x1280), altura final em meio-pixel, onde fica (chão/teto) e ponto da luz
+  DECO_N: {
+    leaves: { s: 1, b: [1297, 1030, 1572, 1205], h: 22 },
+    crate: { s: 1, b: [349, 345, 626, 624], h: 34 },
+    crate_broken: { s: 1, b: [1297, 663, 1572, 937], h: 32 },
+    fence: { s: 1, b: [1611, 663, 1887, 937], h: 34 },
+    bench: { s: 1, b: [33, 740, 310, 860], h: 18 },
+    post: { s: 1, b: [665, 976, 942, 1250], h: 72, glow: '#ffb050', gx: .5, gy: .38 },
+    flowers: { s: 1, b: [1611, 990, 1887, 1172], h: 22 },
+    chest: { s: 2, b: [1540, 160, 1890, 520], h: 30 },
+    sign: { s: 2, b: [410, 760, 750, 1120], h: 40 },
+    flag: { s: 2, b: [40, 700, 370, 1130], h: 58, glow: '#ffb050', gx: .68, gy: .78 },
+    hang: { s: 2, b: [1170, 645, 1500, 1110], h: 60, ceil: 1, glow: '#ffb050', gx: .5, gy: .78 },
+    hang2: { s: 1, b: [665, 655, 942, 935], h: 62, ceil: 1, glow: '#ffb050', gx: .5, gy: .72 },
+    spikes: { s: 1, b: [665, 380, 942, 580], h: 26, maxW: 34 }, // estacas de madeira no lugar dos espinhos de cristal (só aparência)
+  },
+  FLOOR_N: { leaves: 4, flowers: 3, crate: 2, crate_broken: 1, fence: 2, bench: 1, post: 2, chest: 1, sign: 1, flag: 1 },
+  CEIL_N: ['hang', 'hang2', 'hang'],
+  // Médio: atlas img/medio/atlas.png (1672x941, fundo já transparente); caixas no tamanho dele
+  SHEET_M: 1672, ALPHA_M: true,
+  DECO_M: {
+    shrooms: { s: 1, b: [1030, 459, 1096, 524], h: 24, glow: '#5ad8ff', gx: .5, gy: .4 },
+    crystal: { s: 1, b: [1362, 350, 1420, 429], h: 30, glow: '#5af0ff', gx: .5, gy: .5 },
+    crystals: { s: 1, b: [867, 474, 1026, 596], h: 44, glow: '#5af0ff', gx: .55, gy: .5 },
+    rock: { s: 1, b: [484, 432, 548, 493], h: 22 },
+    bush: { s: 1, b: [252, 632, 328, 709], h: 26 },
+    rocks: { s: 1, b: [13, 648, 116, 710], h: 20 },
+    obelisk: { s: 1, b: [1109, 438, 1191, 588], h: 60, glow: '#5af0d0', gx: .5, gy: .45 },
+    torch: { s: 1, b: [1479, 493, 1524, 622], h: 48, glow: '#ff9a40', gx: .5, gy: .1 },
+    orb: { s: 1, b: [1533, 465, 1658, 628], h: 54, glow: '#5af0ff', gx: .5, gy: .3 },
+    pillar: { s: 1, b: [1142, 320, 1186, 414], h: 40 },
+    pillar2: { s: 1, b: [1202, 321, 1264, 414], h: 40 },
+    tomb: { s: 1, b: [1280, 329, 1343, 418], h: 36 },
+    runes: { s: 1, b: [774, 599, 1046, 713], h: 50, glow: '#5af0d0', gx: .6, gy: .5 },
+    rubble: { s: 1, b: [1194, 222, 1323, 302], h: 30 },
+    spire: { s: 1, b: [875, 112, 916, 228], h: 50 },
+    banner: { s: 1, b: [1316, 98, 1361, 240], h: 60, ceil: 1, glow: '#5af0ff', gx: .5, gy: .5 },
+    banner2: { s: 1, b: [1364, 120, 1406, 228], h: 56, ceil: 1, glow: '#5af0ff', gx: .5, gy: .5 },
+    banner3: { s: 1, b: [1412, 109, 1461, 232], h: 58, ceil: 1, glow: '#ffb050', gx: .5, gy: .5 },
+    lantern: { s: 1, b: [1317, 13, 1350, 86], h: 34, ceil: 1, glow: '#ffd080', gx: .5, gy: .8 },
+    cage: { s: 1, b: [1621, 13, 1661, 184], h: 60, ceil: 1, glow: '#ffd080', gx: .5, gy: .85 },
+    chain: { s: 1, b: [1489, 13, 1559, 194], h: 60, ceil: 1 },
+    mace: { s: 1, b: [658, 567, 717, 704], h: 58, ceil: 1 },
+    moss: { s: 1, b: [731, 595, 773, 687], h: 40, ceil: 1 },
+    crate: { s: 1, b: [1131, 864, 1210, 917], h: 30 },         // baú no lugar do cristal quebrável
+    spikes: { s: 1, b: [562, 428, 665, 494], h: 26, maxW: 30 }, // espinhos de cristal azul
+    plank: { s: 1, b: [13, 285, 148, 342], h: 26 },            // laje de pedra com musgo das plataformas
+  },
+  FLOOR_M: { shrooms: 3, crystal: 2, crystals: 1, rock: 2, bush: 2, rocks: 3, obelisk: 1, torch: 1, orb: 1, pillar: 1, pillar2: 1, tomb: 1, runes: 1, rubble: 1, spire: 1 },
+  CEIL_M: ['banner', 'lantern', 'chain', 'banner2', 'cage', 'moss', 'banner3', 'mace', 'lantern'],
+  // Difícil: prancha img/deco-dificil.webp (1264x1264, caixas no tamanho dela); lava brilha laranja
+  SHEET_D: 1264, TOL_D: [14, 6], // fundo quase preto e rocha escura: tolerância bem menor
+  DECO_D: {
+    mound: { s: 1, b: [8, 628, 192, 740], h: 22 },
+    cone: { s: 1, b: [804, 632, 856, 728], h: 30 },
+    cone2: { s: 1, b: [872, 632, 952, 728], h: 34, glow: '#ff7a2a', gx: .5, gy: .7 },
+    pile: { s: 1, b: [976, 668, 1036, 724], h: 18 },
+    runestone: { s: 1, b: [1140, 632, 1232, 728], h: 30, glow: '#ff7a2a', gx: .5, gy: .6 },
+    obelisk: { s: 1, b: [996, 476, 1044, 652], h: 58, glow: '#ff7a2a', gx: .5, gy: .5 },
+    obelisk2: { s: 1, b: [1068, 516, 1120, 708], h: 62, glow: '#ff7a2a', gx: .5, gy: .5 },
+    lavapillar: { s: 1, b: [728, 572, 792, 728], h: 50, tol: [22, 8], glow: '#ff7a2a', gx: .5, gy: .5 },
+    statue: { s: 1, b: [812, 468, 904, 608], h: 54, tol: [22, 8] },
+    statue2: { s: 1, b: [284, 1060, 368, 1232], h: 56, tol: [22, 8], glow: '#ff7a2a', gx: .5, gy: .75 },
+    eyerock: { s: 1, b: [380, 1064, 456, 1172], h: 32, glow: '#ffb040', gx: .5, gy: .5 },
+    shrooms: { s: 1, b: [532, 1140, 732, 1232], h: 22, glow: '#ff9a3a', gx: .5, gy: .5, keep: .05 },
+    lavarock: { s: 1, b: [1108, 252, 1256, 336], h: 22, glow: '#ff7a2a', gx: .5, gy: .6 },
+    spire: { s: 1, b: [888, 40, 996, 176], h: 44, glow: '#ff7a2a', gx: .5, gy: .7 },
+    stal: { s: 1, b: [852, 356, 1036, 540], h: 54, ceil: 1, glow: '#ff7a2a', gx: .5, gy: .5 },
+    stal2: { s: 1, b: [796, 360, 840, 460], h: 34, ceil: 1 },
+    drip: { s: 1, b: [716, 364, 780, 480], h: 40, ceil: 1, glow: '#ff7a2a', gx: .5, gy: .7 },
+    hangrock: { s: 1, b: [456, 356, 700, 496], h: 40, ceil: 1, glow: '#ff7a2a', gx: .5, gy: .4 },
+    crate: { s: 1, b: [1004, 156, 1112, 244], h: 30 },        // pedra de lava no lugar do cristal quebrável
+    spikes: { s: 1, b: [872, 632, 952, 728], h: 26, maxW: 30 }, // cone de lava no lugar dos espinhos (só aparência)
+    plank: { s: 1, b: [192, 856, 392, 924], h: 26 },           // laje de rocha com lava das plataformas
+  },
+  FLOOR_D: { mound: 3, cone: 2, cone2: 2, pile: 2, runestone: 1, obelisk: 1, obelisk2: 1, lavapillar: 1, statue: 1, statue2: 1, eyerock: 2, shrooms: 2, lavarock: 2, spire: 1 },
+  CEIL_D: ['stal', 'drip', 'stal2', 'hangrock', 'drip', 'stal'],
+  cutDeco(im, L, n) {
+    const k = im.width / (this['SHEET_' + L] || 1920);
+    for (const [key, D] of Object.entries(this['DECO_' + L])) if (D.s === n) { try { this.img['deco' + L + '_' + key] = this.cutItem(im, D.b.map(v => Math.round(v * k)), D.h, D.maxW, D.keep, D.tol || this['TOL_' + L], this['ALPHA_' + L]); } catch (e) { } }
+  },
+  // tira o fundo escuro (cor da borda), fica com a maior mancha, apara e reduz para a altura pedida
+  cutItem(im, [x0, y0, x1, y1], h, maxW, keep = .12, tol = [46, 16], alpha = false) {
+    const W = x1 - x0, H = y1 - y0, [c, g] = makeCanvas(W, H); g.drawImage(im, -x0, -y0);
+    const id = g.getImageData(0, 0, W, H), d = id.data, N = W * H;
+    const bord = []; for (let x = 0; x < W; x++) bord.push(x, (H - 1) * W + x); for (let y = 0; y < H; y++) bord.push(y * W, y * W + W - 1);
+    const bg = [0, 1, 2].map(j => { const v = bord.map(p => d[p * 4 + j]).sort((a, b) => a - b); return v[v.length >> 1]; });
+    const dist = p => Math.abs(d[p * 4] - bg[0]) + Math.abs(d[p * 4 + 1] - bg[1]) + Math.abs(d[p * 4 + 2] - bg[2]);
+    const seen = new Uint8Array(N), q = alpha ? [] : bord.slice();
+    if (alpha) for (let p = 0; p < N; p++) if (d[p * 4 + 3] < 128) seen[p] = 1; // atlas já transparente: só limpa o brilho em volta
+    while (q.length) { const p = q.pop(); if (seen[p] || dist(p) > tol[0]) continue; seen[p] = 1; const x = p % W; if (x > 0) q.push(p - 1); if (x < W - 1) q.push(p + 1); if (p >= W) q.push(p - W); if (p < N - W) q.push(p + W); }
+    for (let p = 0; p < N; p++) if (seen[p] || (!alpha && dist(p) < tol[1])) d[p * 4 + 3] = 0; else if (alpha) d[p * 4 + 3] = 255;
+    // só a maior mancha e as que tiverem pelo menos 12% dela (some com folhas soltas e estrelinhas)
+    const lab = new Int32Array(N), size = [0]; let m = 0;
+    for (let p = 0; p < N; p++) if (d[p * 4 + 3] && !lab[p]) { m++; let cnt = 0; const st = [p]; lab[p] = m; while (st.length) { const v = st.pop(); cnt++; const x = v % W; for (const u of [v - 1, v + 1, v - W, v + W]) if (u >= 0 && u < N && Math.abs((u % W) - x) <= 1 && !lab[u] && d[u * 4 + 3]) { lab[u] = m; st.push(u); } } size.push(cnt); }
+    const big = Math.max(0, ...size);
+    let bx0 = W, by0 = H, bx1 = -1, by1 = -1;
+    for (let p = 0; p < N; p++) { if (lab[p] && size[lab[p]] < big * keep) d[p * 4 + 3] = 0; if (d[p * 4 + 3]) { const x = p % W, y = (p / W) | 0; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; } }
+    g.putImageData(id, 0, 0);
+    const tw = bx1 - bx0 + 1, th = by1 - by0 + 1; let ow = Math.max(1, Math.round(tw * h / th)); if (maxW && ow > maxW) { h = Math.max(1, Math.round(h * maxW / ow)); ow = maxW; }
+    const [o, og] = makeCanvas(ow, h);
+    og.imageSmoothingEnabled = true; og.imageSmoothingQuality = 'high';
+    og.drawImage(c, bx0, by0, tw, th, 0, 0, ow, h);
+    const od = og.getImageData(0, 0, ow, h); for (let i = 3; i < od.data.length; i += 4) od.data[i] = od.data[i] >= 110 ? 255 : 0; og.putImageData(od, 0, 0);
+    return o;
+  },
+  // qual fundo a sala usa: 'N' = pôr do sol (hunts do Normal), 'M' = caverna de runas (hunts do Médio), '' = noite (Difícil, chefes e o resto)
+  bgKey(id) {
+    try {
+      if (!HUNTS.includes(id)) return '';
+      const d = id === S.hunt ? (S.huntD || 0) : 0;
+      return d === 0 && this.img.bgN_far ? 'N' : d === 1 && this.img.bgM_p1 ? 'M' : d === 2 && this.img.bgD_far ? 'D' : '';
+    } catch (e) { return ''; }
+  },
+  // quando as imagens terminam de carregar, refaz o fundo e o chão da sala atual
+  refresh() {
+    let def; try { def = World._bgDef; } catch (e) { return; } // o jogo ainda não começou
+    if (!def || !World.grid) return;
+    const seed = Object.keys(ROOMS).indexOf(World.id) * 1000 + 7;
+    World.bg = def._bg = Art.buildBg(def.theme, seed, World.id);
+    World.tiles = def._tiles = Art.buildTiles({ w: World.w, h: World.h, grid: World.grid, seed, id: World.id });
+  },
+
+  // ---------- chão, paredes, plataformas e enfeites (em meio-pixel) ----------
+  // peso de cada enfeite por estilo de área (Scenery.ROOM_STYLE)
+  FLOOR: {
+    green: { mush_teal: 3, mush_purple: 2, mush_mix: 3, crystal_teal: 1, slime: 1 },
+    stone: { orb: 1, crystal_purple: 2, spikes_purple: 1, mush_purple: 2, mush_teal: 1 },
+    glow: { crystal_teal: 3, crystal_purple: 3, spikes_purple: 2, mush_teal: 1, orb: 1 },
+  },
+  GROUP: { forest: 'green', roots: 'green', canopy: 'green', swamp: 'green', lair: 'green', sky: 'green', ruins: 'stone', citadel: 'stone', cave: 'glow', crystal: 'glow', amber: 'glow', void: 'glow' },
+  pick(table, r) { let s = 0; for (const v of Object.values(table)) s += v; r *= s; for (const [k, v] of Object.entries(table)) { r -= v; if (r <= 0) return k; } return Object.keys(table)[0]; },
+  buildTiles(room) {
+    const K = 2, TT = T * K, W = room.w, H = room.h, st = Scenery.style(room.id), seed = room.seed, I = this.img;
+    // só a sala atual guarda o chão em meio-pixel (ocupa 4x mais memória)
+    if (this._tilesId && this._tilesId !== room.id && ROOMS[this._tilesId]) delete ROOMS[this._tilesId]._tiles;
+    this._tilesId = room.id;
+    const [c, g] = makeCanvas(W * TT, H * TT); g.imageSmoothingEnabled = false;
+    const lights = [];
+    const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? '#' : room.grid[y][x];
+    const solid = (x, y) => at(x, y) === '#', air = (x, y) => !solid(x, y) && at(x, y) !== '=';
+    const depth = (x, y) => { for (let r = 1; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && !solid(x + dx, y + dy) && x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H) return r - 1; return 3; };
+    const sub = (im, sx, sy, sw, sh, X, Y) => g.drawImage(im, sx, sy, sw, sh, X, Y, sw, sh);
+    const BK = this.bgKey(room.id), NK = BK === 'N' && !!I.decoN_crate;
+    const DL = NK ? 'N' : (BK === 'M' || BK === 'D') && I['deco' + BK + '_crate'] ? BK : ''; // qual prancha de enfeites usar
+    // hunts do Normal (superfície, pedido do usuário): o teto e os cantos de cima não são desenhados, o céu aparece; as paredes laterais ficam.
+    // Continuam sólidos (limite invisível), então nada muda no jogo. Some o que não tem nenhum espaço livre acima na coluna
+    // e fica acima do chão mais baixo da sala.
+    const hid = new Uint8Array(W * H);
+    if (NK) {
+      let floorY = 0;
+      for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) if (solid(x, y) && !solid(x, y - 1)) floorY = Math.max(floorY, y);
+      // só some a pedra do alto da sala (o teto): colunas cujo primeiro espaço livre fica perto do topo do mapa.
+      // Paredes laterais e paredes de corredores continuam aparecendo (pedido do usuário). Portas contam como parede.
+      const open1 = (x, y) => !solid(x, y) && !(at(x, y) >= '1' && at(x, y) <= '9');
+      let top = H; for (let y = 0; y < H && top === H; y++) for (let x = 0; x < W; x++) if (open1(x, y)) { top = y; break; }
+      for (let x = 0; x < W; x++) {
+        let f = -1; for (let y = 0; y < floorY; y++) if (open1(x, y)) { f = y; break; }
+        if (f < 0 || f > top + 5) continue;
+        for (let y = 0; y < f; y++) if (solid(x, y)) hid[y * W + x] = 1;
+      }
+    }
+    const shown = (x, y) => solid(x, y) && !(x >= 0 && y >= 0 && x < W && y < H && hid[y * W + x]);
+    // hunts do Difícil (pedido do usuário): chão no estilo da laje das plataformas, pedra por cima e lava por baixo
+    const DK = DL === 'D' && !!I.decoD_plank;
+    const lavaRock = (x, y, X, Y) => {
+      const d = depth(x, y);
+      g.fillStyle = '#140c0d'; g.fillRect(X, Y, TT, TT);                           // fresta escura entre as pedras
+      // pedras de basalto irregulares (tamanhos sorteados por bloco)
+      const cut = 8 + Math.floor(hash(x, y, 950 + seed) * 4) * 4, cutB = 8 + Math.floor(hash(x, y, 951 + seed) * 4) * 4;
+      const rocks = [[0, 0, cut, 16], [cut, 0, TT - cut, 16], [0, 16, cutB, 16], [cutB, 16, TT - cutB, 16]];
+      for (let i = 0; i < 4; i++) {
+        const [rx, ry, rw, rh] = rocks[i], tone = hash(x * 4 + i, y, 952 + seed);
+        const px = X + rx + 1, py = Y + ry + 1, w = rw - 2, h = rh - 2;
+        if (w < 4) continue;
+        g.fillStyle = tone < .33 ? '#2e2528' : tone < .66 ? '#372d2f' : '#292124'; g.fillRect(px, py, w, h);
+        g.fillStyle = 'rgba(255,235,220,.08)'; g.fillRect(px + 2, py, w - 4, 2);       // luz de cima
+        g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(px, py + h - 2, w, 2);             // sombra de baixo
+        g.fillStyle = '#140c0d'; g.fillRect(px, py, 2, 2); g.fillRect(px + w - 2, py, 2, 2); // cantos redondos
+        if (hash(x * 4 + i, y, 953) < .35) { g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(px + 2 + Math.floor(hash(x, i, 954) * (w - 6)), py + 4, 2, 2); } // pontinho de brilho
+      }
+      // veios de lava: mais perto da superfície, mais lava
+      if (d <= 1 && hash(x, y, 955 + seed) < (d === 0 ? .75 : .35)) {
+        let vx = X + 4 + Math.floor(hash(x, y, 956) * 12) * 2;
+        const glow = d === 0 ? ['#ff8a2a', '#ffd070'] : ['#b8400f', '#ff7a2a'];
+        for (let vy = Y; vy < Y + TT; vy += 2) {
+          g.fillStyle = glow[0]; g.fillRect(vx, vy, 2, 2);
+          if (hash(vx, vy, 957) < .25) { g.fillStyle = glow[1]; g.fillRect(vx, vy, 2, 2); }
+          const r = hash(vx, vy, 958); vx += r < .3 ? -2 : r > .7 ? 2 : 0; vx = Math.max(X + 2, Math.min(X + TT - 4, vx));
+        }
+        if (d === 0 && hash(x, y, 959) < .4) lights.push({ x: (vx + 1) / K, y: (Y + TT / 2) / K, r: 12, col: '#ff6a20' });
+      }
+      if (d >= 1) { g.fillStyle = `rgba(6,3,3,${[0, .2, .45, .7][d]})`; g.fillRect(X, Y, TT, TT); }
+    };
+    // 1) por dentro: pedra com musgo (noite) ou areia/terra batida (Normal), escurecendo longe da borda
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (shown(x, y)) {
+      const X = x * TT, Y = y * TT;
+      if (DK) {
+        lavaRock(x, y, X, Y);
+        if (!shown(x - 1, y)) { g.fillStyle = '#120a0a'; g.fillRect(X, Y, 2, TT); }
+        if (!shown(x + 1, y)) { g.fillStyle = '#120a0a'; g.fillRect(X + TT - 2, Y, 2, TT); }
+        if (!shown(x, y + 1)) { // por baixo: crosta escura e lava pingando
+          g.fillStyle = '#120a0a'; g.fillRect(X, Y + TT - 2, TT, 2);
+          if (hash(x, y, 960 + seed) < .5) { const len = 3 + Math.floor(hash(x, y, 961) * 10), rx = X + 4 + Math.floor(hash(x, y, 962) * 24); for (let j = 0; j < len; j++) { g.fillStyle = j > len - 3 ? '#ffd070' : '#ff7a2a'; g.fillRect(rx, Y + TT + j, 2, 1); } if (len > 8) lights.push({ x: (rx + 1) / K, y: (Y + TT + len) / K, r: 12, col: '#ff7a2a' }); }
+        }
+        continue;
+      }
+      if (NK) {
+        // degradê suave: mais claro perto da superfície, terra escura no fundo
+        let top = y; while (top > 0 && shown(x, top - 1)) top--;
+        const base = (y - top) * TT, A = [168, 120, 63], B = [52, 34, 22];
+        // por baixo, rocha (como os penhascos do fundo); a areia cobre perto da superfície e vai sumindo com a profundidade
+        sub(I.tile_wall, (x % 2) * TT, (y % 2) * TT, TT, TT, X, Y);
+        g.fillStyle = 'rgba(70,38,22,.45)'; g.fillRect(X, Y, TT, TT);
+        let tMid = 0;
+        for (let py = 0; py < TT; py += 4) { const t = Math.min(1, (base + py) / (TT * 2.6)); tMid = t; g.fillStyle = `rgba(${A.map((v, j) => Math.round(v + (B[j] - v) * t)).join(',')},${(1 - t * .8).toFixed(2)})`; g.fillRect(X, Y + py, TT, 4); }
+        if (tMid > .95) { g.fillStyle = 'rgba(18,10,8,.35)'; g.fillRect(X, Y, TT, TT); }
+        // grãos e pedrinhas (só na parte de areia)
+        if (tMid < .7) for (let i = 0; i < 22; i++) {
+          const r1 = hash(x * 31 + i, y * 17, 900 + seed), r2 = hash(x * 13, y * 29 + i, 901 + seed), r3 = hash(x + i * 7, y + i * 3, 902);
+          g.fillStyle = r3 < .5 ? 'rgba(255,235,190,.22)' : 'rgba(40,22,10,.25)';
+          g.fillRect(X + Math.floor(r1 * 15) * 2, Y + Math.floor(r2 * 15) * 2, 2, 2);
+        }
+        if (hash(x, y, 903 + seed) < .35) { const px = X + 4 + Math.floor(hash(x, y, 904) * 22), py = Y + 6 + Math.floor(hash(x, y, 905) * 20); g.fillStyle = 'rgba(60,40,28,.55)'; g.fillRect(px, py, 6, 4); g.fillStyle = 'rgba(200,170,130,.5)'; g.fillRect(px, py, 4, 2); }
+      } else {
+        sub(I.tile_wall, (x % 2) * TT, (y % 2) * TT, TT, TT, X, Y);
+        const d = depth(x, y); if (d) { g.fillStyle = `rgba(6,5,12,${[0, .3, .55, .78][d]})`; g.fillRect(X, Y, TT, TT); }
+      }
+      if (NK) {
+        if (!shown(x - 1, y)) { g.fillStyle = '#2a1a10'; g.fillRect(X, Y, 2, TT); g.fillStyle = 'rgba(255,230,180,.15)'; g.fillRect(X + 2, Y, 1, TT); }
+        if (!shown(x + 1, y)) { g.fillStyle = '#2a1a10'; g.fillRect(X + TT - 2, Y, 2, TT); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X + TT - 5, Y, 3, TT); }
+        if (!shown(x, y + 1)) { g.fillStyle = '#2a1a10'; g.fillRect(X, Y + TT - 2, TT, 2); }
+        continue;
+      }
+      if (!solid(x - 1, y)) { g.fillStyle = '#0c0910'; g.fillRect(X, Y, 2, TT); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(X + 2, Y, 1, TT); }
+      if (!solid(x + 1, y)) { g.fillStyle = '#0c0910'; g.fillRect(X + TT - 2, Y, 2, TT); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(X + TT - 5, Y, 3, TT); }
+      if (!solid(x, y + 1)) {
+        g.fillStyle = '#0c0910'; g.fillRect(X, Y + TT - 2, TT, 2);
+        if (hash(x, y, 7 + seed) < .45) { // musgo pendurado
+          const len = 4 + Math.floor(hash(x, y, 8) * 18), rx = X + 3 + Math.floor(hash(x, y, 9) * 26);
+          for (let j = 0; j < len; j++) { g.fillStyle = j % 5 === 4 ? '#2f5a26' : '#4f8a34'; g.fillRect(rx + (Math.sin(j * .5) > .6 ? 1 : 0), Y + TT + j, 2, 1); }
+          g.fillStyle = '#7ab84a'; g.fillRect(rx - 1, Y + TT + len, 3, 2);
+        }
+      }
+    }
+    // 2) borda de cima: pedra com musgo da referência (noite) ou crosta de areia clara com folhas caídas (Normal)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (shown(x, y) && air(x, y - 1)) {
+      const X = x * TT, Y = y * TT;
+      if (DK) {
+        // a mesma laje das plataformas: ponta esquerda, meio e ponta direita
+        const P = I.decoD_plank, pw = P.width, top = (xx) => shown(xx, y) && air(xx, y - 1);
+        const L0 = !top(x - 1), R0 = !top(x + 1), sx = L0 ? 0 : R0 ? pw - TT : Math.floor((pw - TT) / 2);
+        sub(P, sx, 0, TT, P.height, X, Y - 3);
+        if (hash(x, y, 970 + seed) < .3) lights.push({ x: (X + TT / 2) / K, y: (Y + P.height - 6) / K, r: 16, col: '#ff6a20' });
+        continue;
+      }
+      if (NK) {
+        g.fillStyle = '#2a1a10'; g.fillRect(X, Y - 2, TT, 2);                       // contorno
+        g.fillStyle = '#e8c088'; g.fillRect(X, Y, TT, 2);                           // brilho do topo
+        g.fillStyle = '#cf9d5e'; g.fillRect(X, Y + 2, TT, 4);
+        g.fillStyle = '#b5844b'; g.fillRect(X, Y + 6, TT, 2);
+        for (let i = 0; i < 6; i++) { const r = hash(x * 5 + i, y, 910 + seed); if (r < .55) continue; g.fillStyle = 'rgba(120,80,40,.45)'; g.fillRect(X + Math.floor(hash(x, i, 911) * 15) * 2, Y + 2 + Math.floor(hash(i, y, 912) * 3) * 2, 2, 2); }
+        // folhas de outono caídas por cima
+        const nl = Math.floor(hash(x, y, 913 + seed) * 4);
+        for (let i = 0; i < nl; i++) { const lx = X + Math.floor(hash(x + i, y, 914) * 14) * 2, col = ['#d8642a', '#e89a3a', '#b8402a', '#f0b850'][Math.floor(hash(x, y + i, 915) * 4)]; g.fillStyle = col; g.fillRect(lx, Y - 2 + (i % 2) * 2, 4, 2); g.fillStyle = 'rgba(60,20,10,.5)'; g.fillRect(lx, Y + (i % 2) * 2, 4, 1); }
+        if (hash(x, y, 916 + seed) < .3) { const gx = X + 4 + Math.floor(hash(x, y, 917) * 22); g.fillStyle = '#7a8a3a'; g.fillRect(gx, Y - 6, 2, 6); g.fillRect(gx + 3, Y - 4, 2, 4); g.fillStyle = '#a8b050'; g.fillRect(gx, Y - 6, 2, 2); } // tufinho de capim seco
+      } else {
+        const th = I.tile_top.height;
+        sub(I.tile_top, (x % 2) * TT, 0, TT, th, X, Y - 6);
+      }
+    }
+    // 3) plataformas de madeira e espinhos (no Normal, estacas de madeira)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const t = at(x, y), X = x * TT, Y = y * TT;
+      if (t === '=' && DL && DL !== 'N' && I['deco' + DL + '_plank']) {
+        // tábua com musgo (Médio) ou laje de lava (Difícil): ponta esquerda, meio e ponta direita da mesma peça
+        const P = I['deco' + DL + '_plank'], pw = P.width, L0 = at(x - 1, y) !== '=', R0 = at(x + 1, y) !== '=';
+        const sx = L0 ? 0 : R0 ? pw - TT : Math.floor((pw - TT) / 2);
+        sub(P, sx, 0, TT, P.height, X, Y - 3);
+      } else if (t === '=') {
+        const ph = I.tile_plank.height;
+        sub(I.tile_plank, (x % 2) * TT, 0, TT, ph, X, Y - 3);
+        if (at(x - 1, y) !== '=') { g.fillStyle = '#0c0910'; g.fillRect(X, Y - 1, 2, ph - 4); }
+        if (at(x + 1, y) !== '=') { g.fillStyle = '#0c0910'; g.fillRect(X + TT - 2, Y - 1, 2, ph - 4); }
+      } else if (t === '^') {
+        const sp = DL && I['deco' + DL + '_spikes'] || I.tile_spikes; g.drawImage(sp, X + (TT - sp.width) / 2, Y + TT - sp.height);
+        if (!DL) lights.push({ x: x * T + T / 2, y: y * T + T - 4, r: 16, col: '#c080ff' });
+      }
+    }
+    // 4) enfeites: no chão (cogumelos, cristais...) e no teto (lanternas); nas hunts do Normal, os de outono
+    const pre = DL ? 'deco' + DL + '_' : 'deco_', meta = key => DL ? this['DECO_' + DL][key] : REF_ART.deco[key];
+    const table = DL ? this['FLOOR_' + DL] : this.FLOOR[this.GROUP[Scenery.ROOM_STYLE[room.id]] || 'green'];
+    const glowAt = (D, im, dx, dy, fy) => ({ x: (dx + im.width * (D.gx ?? .5)) / K, y: (dy + im.height * (D.gy ?? fy)) / K });
+    let skip = 0;
+    const fR = DL === 'M' || DL === 'D' ? .26 : .16, cR = DL === 'M' || DL === 'D' ? .92 : .955; // caverna do Médio: mais enfeites
+    for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) {
+      if (skip > 0) { skip--; continue; }
+      const X = x * TT, Y = y * TT, r = hash(x, y, 600 + seed);
+      if (solid(x, y) && air(x, y - 1) && air(x, y - 2) && r < fR) {
+        const key = this.pick(table, hash(x, y, 601 + seed)), im = I[pre + key], D = meta(key);
+        if (!im) continue;
+        let fits = true; for (let r2 = 3; r2 <= Math.ceil(im.height / TT); r2++) if (!air(x, y - r2)) fits = false; // itens altos precisam de espaço
+        if (!fits) continue;
+        const flip = hash(x, y, 602) < .5, dx = X + TT / 2 - im.width / 2 + Math.round((hash(x, y, 603) - .5) * 10), dy = Y - im.height + 6;
+        if (flip) { g.save(); g.translate(dx + im.width, dy); g.scale(-1, 1); g.drawImage(im, 0, 0); g.restore(); } else g.drawImage(im, dx, dy);
+        if (D.glow) lights.push({ ...glowAt(D, im, dx, dy, .45), r: 22 + im.height / 4, col: D.glow });
+        skip = 2;
+      } else if (shown(x, y) && air(x, y + 1) && air(x, y + 2) && air(x, y + 3) && r > cR) {
+        const CL = DL ? this['CEIL_' + DL] : ['lantern_teal', 'lantern_gold', 'lantern_teal'], key = CL[Math.floor(hash(x, y, 604) * CL.length)], im = I[pre + key], D = meta(key);
+        if (!im) continue;
+        const dx = X + TT / 2 - im.width / 2, dy = Y + TT - 2;
+        g.drawImage(im, dx, dy);
+        if (D.glow) lights.push({ ...glowAt(D, im, dx, dy, .7), r: 34, col: D.glow });
+        skip = 3;
+      }
+    }
+    // leve tom da área, para cada lugar manter a sua cara
+    g.globalCompositeOperation = 'source-atop'; g.fillStyle = Scenery.rgba(st.mist, .07); g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over';
+    c.k = K; c.lights = lights; c.key = this.bgKey(room.id);
+    return c;
+  },
+
+  // ---------- fundo ----------
+  LW: 1280, LH: 330,
+  // desenha a faixa e a mesma faixa espelhada ao lado, para emendar sem costura
+  strip(g, im, y) {
+    g.drawImage(im, 0, y);
+    g.save(); g.translate(im.width * 2, 0); g.scale(-1, 1); g.drawImage(im, 0, y); g.restore();
+  },
+  // some a borda de cima da camada aos poucos (névoa)
+  fadeTop(g, y, h) {
+    g.save(); g.globalCompositeOperation = 'destination-out';
+    const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, this.LW, y + h); g.restore();
+  },
+  avg(im, y) { // cor média de uma linha da imagem
+    const [c, g] = makeCanvas(im.width, 1); g.drawImage(im, 0, -y); const d = g.getImageData(0, 0, im.width, 1).data;
+    let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const n = d.length / 4;
+    return [r / n, gg / n, b / n].map(Math.round);
+  },
+  tint(g, st, a) { // leve tom de cada área por cima, para cada lugar manter a sua cara
+    g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = Scenery.rgba(st.mist, a); g.fillRect(0, 0, this.LW, this.LH); g.restore();
+  },
+  // Médio: 4 planos da mesma cena, todos na mesma escala; cada um com a borda de cima sumindo na névoa
+  buildBgM(base) {
+    const I = this.img, sc = .6, W = Math.round(I.bgM_p1.width * sc), LW = W * 2, LH = this.LH;
+    const put = (im, bottom, fade) => {
+      const h = Math.round(im.height * sc), [c, g] = makeCanvas(LW, LH), y = LH - bottom - h;
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(im, 0, y, W, h); g.save(); g.translate(LW, 0); g.scale(-1, 1); g.drawImage(im, 0, y, W, h); g.restore();
+      if (fade) { g.save(); g.globalCompositeOperation = 'destination-out'; const gr = g.createLinearGradient(0, y, 0, y + fade); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, LW, y + fade); g.restore(); }
+      return [c, g, y, h];
+    };
+    // longe: caverna com o feixe de luz; embaixo continua na cor da névoa
+    const F = I.bgM_p1, fh = Math.round(F.height * sc), [far, gf] = makeCanvas(LW, LH), fogC = this.avg(F, F.height - 1);
+    gf.fillStyle = `rgb(${fogC.map(v => v * .7 | 0)})`; gf.fillRect(0, 0, LW, LH);
+    gf.imageSmoothingEnabled = true; gf.imageSmoothingQuality = 'high';
+    gf.drawImage(F, 0, 0, W, fh); gf.save(); gf.translate(LW, 0); gf.scale(-1, 1); gf.drawImage(F, 0, 0, W, fh); gf.restore();
+    const [mid] = put(I.bgM_p2, 70, 46), [near] = put(I.bgM_p3, 30, 50), [front] = put(I.bgM_p4, 0, 60);
+    return { far, mid, near, front, rays: null, LW, LH, style: base.style, key: 'M' };
+  },
+  buildBg(theme, seed, id) {
+    const base = Scenery.buildBg(theme, seed, id), st = base.style, key = this.bgKey(id), P = key ? 'bg' + key + '_' : 'bg_', I = this.img, tk = key ? .45 : 1;
+    if (key === 'M') return this.buildBgM(base);
+    const LW = this.LW, LH = this.LH, [far, gf] = makeCanvas(LW, LH), [mid, gm] = makeCanvas(LW, LH), [near, gn] = makeCanvas(LW, LH);
+    // longe: céu com lua e castelo; embaixo continua na cor da névoa
+    const F = I[P + 'far'], fogC = this.avg(F, F.height - 1), skyC = this.avg(F, 0);
+    const gr = gf.createLinearGradient(0, 0, 0, LH); gr.addColorStop(0, `rgb(${skyC})`); gr.addColorStop(F.height / LH, `rgb(${fogC})`); gr.addColorStop(1, `rgb(${fogC.map(v => v * .55 | 0)})`);
+    gf.fillStyle = gr; gf.fillRect(0, 0, LW, LH);
+    this.strip(gf, F, 0);
+    this.tint(gf, st, .1 * tk);
+    // meio: floresta com ilhas, cristais e cogumelos
+    const M = I[P + 'mid'], my = LH - M.height - 58;
+    this.strip(gm, M, my); this.fadeTop(gm, my, 34);
+    this.tint(gm, st, .08 * tk);
+    // perto: cogumelos e cristais grandes brilhando
+    const N = I[P + 'near'], ny = LH - N.height;
+    this.strip(gn, N, ny); this.fadeTop(gn, ny, 40);
+    this.tint(gn, st, .06 * tk);
+    return { far, mid, near, rays: base.rays, LW, LH, style: st, key };
+  },
+};
+
+// ---------- monstros ----------
+Object.assign(RefArt, {
+  cache: {},
+  // versão do quadro: normal, tingida pela força (tier) ou branca (piscar ao levar dano)
+  frame(mob, anim, i, mode, col) {
+    const key = `${mob}_${anim}_${i}_${mode}_${col || ''}`;
+    if (this.cache[key]) return this.cache[key];
+    const im = this.img[`mob_${mob}_${anim}_${i}`];
+    if (!im || mode === 'plain') return im;
+    const [c, g] = makeCanvas(im.width, im.height); g.drawImage(im, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    if (mode === 'white') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); }
+    else { g.globalCompositeOperation = 'color'; g.globalAlpha = .3; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0); }
+    return (this.cache[key] = c);
+  },
+  // desenha com os pés na base da caixa do inimigo, virado para onde ele anda
+  drawMob(c, e, X, Y, mob, anim, t, tint, air) {
+    const def = REF_ART.mob[mob], list = def.anim[anim] || def.anim.walk, i = ((t % list.length) + list.length) % list.length;
+    const mode = e.flash > 0 ? 'white' : tint ? 'tint' : 'plain', im = this.frame(mob, anim, i, mode, tint);
+    if (!im) return false;
+    const w = im.width / 2, h = im.height / 2, face = (e.facing ?? e.dir ?? (e.vx < 0 ? -1 : 1)) < 0 ? -1 : 1, dx = (list[i].dx || 0) / 2;
+    const bx = Math.round((X + (e.w || 14) / 2 + dx * face) * 2) / 2, by = Math.round((air ? Y + (e.h || 10) / 2 + h / 2 : Y + (e.h || 10) + 1) * 2) / 2; // voadores: centro da caixa
+    if (face > 0) c.drawImage(im, bx - w / 2, by - h, w, h);
+    else { c.save(); c.translate(bx, 0); c.scale(-1, 1); c.drawImage(im, -w / 2, by - h, w, h); c.restore(); }
+    return true;
+  },
+  // cor de cada força (tier), a mesma paleta que os besouros usavam; a força 1 fica com a cor original
+  tierCol(e) { if (!e.tier || e.tier <= 1 || typeof CRAWLER_PAL === 'undefined') return null; const p = CRAWLER_PAL[e.tier - 1]; return p ? p[1] : null; },
+});
+
+(() => {
+  const orig = { crawler: Art.crawler, hopper: Art.hopper, golem: Art.golem, flyer: Art.flyer, wasp: Art.wasp };
+  // metade das áreas usa a versão alternativa (pedido do usuário): zumbi de máscara no lugar da gosma, golem-cogumelo no lugar do goblin
+  const ALT = { crawler: ['trilha', 'abismo', 'copa', 'ruinas', 'pantano'], golem: ['pantano', 'cristal'] };
+  const alt = k => { try { return ALT[k].includes(World.id); } catch (e) { return false; } };
+  const ok = () => RefArt.ready && RefArt.img.mob_slime_walk_0;
+  // Besouro → gosma de caveira (anda sempre)
+  Art.crawler = function (c, e, X, Y, frame) {
+    if (!ok()) return orig.crawler.call(Art, c, e, X, Y, frame);
+    const anim = e.kbT > 0 ? 'hurt' : 'walk';
+    RefArt.drawMob(c, e, X, Y, alt('crawler') ? 'zombie' : 'slime', anim, Math.floor((frame + (e.seed || 0) * 13) / 6), RefArt.tierCol(e));
+  };
+  // Grilo-Saltador → esqueleto de manto (parado, agachado para saltar ou no ar)
+  Art.hopper = function (c, e, X, Y, frame) {
+    if (!ok()) return orig.hopper.call(Art, c, e, X, Y, frame);
+    const anim = e.kbT > 0 ? 'hurt' : !e.onGround ? 'jump' : e.crouch ? 'crouch' : 'idle';
+    const t = anim === 'jump' ? (e.vy < 0 ? 0 : 1) : anim === 'crouch' ? Math.min(2, Math.floor((14 - (e.cd || 0)) / 5)) : Math.floor(frame / 20);
+    RefArt.drawMob(c, e, X, Y, 'skeleton', anim, t, RefArt.tierCol(e));
+  };
+  // Golem de Musgo → goblin de chifres (anda devagar)
+  Art.golem = function (c, e, X, Y, frame) {
+    if (!ok()) return orig.golem.call(Art, c, e, X, Y, frame);
+    const anim = e.kbT > 0 ? 'hurt' : 'walk';
+    RefArt.drawMob(c, e, X, Y, alt('golem') ? 'mushroom' : 'goblin', anim, Math.floor((frame + (e.seed || 0) * 7) / 8), RefArt.tierCol(e));
+  };
+  // Morcego → morcego-mosquito (bate as asas)
+  Art.flyer = function (c, e, X, Y, frame) {
+    if (!ok() || !RefArt.img.mob_mosquito_fly_0) return orig.flyer.call(Art, c, e, X, Y, frame);
+    const anim = e.kbT > 0 ? 'hurt' : 'fly';
+    RefArt.drawMob(c, e, X, Y, 'mosquito', anim, Math.floor((frame + (e.t || 0)) / 3), RefArt.tierCol(e), true);
+  };
+  // Vespa-Lança → o mesmo mosquito, com o ferrão para a frente na investida
+  Art.wasp = function (c, e, X, Y, frame) {
+    if (!ok() || !RefArt.img.mob_mosquito_fly_0) return orig.wasp.call(Art, c, e, X, Y, frame);
+    const anim = e.state === 'dash' ? 'dash' : 'fly', jit = e.state === 'wind' ? (frame % 4 < 2 ? -.5 : .5) : 0;
+    RefArt.drawMob(c, e, X + jit, Y, 'mosquito', anim, Math.floor((frame + (e.t || 0)) / (e.state === 'wind' ? 2 : 3)), RefArt.tierCol(e) || '#c8a040', true);
+  };
+})();
+
+(() => {
+  // cristal quebrável (soltam fragmentos): nas hunts do Normal vira a caixa da prancha; continua igual no jogo
+  const bs = Art.stash;
+  Art.stash = function (c, X, Y, frame) {
+    const L = RefArt.bgKey(World.id), im = L && RefArt.img['deco' + L + '_crate'];
+    if (!im) return bs.call(Art, c, X, Y, frame);
+    const w = im.width / 2, h = im.height / 2;
+    c.drawImage(im, Math.round((X + 8 - w / 2) * 2) / 2, Y + 16 - h, w, h);
+    if (frame % 120 < 8) { c.fillStyle = 'rgba(255,220,150,.55)'; c.fillRect(Math.round(X + 3 + (frame % 120)), Y + 16 - h + 2, 1, 2); } // brilho passando
+  };
+  const bb = Art.buildBg;
+  Art.bgKey = id => RefArt.ready ? RefArt.bgKey(id) : '';
+  Art.buildBg = function (theme, seed, id) { return RefArt.ready && RefArt.img.bg_far ? RefArt.buildBg(theme, seed, id) : bb.call(Art, theme, seed, id); };
+  const bt = Art.buildTiles;
+  Art.buildTiles = function (room) { return RefArt.ready && RefArt.img.tile_wall ? RefArt.buildTiles(room) : bt.call(Art, room); };
+  RefArt.load();
+})();

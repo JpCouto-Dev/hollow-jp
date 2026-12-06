@@ -20,7 +20,7 @@ function defaultSave() {
     level: 1, xp: 0, essence: 0, frags: 0,
     up: {}, items: {},
     abilities: { dash: false, double: false },
-    auto: true, autoBuy: false, hunt: 'clareira', autoAdvance: true, huntPinned: false, speed: 1,
+    auto: true, autoBuy: false, hunt: 'clareira', huntD: 0, huntTab: 0, autoAdvance: true, huntPinned: false, speed: 1,
     attr: {}, attrAuto: false, econ: 2,
     cls: CLS, ammo: ARROW_START, autoAmmo: true, spellAcc: 0,
     gold: 0, daily: { key: '', tasks: [], bonus: false, huntT: 0 }, challenges: {}, autoClaim: false,
@@ -59,6 +59,11 @@ function readSave(cls = CLS) {
       const d = defaultSave();
       const o = Object.assign(d, s, { stats: Object.assign(d.stats, s.stats), weekly: s.weekly || d.weekly });
       if (o.econ !== 2) migrateEcon(o);
+      // retira o bônus de teste de 1.000 Fragmentos Dourados de quem recebeu (sem ficar negativo)
+      if (o.flags && o.flags.testGold) { o.gold = Math.max(0, (o.gold || 0) - 1000); delete o.flags.testGold; }
+      // presente pedido pelo usuário (2026-12-06): +1.000 Fragmentos Dourados, uma única vez por personagem
+      o.flags = o.flags || {};
+      if (!o.flags.gift1000) { o.gold = (o.gold || 0) + 1000; o.flags.gift1000 = 1; }
       return o;
     }
   } catch (e) { }
@@ -87,7 +92,8 @@ const Stats = {
   soul() { return Math.round(11 * (1 + this.attr('esp') * .04 + Gear.sum('soul') / 100)); },
   luck() { return Math.min(60, this.attr('frt')) * .01 + Gear.sum('luck') / 100; },
   // até o Nv20: x1,42 por nível; depois x1,25 (Nv50 no AUTO 1x com compra automática de Status)
-  xpNeed(l = S.level) { const b = 30 * Math.pow(1.42, Math.min(l, 20) - 1); return Math.floor(l <= 20 ? b : b * Math.pow(1.25, l - 20)); },
+  // até o Nv50 igual a antes; depois do 50 cada nível pede +11,5% (antes +25%), acompanhando as hunts Médio/Difícil
+  xpNeed(l = S.level) { const b = 30 * Math.pow(1.42, Math.min(l, 20) - 1); return Math.floor(l <= 20 ? b : l <= 50 ? b * Math.pow(1.25, l - 20) : b * Math.pow(1.25, 30) * Math.pow(1.115, l - 50)); },
 };
 
 function gainFrags(n, noQuest) {
@@ -100,6 +106,22 @@ function gainFrags(n, noQuest) {
 function bestHunt() {
   return HUNTS.filter(id => (ROOMS[id].level || 1) <= S.level).pop() || HUNTS[0];
 }
+// ---------- dificuldades das hunts (pedido do usuário): os mesmos mapas em Normal, Médio e Difícil ----------
+// Médio começa no Nv56 (Clareira) e sobe de 4 em 4; Difícil começa logo depois do último Médio (Nv112).
+// Os mobs continuam a escada de força do jogo: Clareira Médio fica um degrau acima do Trono do Vazio, e assim por diante.
+const HUNT_DIFFS = [
+  { name: 'Normal', lv0: 0, dmg: 1, col: '#9ae86a' },
+  { name: 'Médio', lv0: 56, dmg: 2, col: '#ffb020' },
+  { name: 'Difícil', lv0: 112, dmg: 3, col: '#ff5a5a' },
+];
+const huntLevel = (id, d = 0) => d ? HUNT_DIFFS[d].lv0 + 4 * HUNTS.indexOf(id) : (ROOMS[id].level || 1);
+const huntTier = (id, d = 0) => (ROOMS[id].tier || 1) + HUNTS.length * d;
+const huntKey = (id, d = 0) => d ? id + '@' + d : id;
+const huntName = (id, d = 0) => ROOMS[id].name + (d ? ' (' + HUNT_DIFFS[d].name + ')' : '');
+// todas as hunts em ordem de nível: Normal, depois Médio, depois Difícil
+const HUNT_LADDER = [0, 1, 2].flatMap(d => HUNTS.map(id => ({ id, d })));
+const ladderIdx = (id, d = 0) => HUNT_LADDER.findIndex(h => h.id === id && h.d === d);
+function bestHuntD() { return HUNT_LADDER.filter(h => huntLevel(h.id, h.d) <= S.level).pop() || HUNT_LADDER[0]; }
 function gainXP(n, silent, noQuest) {
   n = Math.floor(n);
   S.xp += n; S.stats.xpEarned += n; Session.xp += n;
@@ -109,10 +131,11 @@ function gainXP(n, silent, noQuest) {
   const lv0 = S.level;
   while (S.xp >= Stats.xpNeed()) { S.xp -= Stats.xpNeed(); S.level++; ups++; }
   // liberou uma área nova? solta a "área fixada" para o idle poder avançar
-  if (ups && HUNTS.some(id => ROOMS[id].level > lv0 && ROOMS[id].level <= S.level)) {
+  const novas = HUNT_LADDER.filter(h => huntLevel(h.id, h.d) > lv0 && huntLevel(h.id, h.d) <= S.level);
+  if (ups && novas.length) {
     S.huntPinned = false;
-    const nova = HUNTS.filter(id => ROOMS[id].level > lv0 && ROOMS[id].level <= S.level).pop();
-    if (!silent) setTimeout(() => UI.toast(`Nova área liberada: ${ROOMS[nova].name}`, 'gold'), 900);
+    const nova = novas.pop();
+    if (!silent) setTimeout(() => UI.toast(`Nova área liberada: ${huntName(nova.id, nova.d)}`, 'gold'), 900);
   }
   if (ups && !silent) {
     const p = Game.player;
@@ -209,8 +232,14 @@ const World = {
       this.grid.push(r);
     }
     const seed = Object.keys(ROOMS).indexOf(id) * 1000 + 7;
-    if (!def._tiles) def._tiles = Art.buildTiles({ w: this.w, h: this.h, grid: this.grid, seed });
-    if (!def._bg) def._bg = Art.buildBg(def.theme, seed);
+    if (def._tiles && Art.bgKey && def._tiles.k && (def._tiles.key || '') !== Art.bgKey(id)) def._tiles = null; // enfeites do Normal x Médio/Difícil
+    if (!def._tiles) def._tiles = Art.buildTiles({ w: this.w, h: this.h, grid: this.grid, seed, id });
+    // o fundo em camadas ocupa memória: só a sala atual fica guardada
+    if (this._bgDef && this._bgDef !== def) delete this._bgDef._bg;
+    // a mesma sala pode trocar de fundo (hunt Normal x Médio/Difícil)
+    if (def._bg && Art.bgKey && (def._bg.key || '') !== Art.bgKey(id)) def._bg = null;
+    if (!def._bg) def._bg = Art.buildBg(def.theme, seed, id);
+    this._bgDef = def;
     this.tiles = def._tiles; this.bg = def._bg;
     this.locked = false;
   },
@@ -289,17 +318,25 @@ const FX = {
     for (const n of this.nums) { n.t++; n.y -= n.t < 20 ? .6 : .15; }
     this.nums = this.nums.filter(n => n.t < 50);
     const cam = Game.cam;
-    if (Math.random() < .05) this.ambient.push({ kind: 'leaf', x: cam.x + Math.random() * VIEW_W, y: cam.y - 5, vx: -.2 + Math.random() * .4, vy: .25 + Math.random() * .2, t: Math.random() * 100, life: 600, col: ['#4c8a2c', '#6fb43a', '#a8742a', '#d8344a'][Math.floor(Math.random() * 4)] });
-    if (this.ambient.filter(a => a.kind === 'fly').length < 14 && Math.random() < .1)
-      this.ambient.push({ kind: 'fly', x: cam.x + Math.random() * VIEW_W, y: cam.y + Math.random() * VIEW_H, vx: 0, vy: 0, t: Math.random() * 100, life: 400 + Math.random() * 400 });
-    for (const a of this.ambient) {
-      a.t++; a.life--;
-      if (a.kind === 'leaf') { a.x += a.vx + Math.sin(a.t * .05) * .4; a.y += a.vy; }
-      else { a.vx += (Math.random() - .5) * .05; a.vy += (Math.random() - .5) * .05; a.vx *= .97; a.vy *= .97; a.x += a.vx; a.y += a.vy; }
-    }
-    this.ambient = this.ambient.filter(a => a.life > 0 && a.y < cam.y + VIEW_H + 20);
+    // partículas do ambiente conforme a área (js/ambience.js)
+    Ambience.spawn(this.ambient, cam);
+    for (const a of this.ambient) Ambience.move(a);
+    this.ambient = this.ambient.filter(a => a.life > 0 && a.y < cam.y + VIEW_H + 20 && a.y > cam.y - 40 && a.x < cam.x + VIEW_W + 40);
+
   },
   clear() { this.parts = []; this.nums = []; this.ambient = []; },
+  drawNums(ctx, cx, cy) {
+    ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    for (const n of this.nums) {
+      const X = Math.round(n.x - cx), Y = Math.round(n.y - cy);
+      ctx.globalAlpha = n.t > 35 ? (50 - n.t) / 15 : 1;
+      ctx.fillStyle = '#1a0505';
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillText(n.text, X + dx, Y + dy);
+      ctx.fillStyle = n.color; ctx.fillText(n.text, X, Y);
+    }
+    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+  },
 };
 
 // ---------------- Jogador ----------------
@@ -749,19 +786,19 @@ const Game = {
   },
 
   // ----- ganhos offline -----
-  estimateRate(room) {
-    const r = S.rates[room];
+  estimateRate(room, d = 0) {
+    const r = S.rates[huntKey(room, d)];
     if (r && r.t > 120) return r;
-    const tier = ROOMS[room].tier || 1, kills = 300;
+    const tier = huntTier(room, d), kills = 300, up = tierMul(tier, 1.6) / tierMul(ROOMS[room].tier || 1, 1.6);
     return {
       frags: kills * 3.5 * tierMul(tier, 1.7) * Stats.fragMult(),
-      xp: (ROOMS[room].xpRange ? (ROOMS[room].xpRange[0] + ROOMS[room].xpRange[1]) / 2 : kills * 4.5 * tierMul(tier, 1.6) * (ROOMS[room].xpMul || 1)) * Stats.xpMult(),
+      xp: (ROOMS[room].xpRange ? (ROOMS[room].xpRange[0] + ROOMS[room].xpRange[1]) / 2 * up : kills * 4.5 * tierMul(tier, 1.6) * (ROOMS[room].xpMul || 1)) * Stats.xpMult(),
     };
   },
   applyOffline(secs) {
     if (!S.auto || secs < 60 || !ROOMS[S.hunt]) return;
     const s = Math.min(secs, OFFLINE_CAP_H * 3600);
-    const r = this.estimateRate(S.hunt);
+    const r = this.estimateRate(S.hunt, S.huntD || 0);
     const f = Math.floor(r.frags * s / 3600 * OFFLINE_EFF), x = Math.floor(r.xp * s / 3600 * OFFLINE_EFF);
     const lv0 = S.level;
     S.frags += f; S.stats.fragsEarned += f;
@@ -772,7 +809,7 @@ const Game = {
     this.mode = 'popup';
     UI.popup({
       sub: 'Enquanto você esteve fora', icon: '🌙',
-      title: `${h ? h + 'h ' : ''}${m}min caçando em ${ROOMS[S.hunt].name}`,
+      title: `${h ? h + 'h ' : ''}${m}min caçando em ${huntName(S.hunt, S.huntD || 0)}`,
       desc: `+◆ ${fmt(f)} fragmentos\n+${fmt(x)} XP${S.level > lv0 ? `\nNível ${lv0} → ${S.level}` : ''}${secs > s ? `\n(limite de ${OFFLINE_CAP_H}h de ganhos offline)` : ''}`,
     });
   },
@@ -782,7 +819,7 @@ const Game = {
     World.load(id);
     const def = World.room;
     if (!def.arena) S.visited[id] = true;
-    if (HUNTS.includes(id)) S.hunt = id;
+    if (HUNTS.includes(id)) { if (id !== S.hunt) S.huntD = 0; S.hunt = id; }
     this.enemies = []; this.projectiles = []; this.shots = []; this.pickups = []; this.props = []; this.spawners = []; this.boss = null;
     FX.clear();
     this.spawnPoint = null;
@@ -827,12 +864,25 @@ const Game = {
     writeSave();
   },
 
+  // dificuldade da hunt em que o jogador está agora (0 fora de hunt ou em outra sala)
+  huntD() { return !this.arena && World.id === S.hunt && HUNTS.includes(World.id) ? (S.huntD || 0) : 0; },
+
   spawnEnemy(sp) {
     const tier = World.room.tier || 1;
     const C = { c: Crawler, f: Flyer, s: Hopper, v: Wasp, g: Golem }[sp.ch] || Crawler;
     sp.e = new C(sp.tx, sp.ty, tier);
     if (World.room.xpMul) sp.e.xp = Math.round(sp.e.xp * World.room.xpMul);
+    // Médio/Difícil: a mesma criatura (mesmo jeito de andar), com vida, dano e recompensa de um degrau de força maior
+    const hd = this.huntD();
+    if (hd) {
+      const e = sp.e, tE = tier + HUNTS.length * hd;
+      e.hp = e.maxHp = Math.round(e.maxHp * hpTier(tE) / hpTier(tier));
+      e.xp = Math.round(e.xp * tierMul(tE, 1.6) / tierMul(tier, 1.6));
+      e.loot = Math.round(e.loot * tierMul(tE, 1.7) / tierMul(tier, 1.7));
+      e.contactDmg = HUNT_DIFFS[hd].dmg; e.hd = hd;
+    }
     if (!this.arena && HUNTS.includes(World.id)) { const r = rollRare(); if (r) makeRare(sp.e, r); }
+    sp.e.home = { x: sp.e.x, y: sp.e.y }; // onde nasceu: volta para cá se cair num poço de porta
     sp.timer = 0;
     this.enemies.push(sp.e);
   },
@@ -879,13 +929,14 @@ const Game = {
   },
 
   // viagem rápida (painel Hunts)
-  travel(id, manual = true) {
+  travel(id, manual = true, d = 0) {
     if (this.arena) return UI.toast('Termine ou abandone a luta contra o chefe primeiro', 'warn');
-    if (S.level < (ROOMS[id].level || 1)) return UI.toast(`Requer nível ${ROOMS[id].level}`, 'warn');
+    if (S.level < huntLevel(id, d)) return UI.toast(`Requer nível ${huntLevel(id, d)}`, 'warn');
+    if (this.fade.phase) return; // já está trocando de sala
     // escolher à mão uma área abaixo da melhor "fixa" a caçada ali
-    if (manual) S.huntPinned = HUNTS.indexOf(id) < HUNTS.indexOf(bestHunt());
+    if (manual) { const b = bestHuntD(); S.huntPinned = ladderIdx(id, d) < ladderIdx(b.id, b.d); }
     Sfx.play('door');
-    this.transition(() => { this.player.state = 'normal'; this.enterRoom(id, { spawn: true }); });
+    this.transition(() => { S.hunt = id; S.huntD = d; this.player.state = 'normal'; this.enterRoom(id, { spawn: true }); });
     UI.full = true;
   },
 
@@ -893,11 +944,13 @@ const Game = {
   checkAdvance() {
     if (!S.auto || !S.autoAdvance || S.huntPinned || this.arena || this.fade.phase) return;
     if (!Bot.controlling() || this.player.state !== 'normal') return;
-    const best = bestHunt();
+    // pega a relíquia da sala (ex.: Dash no Santuário) antes de avançar
+    if (this.props.some(o => o.type === 'relic' && !o.gone)) return;
+    const best = bestHuntD();
     const cur = HUNTS.includes(World.id) ? World.id : S.hunt;
-    if (HUNTS.indexOf(best) > HUNTS.indexOf(cur)) {
-      UI.toast(`Avançando para ${ROOMS[best].name} (Nv. ${ROOMS[best].level}+)`, 'gold');
-      this.travel(best, false);
+    if (ladderIdx(best.id, best.d) > ladderIdx(cur, this.huntD())) {
+      UI.toast(`Avançando para ${huntName(best.id, best.d)} (Nv. ${huntLevel(best.id, best.d)}+)`, 'gold');
+      this.travel(best.id, false, best.d);
     }
   },
 
@@ -1149,6 +1202,11 @@ const Game = {
         if (overlap(pb, hb)) { this.hurtPlayer(hb.x + hb.w / 2, pr.dmg || 1); break; }
       }
     }
+    // quem anda no chão e cai num poço de porta (ou para fora do mapa) fica fora do alcance: volta para onde nasceu
+    for (const e of this.enemies) {
+      if (e.dead || e.ghost || !e.home || e.isBoss) continue;
+      if (e.y > World.h * T || World.doorAt({ x: e.x, y: e.y, w: e.w, h: e.h + 2 })) { e.x = e.home.x; e.y = e.home.y; e.vx = e.vy = 0; e.kbT = 0; }
+    }
     this.enemies = this.enemies.filter(e => !e.dead);
     this.projectiles = this.projectiles.filter(e => !e.dead);
     this.shots = this.shots.filter(e => !e.dead);
@@ -1177,7 +1235,8 @@ const Game = {
       }
       if (o.type === 'stash' && overlap(p, { x: o.x + 2, y: o.y + 2, w: 12, h: 14 })) {
         o.gone = true; S.flags[o.key] = true;
-        FX.burst(o.x + 8, o.y + 8, 12, ['#7fe0ff', '#ffffff'], { speed: 2, life: 25, glow: true });
+        const crate = Art.bgKey && !!Art.bgKey(World.id); // nas hunts do Normal é uma caixa: lascas de madeira
+        FX.burst(o.x + 8, o.y + 8, 12, crate ? (Art.bgKey(World.id) === 'D' ? ['#ff7a2a', '#ffc060', '#2a1a14'] : ['#a0703a', '#e0b070', '#5a3a1a']) : ['#7fe0ff', '#ffffff'], { speed: 2, life: 25, glow: !crate });
         this.dropCoins(o.x + 8, o.y + 4, Math.round(5 * tierMul(World.room.tier, 1.7)));
       }
       if (o.type === 'echo' && overlap(p, { x: o.x, y: o.y, w: 12, h: 16 }) && p.state === 'normal') {
@@ -1236,9 +1295,14 @@ const Game = {
     };
     layer(bg.far, .2, .1);
     ctx.fillStyle = 'rgba(120,200,160,.04)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    layer(bg.mid, .45, .2);
+    if (bg.rays) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .75 + Math.sin(f * .012) * .25; layer(bg.rays, .3, .15); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    if (bg.front) { layer(bg.mid, .35, .15); layer(bg.near, .55, .25); layer(bg.front, .75, .35); } // Médio: 4 planos
+    else { layer(bg.mid, .45, .2); if (bg.near) layer(bg.near, .7, .35); }
 
-    ctx.drawImage(World.tiles, -cx, -cy);
+    // chão em meio-pixel (k = 2, js/refart.js) desenha só o pedaço da tela
+    const tk = World.tiles.k || 1;
+    if (tk === 1) ctx.drawImage(World.tiles, -cx, -cy);
+    else ctx.drawImage(World.tiles, cx * tk, cy * tk, VIEW_W * tk, VIEW_H * tk, 0, 0, VIEW_W, VIEW_H);
 
     const p = this.player;
     for (const o of this.props) {
@@ -1265,6 +1329,9 @@ const Game = {
       }
     }
 
+    // sombras suaves no chão (inimigos e herói)
+    for (const e of this.enemies) if (!e.dead) Ambience.shadow(ctx, e, cx, cy);
+    if (p.state !== 'dead') Ambience.shadow(ctx, p, cx, cy);
     for (const pr of this.projectiles) if (pr.under) pr.draw(ctx, Math.round(pr.x - cx), Math.round(pr.y - cy), f);
     for (const c of this.pickups) c.draw(ctx, Math.round(c.x - cx), Math.round(c.y - cy), f);
     for (const e of this.enemies) { if (e.rare) Art.rareAura(ctx, e, e.x - cx, e.y - cy, f); e.draw(ctx, e.x - cx, e.y - cy, f); }
@@ -1288,15 +1355,12 @@ const Game = {
       ctx.fillRect(Math.round(pt.x - cx), Math.round(pt.y - cy), pt.size, pt.size);
     }
     ctx.globalAlpha = 1;
-    for (const a of FX.ambient) {
-      const X = Math.round(a.x - cx), Y = Math.round(a.y - cy);
-      if (a.kind === 'leaf') { ctx.fillStyle = a.col; ctx.fillRect(X, Y, 2, 1); ctx.fillRect(X + (Math.sin(a.t * .1) > 0 ? 1 : 0), Y + 1, 1, 1); }
-    }
+    Ambience.drawBack(ctx, FX.ambient, cx, cy);
 
     // iluminação
     lctx.globalCompositeOperation = 'source-over';
     lctx.clearRect(0, 0, VIEW_W, VIEW_H);
-    lctx.fillStyle = `rgba(3,6,5,${th.dark})`;
+    lctx.fillStyle = Ambience.darkColor(th);
     lctx.fillRect(0, 0, VIEW_W, VIEW_H);
     lctx.globalCompositeOperation = 'destination-out';
     const light = (x, y, r, i) => {
@@ -1313,35 +1377,25 @@ const Game = {
       if (o.type === 'stash') light(o.x + 8 - cx, o.y + 8 - cy, 30, .6);
     }
     if (this.boss && !this.boss.dead) light(this.boss.cx - cx, this.boss.cy - cy, 80, .7);
-    for (const a of FX.ambient) if (a.kind === 'fly') light(a.x - cx, a.y - cy, 14, .5);
+    Ambience.holes(FX.ambient, light, cx, cy);
+    const LS = Ambience.sources(this, cx, cy, f);
+    for (const [x, y, r] of LS.slice(1)) light(x, y, r * .7, .5); // cristais e cogumelos também clareiam
     ctx.drawImage(lightC, 0, 0);
+    Ambience.glowPass(ctx, LS); // luz colorida por cima
 
     ctx.globalCompositeOperation = 'lighter';
-    for (const a of FX.ambient) {
-      if (a.kind !== 'fly') continue;
-      const tw = .5 + Math.sin(a.t * .08) * .5;
-      ctx.globalAlpha = tw * Math.min(1, a.life / 60);
-      ctx.fillStyle = '#d8ff7a'; ctx.fillRect(Math.round(a.x - cx), Math.round(a.y - cy), 1, 1);
-      ctx.fillStyle = 'rgba(200,255,120,.35)'; ctx.fillRect(Math.round(a.x - cx) - 1, Math.round(a.y - cy) - 1, 3, 3);
-    }
+    Ambience.drawGlow(ctx, FX.ambient, cx, cy);
+    ctx.globalCompositeOperation = 'lighter';
     for (const pt of FX.parts) if (pt.glow) {
       ctx.globalAlpha = Math.min(1, pt.life / (pt.max * .5)) * .6;
       ctx.fillStyle = pt.color; ctx.fillRect(Math.round(pt.x - cx) - 1, Math.round(pt.y - cy) - 1, 3, 3);
     }
+    if (typeof Impact !== 'undefined') Impact.draw(ctx, cx, cy, f); // impactos, ondas e brilhos (Etapa 4)
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 
-    // números de dano
-    ctx.font = 'bold 10px "Trebuchet MS", sans-serif';
-    ctx.textAlign = 'center';
-    for (const n of FX.nums) {
-      const X = Math.round(n.x - cx), Y = Math.round(n.y - cy);
-      ctx.globalAlpha = n.t > 35 ? (50 - n.t) / 15 : 1;
-      ctx.fillStyle = '#1a0505';
-      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.fillText(n.text, X + dx, Y + dy);
-      ctx.fillStyle = n.color; ctx.fillText(n.text, X, Y);
-    }
-    ctx.globalAlpha = 1; ctx.textAlign = 'left';
+    // números de dano (js/impact.js troca por uma versão com contorno e "pulo")
+    FX.drawNums(ctx, cx, cy);
 
     const vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * .35, VIEW_W / 2, VIEW_H / 2, VIEW_W * .7);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');

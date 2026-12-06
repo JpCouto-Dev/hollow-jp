@@ -222,70 +222,7 @@ const Art = {
     return { far, mid, LW, LH };
   },
 
-  // ---------- personagens ----------
-  // Andarilho em alta resolução: cada caractere = meio pixel lógico (o canvas roda em 2x)
-  player(c, p, X, Y, o = {}) {
-    const shadow = !!o.shadow;
-    const t = p.anim || 0;
-    const run = p.onGround && Math.abs(p.vx) > .1 && !p.dashT;
-    const air = !p.onGround;
-    const bob = run ? (Math.floor(t / 5) % 2) : 0;
-    const cls = o.cls || CLS;
-    const pal = shadow ? PLAYER_PAL_SHADOW : (CLASS_PAL[cls] || PLAYER_PAL);
-    c.save();
-    c.translate(Math.round((X + p.w / 2) * 2) / 2, Math.round(Y * 2) / 2);
-    if (p.facing < 0) c.scale(-1, 1);
-    const draw = (rows, ox, oy) => {
-      for (let r = 0; r < rows.length; r++) {
-        const row = rows[r];
-        for (let i = 0; i < row.length;) {
-          const ch = row[i];
-          let j = i + 1; while (j < row.length && row[j] === ch) j++;
-          const col = pal[ch];
-          if (col) { c.fillStyle = col; c.fillRect((ox + i) / 2, (oy + r) / 2, (j - i) / 2, .5); }
-          i = j;
-        }
-      }
-    };
-    // rastro do dash
-    if (p.dashT) { c.globalAlpha *= .5; draw(PSPR.cloak, -16, 9); c.globalAlpha *= 2; }
-    // pernas finas
-    const L = ['LL', 'LL', 'LL', 'LL'];
-    if (run) { const ph = Math.floor(t / 5) % 2; draw(L, -4 + ph, 23 + ph); draw(L, 2 - ph, 24 - ph); }
-    else if (air) { draw(L, -4, 23); draw(['LL', 'LL', 'LL'], 2, p.vy < 0 ? 23 : 22); }
-    else { draw(L, -4, 24); draw(L, 2, 24); }
-    // capa
-    if (run || air) draw(PSPR.tail, -13, 13 + bob + (air && p.vy < 0 ? 1 : 0));
-    draw(PSPR.cloak, -10, 9 + bob);
-    draw(Math.floor(t / 7) % 2 ? PSPR.hemA : PSPR.hemB, -10, 22 + bob);
-    // máscara e ramos
-    draw(PSPR.mask, -9, -3 + bob);
-    if (shadow) { c.restore(); return; }
-    // R: retângulo em meio-pixels
-    const R = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x / 2, (y + bob) / 2, w / 2, h / 2); };
-    const shooting = p.atkT > 4 && p.atkRanged;
-    if (cls === 'arqueiro') {
-      // aljava nas costas, capuz e arco
-      R('#5a3a1c', -14, 4, 4, 11); R('#7a5230', -13, 5, 2, 9);
-      R('#e8e0c8', -14, 1, 1, 3); R('#d8344a', -12, 0, 1, 4); R('#e8e0c8', -11, 2, 1, 2);
-      R('#2a401c', -7, -7, 14, 2); R('#3d5a2a', -9, -5, 18, 3); R('#3d5a2a', -10, -2, 2, 7); R('#3d5a2a', 8, -2, 2, 7);
-      R('#6a8a3a', -5, -7, 6, 1); R('#3d5a2a', -12, -6, 4, 2); R('#2a401c', -14, -5, 3, 2);
-      const bx = shooting ? 13 : 11;
-      R('#8a5a2a', bx - 2, 5, 3, 2); R('#8a5a2a', bx, 7, 2, 4); R('#a8743a', bx + 1, 11, 2, 6); R('#8a5a2a', bx, 17, 2, 4); R('#8a5a2a', bx - 2, 21, 3, 2);
-      R('#e8e0c8', shooting ? bx - 4 : bx - 2, 7, 1, 14);
-      if (shooting) R('#c8a070', bx - 4, 13, 8, 1);
-    } else if (cls === 'mago') {
-      // cajado com gema e chapéu pontudo
-      const gl = Math.floor(t / 10) % 2;
-      R('#5a3a1c', 11, 0, 2, 27); R('#7a5230', 11, 0, 1, 27);
-      R(shooting ? '#ffffff' : '#7a4ad8', 9, -5, 6, 5); R(gl ? '#e0b0ff' : '#c890ff', 10, -4, 4, 3); R('#ffffff', 11, -4, 1, 1);
-      R('#33205a', -12, -3, 24, 2); R('#4a2f7a', -8, -8, 16, 5); R('#4a2f7a', -6, -12, 12, 4); R('#4a2f7a', -4, -16, 8, 4);
-      R('#4a2f7a', -2, -19, 6, 3); R('#4a2f7a', 2, -21, 5, 2); R('#33205a', 5, -21, 2, 2);
-      R('#f2c94c', -8, -5, 16, 1); R('#8a5ad0', -6, -11, 2, 3); R('#f2c94c', 1, -13, 2, 2);
-    } else draw(PSPR.sprigs, -9, -7 + bob - (Math.floor(t / 24) % 2));
-    c.restore();
-  },
-
+  // ---------- personagens: desenhados em js/hero.js ----------
   slash(c, p, X, Y) {
     if (p.atkT <= 0) return;
     const dur = 12, prog = 1 - p.atkT / dur;
@@ -296,8 +233,8 @@ const Art = {
     const f = p.facing;
     if (p.atkDir === 'up') { ox = 0; oy = -8; a0 = Math.PI * 1.1; a1 = Math.PI * 1.9; }
     else if (p.atkDir === 'down') { ox = 0; oy = 10; a0 = Math.PI * .9; a1 = Math.PI * .1; }
-    else if (f > 0) { ox = 8; a0 = -Math.PI * .42; a1 = Math.PI * .42; }
-    else { ox = -8; a0 = Math.PI * 1.42; a1 = Math.PI * .58; }
+    else if (f > 0) { ox = 15; a0 = -Math.PI * .42; a1 = Math.PI * .42; }
+    else { ox = -15; a0 = Math.PI * 1.42; a1 = Math.PI * .58; }
     const end = a0 + (a1 - a0) * sweep;
     const ccw = (p.atkDir === 'down') || (p.atkDir === 'fwd' && f < 0);
     const ring = Rings.equipped();
@@ -305,13 +242,52 @@ const Art = {
     c.globalAlpha = alpha;
     c.lineCap = 'round';
     if (ring) { this.ringSlash(c, ring, cx + ox, cy + oy, a0, end, ccw, alpha); c.restore(); return; }
-    c.strokeStyle = 'rgba(255,240,200,.35)'; c.lineWidth = 6;
-    c.beginPath(); c.arc(cx + ox, cy + oy, 13, a0, end, ccw); c.stroke();
-    c.strokeStyle = '#fff8e6'; c.lineWidth = 3;
-    c.beginPath(); c.arc(cx + ox, cy + oy, 13, a0, end, ccw); c.stroke();
-    c.strokeStyle = '#f2c94c'; c.lineWidth = 1;
-    c.beginPath(); c.arc(cx + ox, cy + oy, 10, a0, end, ccw); c.stroke();
+    // Guerreiro: o corte em meia-lua da prancha, girado para frente, para cima ou para baixo
+    const SL = CLS === 'andarilho' && Hero.hasAnim('andarilho') && Hero.anim('andarilho', false)._fx.slash;
+    if (SL) {
+      const ang = p.atkDir === 'up' ? -Math.PI / 2 : p.atkDir === 'down' ? Math.PI / 2 : 0;
+      const sc = .5 * (.8 + .2 * sweep);
+      c.globalAlpha = alpha * Math.min(1, prog * 4);
+      c.translate(cx + (p.atkDir === 'fwd' ? f * 12 : 0), cy + (p.atkDir === 'up' ? -12 : p.atkDir === 'down' ? 12 : 0));
+      if (p.atkDir === 'fwd' && f < 0) c.scale(-1, 1);
+      c.rotate(ang);
+      c.globalCompositeOperation = 'lighter';
+      c.drawImage(SL, -SL.width * sc * .45, -SL.height * sc / 2, SL.width * sc, SL.height * sc);
+      c.restore(); return;
+    }
+    // corte de fogo (sem anel): meia-lua grossa com línguas de chama e brasas
+    const fx = cx + ox, fy = cy + oy, fr = Game.frame || 0;
+    const moon = (col, R, T, lick) => {
+      const N = 18, out = [], inn = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, a = a0 + (end - a0) * t, th = T * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), .8) + .3;
+        const l = lick ? Math.max(0, Math.sin(t * 23 + fr * .9)) * lick * Math.sin(Math.PI * t) : 0;
+        out.push([fx + Math.cos(a) * (R + l), fy + Math.sin(a) * (R + l)]);
+        inn.push([fx + Math.cos(a) * (R - th), fy + Math.sin(a) * (R - th)]);
+      }
+      c.fillStyle = col; c.beginPath(); c.moveTo(out[0][0], out[0][1]);
+      for (const q of out) c.lineTo(q[0], q[1]);
+      for (let i = inn.length - 1; i >= 0; i--) c.lineTo(inn[i][0], inn[i][1]);
+      c.closePath(); c.fill();
+    };
+    c.globalCompositeOperation = 'lighter';
+    moon('rgba(200,30,10,.45)', 19, 12, 5);
+    moon('rgba(255,100,20,.85)', 18, 9.5, 3.5);
+    moon('#ffb030', 17.2, 6, 1.5);
+    moon('#fff4c8', 16.6, 2.5);
+    const tx = fx + Math.cos(end) * 16, ty = fy + Math.sin(end) * 16, g = c.createRadialGradient(tx, ty, 0, tx, ty, 8);
+    g.addColorStop(0, 'rgba(255,242,176,.9)'); g.addColorStop(.5, 'rgba(255,120,30,.5)'); g.addColorStop(1, 'rgba(255,60,20,0)');
+    c.fillStyle = g; c.fillRect(tx - 8, ty - 8, 16, 16);
+    c.globalCompositeOperation = 'source-over';
     c.restore();
+    // brasas soltas ao longo do corte
+    if (p.atkT > 3 && p.emberF !== fr) {
+      p.emberF = fr;
+      for (let i = 0; i < 3; i++) {
+        const a = a0 + (end - a0) * Math.random(), r = 12 + Math.random() * 7;
+        FX.parts.push({ x: fx + Math.cos(a) * r - X + p.x, y: fy + Math.sin(a) * r - Y + p.y, vx: Math.cos(a) * (.4 + Math.random() * .8), vy: Math.sin(a) * .5 - .4, life: 18 + Math.random() * 14, max: 30, size: Math.random() < .3 ? 2 : 1, color: ['#ff6a1a', '#ffd060', '#e8401a'][i % 3], grav: -.02, drag: .95, glow: true });
+      }
+    }
   },
   // golpe com o elemento do anel: cores do elemento, maior e com mais camadas conforme a raridade
   ringSlash(c, ring, x, y, a0, end, ccw, alpha) {
@@ -488,6 +464,8 @@ const Art = {
       const o = y * 2 * W2 + x * 2;
       dst[o] = e0; dst[o + 1] = e1; dst[o + W2] = e2; dst[o + W2 + 1] = e3;
     }
+    // volume (luz em cima, sombra embaixo) no padrão dos heróis: js/finish.js
+    if (typeof Finish !== 'undefined') Finish.shade(out.data, W2, H * 2, false);
     // contorno escuro de meio-pixel em volta da silhueta
     const OUT = 0xe6100a0c; // ABGR (little-endian): rgba(12,10,16,.9)
     const alpha = i => (dst[i] >>> 24) > 40;
@@ -651,33 +629,48 @@ const Art = {
     });
   },
 
-  portrait(c, size, cls = CLS) {
-    // retrato do personagem para a interface
-    c.clearRect(0, 0, size, size);
-    const s = size / 16;
-    const P = (col, x, y, w = 1, h = 1) => { c.fillStyle = col; c.fillRect(x * s, y * s, w * s, h * s); };
-    const k = CLASS_PAL[cls] || PLAYER_PAL;
-    P(k.D, 2, 11, 12, 5);
-    P(k.C, 3, 11, 10, 5);
-    P(k.K, 11, 12, 1, 4);
-    P('#ece6d6', 5, 3, 6, 1); P('#ece6d6', 4, 4, 8, 1); P('#ece6d6', 3, 5, 10, 5); P('#ece6d6', 4, 10, 8, 1); P('#ece6d6', 5, 11, 6, 1);
-    P('#fffaf0', 6, 4, 3, 1);
-    P('#b9b09a', 3, 9, 1, 1); P('#b9b09a', 4, 10, 1, 1); P('#b9b09a', 5, 11, 6, 1);
-    P('#141018', 5, 6, 2, 3); P('#141018', 9, 6, 2, 3);
-    P('#3a3448', 5, 6, 1, 1); P('#3a3448', 9, 6, 1, 1);
-    if (cls === 'mago') {
-      P('#33205a', 1, 3, 14, 1); P('#4a2f7a', 3, 1, 10, 2); P('#4a2f7a', 5, 0, 6, 1); P('#f2c94c', 3, 2, 10, .5);
-      P('#7a4ad8', 13, 6, 2, 2); P('#e0b0ff', 13.5, 6.5, 1, 1); P('#5a3a1c', 13.5, 8, 1, 8);
-    } else if (cls === 'arqueiro') {
-      P('#2a401c', 4, 1, 8, 1); P('#3d5a2a', 3, 2, 10, 2); P('#3d5a2a', 2, 4, 1, 7); P('#3d5a2a', 13, 4, 1, 7); P('#6a8a3a', 5, 1, 3, .5);
-      P('#8a5a2a', 14, 4, 1, 1); P('#8a5a2a', 15, 5, 1, 6); P('#8a5a2a', 14, 11, 1, 1); P('#e8e0c8', 14, 5, .5, 6);
-    } else {
-      P('#5a4630', 5, 2, 1, 1); P('#5a4630', 4, 1, 1, 1); P('#7cc94a', 2, 0, 2, 1); P('#a5e06a', 4, 0, 1, 1);
-      P('#5a4630', 10, 2, 1, 1); P('#5a4630', 11, 1, 1, 1); P('#7cc94a', 12, 0, 2, 1); P('#a5e06a', 11, 0, 1, 1);
-    }
-  },
-
   // flecha e orbe mágico do jogador
+  // sem anel: flecha em chamas (rastro longo e ponta em chevron) e bola de fogo com cauda
+  fireShot(c, s, X, Y, f) {
+    const arrow = s.kind === 'arrow', ang = Math.atan2(s.vy, s.vx);
+    // projéteis com o visual da prancha (flecha de luz e esfera azul)
+    const FX = Hero.hasAnim(CLS) && Hero.anim(CLS, false)._fx, img = FX && (arrow ? FX.arrow : FX.blast);
+    if (img) {
+      c.save(); c.translate(X, Y); c.rotate(ang); c.globalCompositeOperation = 'lighter';
+      if (arrow) { const sc = .42; c.drawImage(img, -img.width * sc * .85, -img.height * sc / 2, img.width * sc, img.height * sc); }
+      else { const sc = .2 + Math.sin(f * .5) * .015; c.rotate(f * .15); c.drawImage(img, -img.width * sc / 2, -img.height * sc / 2, img.width * sc, img.height * sc); }
+      c.restore(); return;
+    }
+    const tl = Math.min((s.t || 0) * 4 + 6, arrow ? 30 : 24);
+    c.save(); c.translate(X, Y); c.rotate(ang); c.globalCompositeOperation = 'lighter';
+    const tail = (col, len, w, wob) => {
+      c.fillStyle = col; c.beginPath(); c.moveTo(0, -w);
+      const N = 8;
+      for (let i = 1; i <= N; i++) { const t = i / N; c.lineTo(-len * t, -w * (1 - t) + Math.sin(f * .7 + i * 1.7) * wob * t); }
+      for (let i = N; i >= 1; i--) { const t = i / N; c.lineTo(-len * t, w * (1 - t) + Math.sin(f * .7 + i * 1.3 + 2) * wob * t); }
+      c.lineTo(0, w); c.closePath(); c.fill();
+    };
+    const W = arrow ? 1 : 2.6;
+    tail('rgba(200,30,10,.5)', tl, W * 2.4, 1.4);
+    tail('rgba(255,110,20,.8)', tl * .8, W * 1.6, 1);
+    tail('#ffc040', tl * .55, W * .9, .5);
+    const R = arrow ? 6 : 9 + Math.sin(f * .5);
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+    g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(.35, 'rgba(255,160,40,.85)'); g.addColorStop(1, 'rgba(255,50,10,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.fill();
+    if (arrow) {
+      c.globalCompositeOperation = 'source-over';
+      c.fillStyle = '#3a2014'; c.fillRect(-8, -.5, 9, 1);
+      // ponta de chama em chevron
+      c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(6, 0); c.lineTo(0, -3.2); c.lineTo(1.5, 0); c.lineTo(0, 3.2); c.closePath(); c.fill();
+      c.fillStyle = '#fff2b0'; c.beginPath(); c.moveTo(4.5, 0); c.lineTo(1.5, -1.4); c.lineTo(2.2, 0); c.lineTo(1.5, 1.4); c.closePath(); c.fill();
+      c.fillStyle = '#ffb040'; c.fillRect(-9, -2, 2, 1); c.fillRect(-9, 1, 2, 1);
+    } else {
+      c.fillStyle = '#ff8a1a'; c.beginPath(); c.arc(0, 0, 4.2, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff6d0'; c.beginPath(); c.arc(.8, 0, 2.4, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  },
   shot(c, s, X, Y, f) {
     const ring = Rings.equipped(), k = ring ? ring.r : -1, C = ring ? RING_ELEMENTS[ring.el].colors : null;
     // anel: brilho do elemento em volta do projétil (maior na Lendária)
@@ -688,18 +681,19 @@ const Art = {
       c.save(); c.globalCompositeOperation = ring.el === 'sombrio' ? 'source-over' : 'lighter';
       c.fillStyle = g; c.beginPath(); c.arc(X, Y, rad, 0, Math.PI * 2); c.fill(); c.restore();
     }
+    if (!ring) { this.fireShot(c, s, X, Y, f); return; }
     if (s.kind === 'arrow') {
       c.save(); c.translate(X, Y); c.rotate(Math.atan2(s.vy, s.vx));
       c.fillStyle = '#c8a070'; c.fillRect(-7, -.5, 9, 1);
-      c.fillStyle = ring ? C[k >= 2 ? 2 : 1] : '#e8e8f0'; c.fillRect(2, -1, 2, 2); c.fillRect(4, -.5, 1, 1);
+      c.fillStyle = ring ? C[k >= 2 ? 2 : 1] : '#ffd060'; c.fillRect(2, -1, 2, 2); c.fillRect(4, -.5, 1, 1);
       if (k >= 3) { c.fillStyle = C[0]; c.fillRect(-7, -1, 9, .5); c.fillRect(-7, .5, 9, .5); }
       c.fillStyle = '#d8344a'; c.fillRect(-8, -1.5, 2, 1); c.fillRect(-8, .5, 2, 1);
       c.restore();
     } else {
       const r = 3 + Math.sin(f * .4) * .6;
       c.save(); c.globalCompositeOperation = 'lighter';
-      c.fillStyle = ring ? C[0] + '73' : 'rgba(122,74,216,.45)'; c.beginPath(); c.arc(X, Y, r + 2.5 + Math.max(0, k), 0, Math.PI * 2); c.fill();
-      c.fillStyle = ring ? C[ring.el === 'sombrio' ? 2 : 1] : '#c890ff'; c.beginPath(); c.arc(X, Y, r, 0, Math.PI * 2); c.fill();
+      c.fillStyle = ring ? C[0] + '73' : 'rgba(255,90,20,.5)'; c.beginPath(); c.arc(X, Y, r + 2.5 + Math.max(0, k), 0, Math.PI * 2); c.fill();
+      c.fillStyle = ring ? C[ring.el === 'sombrio' ? 2 : 1] : '#ff9a2a'; c.beginPath(); c.arc(X, Y, r, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#ffffff'; c.beginPath(); c.arc(X, Y, r * .45, 0, Math.PI * 2); c.fill();
       c.restore();
     }
@@ -802,79 +796,6 @@ Object.assign(Art, {
     }
   },
 });
-
-// sprite do Andarilho (meio-pixel)
-const PLAYER_PAL = {
-  O: '#16121e', M: '#ece6d6', H: '#fffaf0', S: '#b9b09a', E: '#141018', e: '#4a4460',
-  C: '#2a5651', D: '#1b3836', d: '#11262a', K: '#4a8a7a', L: '#0e0c12',
-  G: '#7cc94a', g: '#a5e06a', B: '#5a4630',
-};
-// mantos de cada personagem (mesmo desenho, cores diferentes)
-const CLASS_PAL = {
-  andarilho: PLAYER_PAL,
-  arqueiro: Object.assign({}, PLAYER_PAL, { C: '#3d5a2a', D: '#2a401c', d: '#1a2a12', K: '#6a8a3a' }),
-  mago: Object.assign({}, PLAYER_PAL, { C: '#4a2f7a', D: '#33205a', d: '#1e1238', K: '#8a5ad0' }),
-};
-const PLAYER_PAL_SHADOW = {
-  O: '#000', M: '#0b0b14', H: '#14142a', S: '#05050a', E: '#e8e0ff', e: '#ffffff',
-  C: '#0d0d18', D: '#05050a', d: '#030306', K: '#1c1a2e', L: '#000',
-};
-const PSPR = {
-  sprigs: [
-    '.GG.g........g.GG.',
-    '..GgB........BgG..',
-    '.....B......B.....',
-    '......B....B......',
-  ],
-  mask: [
-    '......OOOOOO......',
-    '....OOMMMMMMOO....',
-    '...OMHHHMMMMMMO...',
-    '..OMHHMMMMMMMMMO..',
-    '..OMMMMMMMMMMMMO..',
-    '.OMMMMMEMMMMEMMMO.',
-    '.OMMMMeEMMMeEMMMO.',
-    '.OMMMMEEMMMEEMMMO.',
-    '.OSMMMEEMMMEEMMMO.',
-    '..OSMMMEMMMMEMMO..',
-    '..OSSMMMMMMMMMSO..',
-    '...OSSMMMMMMSSO...',
-    '....OOSSSSSSOO....',
-    '......OOOOOO......',
-  ],
-  cloak: [
-    '......CCCCCCCC......',
-    '.....DCCCCCCCCC.....',
-    '....DDCCCCCCCCKC....',
-    '....DDCCCCCCCCKC....',
-    '...DDCCCCCCCCCKCC...',
-    '...DDCCCCCCCCCKCC...',
-    '..dDDCCCCCCCCCCKC...',
-    '..dDDCCCCCCCCCCKCC..',
-    '..dDDCCCCCCCCCCKCC..',
-    '.dDDDCCCCCCCCCCCKC..',
-    '.dDDCCCCCCCCCCCCKCC.',
-    '.dDDCCCCCCCCCCCCKCC.',
-    '.dDDCCCCCCCCCCCCCKC.',
-  ],
-  hemA: [
-    '.dD.DCC.CCCC.CCKC.C.',
-    '..d..D...CC...C...C.',
-  ],
-  hemB: [
-    '.d.DDC.CCC.CCC.KCC..',
-    '.d...D..C...C....C..',
-  ],
-  tail: [
-    '..dd',
-    '.ddD',
-    '.dDD',
-    'ddDD',
-    '.dDD',
-    'd.dD',
-    '...d',
-  ],
-};
 
 // sprites dos inimigos (meio-pixel)
 const CRAWLER_SPR = [
@@ -1148,13 +1069,13 @@ Object.assign(Art, {
 // ---------- aura da Transformação ----------
 Object.assign(Art, {
   aura(c, p, X, Y, f) {
-    const cx = X + p.w / 2, base = Y + p.h + 1, A = Transform.cur().aura, big = [1, 1.2, 1.1, 1.1][S.transformLv || 0], K = Transform.cur().kaio;
+    const cx = X + p.w / 2, base = Y + p.h + 1, A = Transform.cur().aura, big = [1, 1.8, 2.2, 1.1][S.transformLv || 0], gs = [1, 1.5, 2, 1][S.transformLv || 0] /* pedidos do usuário: Azul 1,5x, Instinto Superior 2x */, K = Transform.cur().kaio;
     c.save();
     c.globalCompositeOperation = 'lighter';
     // brilho de fundo
-    const g = c.createRadialGradient(cx, base - 9, 1, cx, base - 9, 20);
+    const g = c.createRadialGradient(cx, base - 9 * gs, 1, cx, base - 9 * gs, 20 * gs);
     g.addColorStop(0, `rgba(${A[3]},.55)`); g.addColorStop(.6, `rgba(${A[4]},.22)`); g.addColorStop(1, `rgba(${A[0]},0)`);
-    c.fillStyle = g; c.fillRect(cx - 22, base - 34, 44, 38);
+    c.fillStyle = g; c.fillRect(cx - 22 * gs, base - 34 * gs, 44 * gs, 38 * gs);
     // chamas subindo em volta do corpo
     const flame = (col, w, h, ph, line) => {
       c.beginPath(); c.moveTo(cx - w, base);
@@ -1191,7 +1112,7 @@ Object.assign(Art, {
     // faíscas elétricas de vez em quando
     if (f % (S.transformLv ? 5 : 9) < 2) {
       c.strokeStyle = '#ffffff'; c.lineWidth = .6; c.beginPath();
-      let x = cx + (Math.random() - .5) * 16, y = base - 4 - Math.random() * 20; c.moveTo(x, y);
+      let x = cx + (Math.random() - .5) * 16 * gs, y = base - 4 - Math.random() * 20 * gs; c.moveTo(x, y);
       for (let i = 0; i < 3; i++) { x += (Math.random() - .5) * 6; y -= 2 + Math.random() * 3; c.lineTo(x, y); }
       c.stroke();
     }

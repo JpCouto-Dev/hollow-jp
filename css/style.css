@@ -493,3 +493,12 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
   .nav-auto { width: 56px; margin: 0 2px; }
   .nav-speed { padding: 0 4px; margin-right: 2px; }
 }
+
+/* ---------- Hunts: botões de dificuldade Normal / Médio / Difícil ---------- */
+.hunt-diffs { display: flex; gap: 6px; margin: 6px 0 8px; }
+.hd-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 4px; cursor: pointer;
+  font: 700 12px Georgia, serif; color: #b8a888; background: linear-gradient(#2a2016, #16110b); border: 1px solid #4a3820; border-radius: 3px;
+  box-shadow: inset 0 1px 0 #ffffff1c, inset 0 -2px 0 #0007, 0 1px 0 #000; }
+.hd-btn small { font-size: 10px; font-weight: 400; opacity: .75; }
+.hd-btn:hover { color: #fff; border-color: var(--hc); }
+.hd-btn.on { color: var(--hc); border-color: var(--hc); background: linear-gradient(color-mix(in srgb, var(--hc) 22%, #1a140d), #120e09); box-shadow: inset 0 1px 0 #ffffff22, 0 0 8px color-mix(in srgb, var(--hc) 45%, transparent); }

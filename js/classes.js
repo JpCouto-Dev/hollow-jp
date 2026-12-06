@@ -66,19 +66,26 @@ const Cls = {
     const R = this.range();
     let best = null, bd = 1e9;
     for (const e of foes) {
-      if (e.dead || e.untargetable) continue;
+      if (e.dead || e.untargetable || this.doomed(e)) continue;
       const dx = e.cx - p.cx, dy = e.cy - p.cy, d = Math.hypot(dx, dy);
       if (d > R) continue;
       const up = Math.abs(dx) < 8 + e.w / 2 && dy < 0;
       const cone = Math.abs(dy) <= Math.abs(dx) * .9 + 10 && (facing === undefined || Math.sign(dx) === facing || Math.abs(dx) < 4);
       if (!up && !cone) continue;
-      if (!this.los(p.cx, p.cy - 2, e.cx, e.cy)) continue;
+      if (!this.los(p.cx, p.cy - 2, e.cx, e.y + e.h * .4)) continue;
       if (d < bd) { bd = d; best = { e, dir: Math.sign(dx) || p.facing, up: up && !cone }; }
     }
     return best;
   },
+  // já há tiros no ar que bastam para matar este inimigo? (não gasta outro tiro nele)
+  doomed(e) {
+    if (e.isBoss || e.hp === undefined) return false;
+    const per = Stats.dmg() * (CLS === 'mago' ? ORB_MULT : ARROW_MULT) * .9;
+    let dmg = 0; for (const s of Game.shots) if (!s.dead && s.target === e) dmg += per;
+    return dmg > 0 && dmg >= e.hp;
+  },
   los(x0, y0, x1, y1) {
-    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 6);
+    const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 3);
     for (let i = 1; i < n; i++) {
       const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n;
       if (World.isSolid(Math.floor(x / T), Math.floor(y / T))) return false;
@@ -86,21 +93,34 @@ const Cls = {
     return true;
   },
 
+  // ângulo de interceptação: onde o projétil (velocidade spd) encontra o alvo andando com a velocidade atual
+  lead(x0, y0, e, spd) {
+    const ex = e.cx, ey = e.y + e.h * .4, evx = e.kbT > 0 ? 0 : (e.vx || 0), evy = e.kbT > 0 ? 0 : (e.vy || 0);
+    let tt = Math.hypot(ex - x0, ey - y0) / spd;
+    for (let i = 0; i < 4; i++) { tt = Math.min(30, Math.hypot(ex + evx * tt - x0, ey + evy * tt - y0) / spd); }
+    let px = ex + evx * tt, py = ey + evy * tt;
+    // se o ponto previsto fica atrás de uma parede, mira no alvo mesmo
+    if (!this.los(x0, y0, px, py)) { px = ex; py = ey; }
+    return Math.atan2(py - y0, px - x0);
+  },
   // dispara (chamado pelo Player no início do ataque)
   fire(p) {
     const kind = CLS === 'mago' ? 'orb' : 'arrow';
     const spd = kind === 'orb' ? 4.5 : 7;
     let vx, vy, tgt = null;
-    if (p.atkDir === 'up') { vx = 0; vy = -spd; }
+    const x0 = p.cx, y0 = p.cy - 2;
+    // mira em qualquer ângulo: escolhe o alvo e mira onde ele VAI estar (não onde está agora)
+    let t = null;
+    if (p.atkDir === 'up') { t = this.target(p, Game.enemies); if (t && !(t.e.cy < p.cy)) t = null; }
+    else if (p.atkDir === 'down') { t = this.target(p, Game.enemies); if (t && !(t.e.cy > p.cy)) t = null; }
+    else t = this.target(p, Game.enemies, p.facing);
+    if (t) {
+      tgt = t.e;
+      const a = this.lead(x0, y0, t.e, spd);
+      vx = Math.cos(a) * spd; vy = Math.sin(a) * spd;
+    } else if (p.atkDir === 'up') { vx = 0; vy = -spd; }
     else if (p.atkDir === 'down') { vx = 0; vy = spd; }
-    else {
-      const t = this.target(p, Game.enemies, p.facing);
-      if (t && !t.up) {
-        tgt = t.e;
-        const a = Math.atan2(t.e.cy - (p.cy - 2), t.e.cx - p.cx);
-        vx = Math.cos(a) * spd; vy = Math.sin(a) * spd;
-      } else { vx = p.facing * spd; vy = 0; }
-    }
+    else { vx = p.facing * spd; vy = 0; }
     S.ammo--;
     if (kind === 'orb') S.essence = Math.max(0, S.essence - SPELL_ESS);
     if (S.ammo < 15) this.autoAmmo();
@@ -116,22 +136,36 @@ class Shot {
     Object.assign(this, { kind, x, y, vx, vy, target, dead: false, w: 4, h: 4, t: 0 });
     this.life = kind === 'orb' ? 52 : 40;
   }
+  retarget() {
+    const a = Math.atan2(this.vy, this.vx); let best = null, bd = 1e9;
+    for (const e of Game.enemies) {
+      if (e.dead || e.untargetable) continue;
+      const dx = e.cx - this.x, dy = e.cy - this.y, d = Math.hypot(dx, dy);
+      let da = Math.atan2(dy, dx) - a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+      if (d < 140 && Math.abs(da) < .9 && d < bd && Cls.los(this.x, this.y, e.cx, e.y + e.h * .4)) { bd = d; best = e; }
+    }
+    return best;
+  }
   get cx() { return this.x; }
   get cy() { return this.y; }
   update() {
     this.t++;
-    // o orbe persegue o alvo devagar
-    if (this.kind === 'orb') {
+    // o orbe persegue o alvo; a flecha só corrige um pouco a rota
+    {
+      // o alvo morreu com o tiro anterior: procura outro à frente do projétil
+      if (this.target && (this.target.dead || this.target.untargetable)) this.target = this.retarget();
       const tg = this.target && !this.target.dead && !this.target.untargetable ? this.target : null;
       if (tg) {
         const spd = Math.hypot(this.vx, this.vy);
-        const want = Math.atan2(tg.cy - this.y, tg.cx - this.x), cur = Math.atan2(this.vy, this.vx);
+        const want = Cls.lead(this.x, this.y, tg, spd), cur = Math.atan2(this.vy, this.vx);
         let d = want - cur; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-        const a = cur + Math.max(-.09, Math.min(.09, d));
+        const turn = this.kind === 'orb' ? .09 : .035; // a flecha corrige pouco, o orbe persegue
+        const a = cur + Math.max(-turn, Math.min(turn, d));
         this.vx = Math.cos(a) * spd; this.vy = Math.sin(a) * spd;
       }
-      if (this.t % 2 === 0 && !Rings.equipped()) FX.parts.push({ x: this.x, y: this.y, vx: (Math.random() - .5) * .4, vy: (Math.random() - .5) * .4, life: 16, max: 16, size: 1, color: Math.random() < .5 ? '#c890ff' : '#7a4ad8', grav: 0, drag: .95, glow: true });
     }
+    // sem anel: rastro de faíscas azuis (cores da prancha)
+    if (!Rings.equipped() && (this.kind === 'orb' || this.t % 2 === 0)) FX.parts.push({ x: this.x - this.vx * .5, y: this.y - this.vy * .5, vx: (Math.random() - .5) * .5, vy: -.2 - Math.random() * .4, life: this.kind === 'orb' ? 18 : 12, max: this.kind === 'orb' ? 18 : 12, size: this.kind === 'orb' && Math.random() < .5 ? 2 : 1, color: ['#7ec8ff', '#dff4ff', '#4a8cff'][Math.floor(Math.random() * 3)], grav: 0, drag: .95, glow: true });
     Rings.trail(this);
     this.x += this.vx; this.y += this.vy;
     if (--this.life <= 0) return this.end(null);
@@ -147,11 +181,11 @@ class Shot {
     const dir = Math.sign(this.vx) || Game.player.facing;
     if (this.kind === 'arrow') {
       if (e) Game.hitEnemy(e, { mult: ARROW_MULT, dir, ranged: true, angle: Math.atan2(this.vy, this.vx) });
-      else FX.burst(this.x, this.y, 4, ['#8a6a48', '#c8b090'], { speed: 1.2, life: 12 });
+      else FX.burst(this.x, this.y, 4, Rings.equipped() ? ['#8a6a48', '#c8b090'] : ['#7ec8ff', '#dff4ff'], { speed: 1.2, life: 12, glow: !Rings.equipped() });
       return;
     }
     // orbe: explode em área (só explode de verdade se acertar alguém ou parede)
-    FX.burst(this.x, this.y, e ? 22 : 10, ['#c890ff', '#7a4ad8', '#ffffff'], { speed: e ? 2.6 : 1.4, life: 26, grav: 0, glow: true });
+    FX.burst(this.x, this.y, e ? 22 : 10, Rings.equipped() ? [...RING_ELEMENTS[Rings.equipped().el].colors, '#ffffff'] : ['#7ec8ff', '#dff4ff', '#4a8cff', '#ffffff'], { speed: e ? 2.6 : 1.4, life: 26, grav: 0, glow: true });
     let first = true;
     for (const en of Game.enemies) {
       if (en.dead || en.untargetable) continue;
