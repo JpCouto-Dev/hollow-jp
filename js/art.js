@@ -1434,6 +1434,13 @@ Object.assign(Art, {
     c.restore();
   },
   aura(c, p, X, Y, f) {
+    // auras da prancha do usuário (js/auras.js); o Kaioken mantém o contorno pulsando colado no boneco
+    if (typeof AuraSheet !== 'undefined' && AuraSheet.ready) {
+      const lv = S.transformLv || 0;
+      AuraSheet.draw(c, p, X, Y, lv, Transform.cur().time - (S.transformT || 0), f);
+      if (lv === 3) this.redOutline(c, p, X, Y, .5 + .5 * Math.sin(f * .2));
+      return;
+    }
     if (!(S.transformLv || 0)) return this.goldAura(c, p, X, Y, f, false);
     if (S.transformLv === 3) return this.kaiokenAura(c, p, X, Y, f, false);
     if (S.transformLv === 1) return this.blueAura(c, p, X, Y, f, false);

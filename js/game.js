@@ -1457,9 +1457,12 @@ const Game = {
       if (Transform.active() && p.state !== 'dead') Art.aura(ctx, p, pX, pY, f);
       if (!blink) Art.player(ctx, p, pX, pY);
       // Dourada: metade da frente da espiral e as estrelinhas, por cima do boneco
-      if (Transform.active() && p.state !== 'dead' && !(S.transformLv || 0)) Art.goldAura(ctx, p, pX, pY, f, true);
-      if (Transform.active() && p.state !== 'dead' && S.transformLv === 1) Art.blueAura(ctx, p, pX, pY, f, true); // Azul: faíscas por cima
-      if (Transform.active() && p.state !== 'dead' && S.transformLv === 3) Art.kaiokenAura(ctx, p, pX, pY, f, true); // Kaioken: redemoinho e vermelho por cima
+      // auras da prancha (js/auras.js): um brilho leve por cima do boneco; sem a prancha, os desenhos antigos
+      const SH = typeof AuraSheet !== 'undefined' && AuraSheet.ready;
+      if (SH && Transform.active() && p.state !== 'dead') AuraSheet.draw(ctx, p, pX, pY, S.transformLv || 0, Transform.cur().time - (S.transformT || 0), f, .16, 'lighter');
+      if (!SH && Transform.active() && p.state !== 'dead' && !(S.transformLv || 0)) Art.goldAura(ctx, p, pX, pY, f, true);
+      if (!SH && Transform.active() && p.state !== 'dead' && S.transformLv === 1) Art.blueAura(ctx, p, pX, pY, f, true); // Azul: faíscas por cima
+      if (!SH && Transform.active() && p.state !== 'dead' && S.transformLv === 3) Art.kaiokenAura(ctx, p, pX, pY, f, true); // Kaioken: redemoinho e vermelho por cima
       ctx.globalAlpha = 1;
       // nome que o jogador deu ao personagem, pequenininho em cima da cabeça
       const nm = Slots.get(); if (nm && p.state !== 'dead') this.drawName(nm.name, pX + p.w / 2, pY - 10);
