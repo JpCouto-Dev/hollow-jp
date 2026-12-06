@@ -225,6 +225,7 @@ const Art = {
   // ---------- personagens: desenhados em js/hero.js ----------
   slash(c, p, X, Y) {
     if (p.atkT <= 0) return;
+    if (typeof Powers !== 'undefined' && Powers.ready && Powers.slash(c, p, X, Y)) return; // golpe da prancha de poderes (js/powers.js)
     const dur = 12, prog = 1 - p.atkT / dur;
     const sweep = Math.min(1, prog * 2.6);
     const alpha = p.atkT > 4 ? 1 : p.atkT / 4;
@@ -672,6 +673,7 @@ const Art = {
     c.restore();
   },
   shot(c, s, X, Y, f) {
+    if (typeof Powers !== 'undefined' && Powers.ready && Powers.shot(c, s, X, Y, f)) return; // flecha e orbe da prancha de poderes
     const ring = Rings.equipped(), k = ring ? ring.r : -1, C = ring ? RING_ELEMENTS[ring.el].colors : null;
     // anel: brilho do elemento em volta do projétil (maior na Lendária)
     if (ring) {

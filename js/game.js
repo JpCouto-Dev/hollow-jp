@@ -1391,6 +1391,7 @@ const Game = {
       ctx.fillStyle = pt.color; ctx.fillRect(Math.round(pt.x - cx) - 1, Math.round(pt.y - cy) - 1, 3, 3);
     }
     if (typeof Impact !== 'undefined') Impact.draw(ctx, cx, cy, f); // impactos, ondas e brilhos (Etapa 4)
+    if (typeof Powers !== 'undefined') Powers.draw(ctx, cx, cy); // explosão das magias
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
 

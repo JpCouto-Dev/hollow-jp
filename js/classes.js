@@ -185,6 +185,7 @@ class Shot {
       return;
     }
     // orbe: explode em área (só explode de verdade se acertar alguém ou parede)
+    if (typeof Powers !== 'undefined' && Powers.ready) Powers.boom(this.x, this.y);
     FX.burst(this.x, this.y, e ? 22 : 10, Rings.equipped() ? [...RING_ELEMENTS[Rings.equipped().el].colors, '#ffffff'] : ['#7ec8ff', '#dff4ff', '#4a8cff', '#ffffff'], { speed: e ? 2.6 : 1.4, life: 26, grav: 0, glow: true });
     let first = true;
     for (const en of Game.enemies) {
