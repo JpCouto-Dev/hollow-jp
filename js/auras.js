@@ -63,7 +63,8 @@ const AuraSheet = {
   // desenha atrás do boneco: base no pé, aura cheia com FULL px de altura
   draw(c, p, X, Y, lv, el, f, alpha = 1, op = 'source-over') {
     const R = this.rows[lv]; if (!R || !R.length) return false;
-    const FULL = 62, maxH = Math.max(...R.map(q => q.h)), k = FULL / maxH;
+    // tamanho: Instinto Superior +20% e Kaioken +30% (pedido do usuário)
+    const FULL = 62 * [1, 1, 1.2, 1.3][lv], maxH = Math.max(...R.map(q => q.h)), k = FULL / maxH;
     const q = R[this.frameIdx(el, R.length)], sx = 1 + .025 * Math.sin(f * .3), sy = 1 + .02 * Math.sin(f * .23 + 1);
     const w = q.w * k * sx, h = q.h * k * sy, cx = X + p.w / 2, base = Y + p.h + 3;
     c.save(); c.imageSmoothingEnabled = true; c.globalCompositeOperation = op; c.globalAlpha = alpha;
