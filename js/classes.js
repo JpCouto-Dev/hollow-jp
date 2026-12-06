@@ -164,9 +164,7 @@ class Shot {
         this.vx = Math.cos(a) * spd; this.vy = Math.sin(a) * spd;
       }
     }
-    // sem anel: rastro de faíscas azuis (cores da prancha)
-    if (!Rings.equipped() && (this.kind === 'orb' || this.t % 2 === 0)) FX.parts.push({ x: this.x - this.vx * .5, y: this.y - this.vy * .5, vx: (Math.random() - .5) * .5, vy: -.2 - Math.random() * .4, life: this.kind === 'orb' ? 18 : 12, max: this.kind === 'orb' ? 18 : 12, size: this.kind === 'orb' && Math.random() < .5 ? 2 : 1, color: ['#7ec8ff', '#dff4ff', '#4a8cff'][Math.floor(Math.random() * 3)], grav: 0, drag: .95, glow: true });
-    Rings.trail(this);
+    // rastro de partículas tirado a pedido do usuário (atrapalhava a visão); Rings.trail fica sem uso
     this.x += this.vx; this.y += this.vy;
     if (--this.life <= 0) return this.end(null);
     if (World.isSolid(Math.floor(this.x / T), Math.floor(this.y / T))) return this.end(null);

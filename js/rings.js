@@ -192,11 +192,7 @@ const Rings = {
     const r = this.equipped(), p = Game.player;
     if (!r || p.state === 'dead') return;
     const C = RING_ELEMENTS[r.el].colors, k = r.r;
-    // faíscas saindo do golpe da espada (mais na Lendária)
-    if (p.atkT > 4 && !p.atkRanged) {
-      const n = [1, 2, 3, 5][k], dx = p.atkDir === 'fwd' ? p.facing : 0, dy = p.atkDir === 'up' ? -1 : p.atkDir === 'down' ? 1 : 0;
-      for (let i = 0; i < n; i++) FX.parts.push({ x: p.cx + dx * (10 + Math.random() * 10) + (dy ? (Math.random() - .5) * 20 : 0), y: p.cy + dy * (10 + Math.random() * 10) + (dx ? (Math.random() - .5) * 20 : 0), vx: dx * (.5 + Math.random()) + (Math.random() - .5) * .6, vy: dy * (.5 + Math.random()) + (r.el === 'fogo' ? -.6 : (Math.random() - .5) * .6), life: 12 + k * 4, max: 12 + k * 4, size: k >= 2 ? 2 : 1, color: C[Math.floor(Math.random() * 3)], grav: 0, drag: .93, glow: true });
-    }
+    // (faíscas do golpe da espada tiradas a pedido do usuário: atrapalhavam a visão)
     if (k < 1) return;
     if (Game.frame % [0, 14, 8, 4][k] === 0) FX.parts.push({ x: p.cx + (Math.random() - .5) * 12, y: p.y + p.h - Math.random() * p.h, vx: (Math.random() - .5) * .3, vy: r.el === 'gelo' ? .15 : -.4, life: 24, max: 24, size: 1, color: C[Math.floor(Math.random() * 3)], grav: 0, drag: .98, glow: true });
     if (k >= 3 && Game.frame % 3 === 0) { const a = Game.frame * .12; FX.parts.push({ x: p.cx + Math.cos(a) * 11, y: p.cy + Math.sin(a) * 6, vx: 0, vy: 0, life: 10, max: 10, size: 1, color: C[0], grav: 0, drag: 1, glow: true }); } // órbita do Lendário

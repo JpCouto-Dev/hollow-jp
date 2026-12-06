@@ -453,7 +453,8 @@ class Player {
     if (this.vy >= 0) this.jumpHeld = false;
 
     // ataque
-    if (Input.hit('attack') && this.atkCD === 0 && !this.dashT) {
+    // segurar J/X: continua atacando sozinho a cada recarga, até soltar (pedido do usuário)
+    if ((Input.hit('attack') || Input.held('attack')) && this.atkCD === 0 && !this.dashT) {
       if (move) this.facing = move; // golpe novo pode virar, mesmo com o anterior ainda na tela (recarga < 12)
       this.atkT = 12; this.atkCD = Stats.atkCD() + Cls.cdExtra(); this.healT = 0;
       this.atkDir = U ? 'up' : (D && !this.onGround) ? 'down' : 'fwd';
