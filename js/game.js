@@ -1363,6 +1363,21 @@ const Game = {
     ctx.fillStyle = '#f2e6c8'; ctx.fillText(t, X, Y); ctx.restore();
   },
 
+  // barrinha de vida pequenininha (herói embaixo do nome, monstros em cima da cabeça):
+  // verde até 70%, de amarelo para laranja entre 70% e 30%, vermelha abaixo de 30%
+  hpCol(k) {
+    if (k >= .7) return '#4fd24a';
+    if (k >= .3) { const t = (k - .3) / .4; return `rgb(255,${Math.round(140 + 80 * t)},${Math.round(30 + 20 * t)})`; }
+    return '#e8302a';
+  },
+  drawHpBar(x, y, k, w = 16) {
+    k = Math.max(0, Math.min(1, k));
+    const X = Math.round(x - w / 2), Y = Math.round(y * 2) / 2;
+    ctx.fillStyle = 'rgba(10,6,4,.85)'; ctx.fillRect(X - .5, Y - .5, w + 1, 2.5);
+    ctx.fillStyle = 'rgba(60,40,36,.9)'; ctx.fillRect(X, Y, w, 1.5);
+    if (k > 0) { ctx.fillStyle = this.hpCol(k); ctx.fillRect(X, Y, Math.max(.5, w * k), 1.5); }
+  },
+
   // ---------------- Render ----------------
   render() {
     ctx.setTransform(RS, 0, 0, RS, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -1423,6 +1438,8 @@ const Game = {
     for (const pr of this.projectiles) if (pr.under) pr.draw(ctx, Math.round(pr.x - cx), Math.round(pr.y - cy), f);
     for (const c of this.pickups) c.draw(ctx, Math.round(c.x - cx), Math.round(c.y - cy), f);
     for (const e of this.enemies) { if (e.rare) Art.rareAura(ctx, e, e.x - cx, e.y - cy, f); e.draw(ctx, e.x - cx, e.y - cy, f); }
+    // vida dos monstros (os chefes já têm a barra grande lá em cima)
+    for (const e of this.enemies) if (!e.dead && !e.isBoss && e.maxHp > 0) this.drawHpBar(e.x - cx + e.w / 2, e.y - cy - 5, e.hp / e.maxHp, 14);
     for (const pr of this.projectiles) if (!pr.under) pr.draw(ctx, Math.round(pr.x - cx), Math.round(pr.y - cy), f);
 
     const pX = p.x - cx, pY = p.y - cy;
@@ -1437,7 +1454,8 @@ const Game = {
       if (Transform.active() && p.state !== 'dead' && S.transformLv === 3) Art.kaiokenAura(ctx, p, pX, pY, f, true); // Kaioken: redemoinho e vermelho por cima
       ctx.globalAlpha = 1;
       // nome que o jogador deu ao personagem, pequenininho em cima da cabeça
-      const nm = Slots.get(); if (nm && p.state !== 'dead') this.drawName(nm.name, pX + p.w / 2, pY - 8);
+      const nm = Slots.get(); if (nm && p.state !== 'dead') this.drawName(nm.name, pX + p.w / 2, pY - 10);
+      if (p.state !== 'dead') this.drawHpBar(pX + p.w / 2, pY - 8, p.hp / Stats.maxHp()); // vida embaixo do nome
       if (p.state === 'rest') { ctx.fillStyle = '#f2d08a'; ctx.font = 'bold 8px monospace'; ctx.fillText('z', pX + 10 + Math.sin(f * .05) * 2, pY - 4 - (f % 60) / 10); }
     }
     for (const sh of this.shots) sh.draw(ctx, sh.x - cx, sh.y - cy, f);
