@@ -5,7 +5,8 @@
 //  transparente, a aura crescendo do quadro 1 ao 9. Ao transformar, a aura
 //  cresce do 1 ao 9 e depois fica pulsando nos últimos quadros.
 //  A Dourada usa uma prancha própria (img/vfx/aura-dourada.webp, 5 x 9):
-//  linha 1 = nascer, linhas 2 a 4 = loop, linha 5 = apagar no fim.
+//  linha 1 = nascer, linhas 2 a 4 = loop, linha 5 = apagar no fim. A Azul usa
+//  essa mesma prancha pintada de azul.
 // ============================================================
 const AuraSheet = {
   ready: false,
@@ -15,7 +16,7 @@ const AuraSheet = {
     im.onload = () => { try { this.cut(im); } catch (e) { console.warn('AuraSheet', e); } };
     im.src = 'img/vfx/auras.webp?v=1';
     const gd = new Image();
-    gd.onload = () => { try { this.gold = this.cutGrid(gd, 9, 5); } catch (e) { console.warn('AuraSheet dourada', e); } };
+    gd.onload = () => { try { this.gold = this.cutGrid(gd, 9, 5); this.blue = this.recolor(this.gold); } catch (e) { console.warn('AuraSheet dourada', e); } };
     gd.src = 'img/vfx/aura-dourada.webp?v=1';
   },
   gold: null, // {frames: [{cv, w, h, ax, ab, ah}]} — ax/ab = meio e base do corpo de fogo dentro do quadro
@@ -78,9 +79,35 @@ const AuraSheet = {
     }
     return { frames };
   },
-  // Dourada: nasce (linha 1), fica no loop (linhas 2 a 4) e apaga (linha 5) quando a transformação acaba
-  goldFrame(el, rem) {
-    const F = this.gold.frames, n = F.length, G = 3, L = 4; // quadros de jogo por quadro da prancha
+  // Azul (pedido do usuário): a mesma animação da Dourada, pintada de azul. Troca só o tom de cada pixel
+  // (brilho e saturação ficam): vermelho-laranja vira azul fundo, amarelo vira azul-claro, o branco continua branco
+  blue: null,
+  recolor(set) {
+    const frames = set.frames.map(q => {
+      if (!q) return null;
+      const cv = document.createElement('canvas'); cv.width = q.w; cv.height = q.h;
+      const g = cv.getContext('2d'); g.drawImage(q.cv, 0, 0);
+      const id = g.getImageData(0, 0, q.w, q.h), d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (!d[i + 3]) continue;
+        const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, dd = mx - mn;
+        if (dd < .02) continue;
+        const sat = l > .5 ? dd / (2 - mx - mn) : dd / (mx + mn);
+        let h = mx === r ? ((gg - b) / dd) % 6 : mx === gg ? (b - r) / dd + 2 : (r - gg) / dd + 4; h *= 60; if (h < 0) h += 360;
+        if (h > 90 && h < 330) continue; // só mexe nos tons quentes
+        const hw = h >= 330 ? h - 360 : h, nh = Math.max(190, Math.min(232, 225 - (hw - 15) * .6)) / 360;
+        const q2 = l < .5 ? l * (1 + sat) : l + sat - l * sat, p2 = 2 * l - q2;
+        const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p2 + (q2 - p2) * 6 * t : t < .5 ? q2 : t < 2 / 3 ? p2 + (q2 - p2) * (2 / 3 - t) * 6 : p2; };
+        d[i] = f(nh + 1 / 3) * 255; d[i + 1] = f(nh) * 255; d[i + 2] = f(nh - 1 / 3) * 255;
+      }
+      g.putImageData(id, 0, 0);
+      return Object.assign({}, q, { cv });
+    });
+    return { frames };
+  },
+  // Dourada e Azul: nasce (linha 1), fica no loop (linhas 2 a 4) e apaga (linha 5) quando a transformação acaba
+  goldFrame(el, rem, set = this.gold) {
+    const F = set.frames, n = F.length, G = 3, L = 4; // quadros de jogo por quadro da prancha
     const grow = 9, end = n >= 45 ? n - 9 : n;
     let i;
     if (rem < (n - end) * L && n > end) i = end + Math.min(n - end - 1, Math.floor(((n - end) * L - rem) / L));
@@ -138,10 +165,11 @@ const AuraSheet = {
   },
   // desenha atrás do boneco: base no pé, aura cheia com FULL px de altura
   draw(c, p, X, Y, lv, el, f, alpha = 1, op = 'source-over') {
-    if (lv === 0 && this.gold) {
-      const q = this.gold.frames.length ? this.goldFrame(el, S.transformT || 0) : null; if (!q) return false;
+    const set = lv === 0 ? this.gold : lv === 1 ? this.blue : null;
+    if (set) {
+      const q = set.frames.length ? this.goldFrame(el, S.transformT || 0, set) : null; if (!q) return false;
       // altura: a aura cheia (maior altura de chama do loop) com GH px
-      const GH = 66, ref = this.gold.ref || (this.gold.ref = Math.max(...this.gold.frames.slice(9, 36).filter(Boolean).map(z => z.ah)));
+      const GH = 66, ref = set.ref || (set.ref = Math.max(...set.frames.slice(9, 36).filter(Boolean).map(z => z.ah)));
       const k = GH / ref, kx = k * (1 + .02 * Math.sin(f * .3)), cx = X + p.w / 2, base = Y + p.h + 3;
       c.save(); c.imageSmoothingEnabled = true; c.globalCompositeOperation = op; c.globalAlpha = alpha;
       c.drawImage(q.cv, cx - q.ax * kx, base - q.ab * k, q.w * kx, q.h * k);
