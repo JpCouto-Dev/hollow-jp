@@ -1269,38 +1269,46 @@ Object.assign(Art, {
     }
     c.restore();
   },
-  // Instinto Superior + Kaioken (imagem do usuário): chama prateada de base larga afinando para cima,
+  // Instinto Superior + Kaioken (imagem do usuário): chama prateada como fogo (base larga, alarga e afina para cima),
   // estilhaços escuros voando, relâmpagos brancos; o vermelho fica só no contorno colado no boneco,
   // pulsando vermelho/branco.
   kaiokenAura(c, p, X, Y, f, front) {
     const cx = X + p.w / 2, base = Y + p.h + 1, mid = base - p.h * .5;
     const rnd = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
     const pul = .5 + .5 * Math.sin(f * .2); // pulsação do contorno (vermelho <-> branco)
-    const H = 84, W = 34; // altura da chama e meia-largura na base
-    // perfil de chama (pedido do usuário): base larga, afinando até a ponta lá em cima
-    const wf = u => W * Math.pow(Math.max(0, 1 - u), .8) * (.82 + .18 * Math.sin(Math.min(1, u * 4) * Math.PI / 2));
+    const H = 84, W = 28; // altura da chama e meia-largura na base
+    // perfil de fogo (pedido do usuário): base larga, alarga mais um pouco (barriga) e depois vai afinando para cima
+    const wf = u => u < .3 ? W * (.8 + .45 * Math.sin(u / .3 * Math.PI / 2)) : W * 1.25 * Math.pow(Math.max(0, 1 - (u - .3) / .7), .8);
     c.save();
     c.globalCompositeOperation = 'lighter';
     c.lineCap = 'round'; c.lineJoin = 'round';
     // caminho de uma labareda: nasce no pé (em qualquer ponto da base larga) e sobe fechando para o centro
     const tongue = (i, seed) => {
       const x0 = (rnd(i + seed + 1) * 2 - 1) * W * .85, ph = rnd(i + seed + 3) * 6.28;
-      const hh = H * (.45 + .55 * rnd(i + seed + 4)) * (1 - Math.abs(x0) / W * .45) * (.85 + .15 * Math.sin(f * .13 + ph));
-      return u => [cx + x0 * Math.pow(1 - u, .8) + Math.sin(u * 7 + f * .16 + ph) * 2.2 * u, base - 1 - u * hh];
+      const hh = H * (.4 + .45 * rnd(i + seed + 4)) * (1 - Math.abs(x0) / W * .35) * (.85 + .15 * Math.sin(f * .13 + ph));
+      return u => [cx + x0 * wf(u) / wf(0) + Math.sin(u * 7 + f * .16 + ph) * 2.2 * u, base - 1 - u * hh];
     };
     const vbody = (k, col, ph) => {
-      const n = 12, L = [], R = [];
+      const n = 12, top = .78, L = [], R = [];
       for (let j = 0; j <= n; j++) {
-        // bordas com línguas de fogo (recortes que sobem e tremulam), mais soltas perto da ponta
-        const u = j / n, w = wf(u) * k, lob = (j % 2 ? 1 : -.4) * (2 + 4 * u);
+        // bordas com recortes que sobem e tremulam, mais soltas lá em cima
+        const u = j / n * top, w = wf(u) * k, lob = (j % 2 ? 1 : -.4) * (1.5 + 4 * u);
         const jl = Math.sin(f * .21 + j * 2.3 + ph) * 2.5 * u, jr = Math.sin(f * .19 + j * 1.7 + ph + 2) * 2.5 * u;
         L.push([cx - w - lob * .5 + jl, base - u * H * k - (j % 2 ? 3 * u : 0)]); R.push([cx + w + lob * .5 + jr, base - u * H * k - (j % 2 ? 3 * u : 0)]);
       }
-      // ponta da chama balançando
-      L[n] = R[n] = [cx + Math.sin(f * .11 + ph) * 4, base - H * k * (1.05 + .08 * Math.sin(f * .23 + ph))];
       c.beginPath(); c.moveTo(L[0][0], L[0][1]);
       for (const q of L) c.lineTo(q[0], q[1]);
-      for (let j = n - 1; j >= 0; j--) c.lineTo(R[j][0], R[j][1]);
+      // topo: várias línguas de fogo de alturas diferentes (a do meio maior), balançando
+      const m = 5, xl = L[n][0], xr = R[n][0], yt = Math.min(L[n][1], R[n][1]);
+      for (let q = 0; q < m; q++) {
+        const a0 = q / m, a1 = (q + 1) / m, mid2 = (a0 + a1) / 2, cen = 1 - Math.abs(mid2 - .5) * 1.6;
+        const hgt = H * k * (.12 + .26 * cen) * (.75 + .25 * Math.sin(f * .19 + q * 2.1 + ph));
+        const sw = Math.sin(f * .13 + q * 1.7 + ph) * 3 + (mid2 - .5) * 6;
+        const xa = xl + (xr - xl) * a0, xb = xl + (xr - xl) * a1, xm = xl + (xr - xl) * mid2;
+        c.quadraticCurveTo(xa + (xm - xa) * .3, yt - hgt * .45, xm + sw, yt - hgt);
+        c.quadraticCurveTo(xb - (xb - xm) * .3, yt - hgt * .45, xb, yt + (q < m - 1 ? 3 : 0));
+      }
+      for (let j = n; j >= 0; j--) c.lineTo(R[j][0], R[j][1]);
       c.closePath(); c.fillStyle = col; c.fill();
     };
     const strokePath = (P, u0, u1, n) => { c.beginPath(); for (let k = 0; k <= n; k++) { const [x, y] = P(u0 + (u1 - u0) * k / n); k ? c.lineTo(x, y) : c.moveTo(x, y); } };
@@ -1336,7 +1344,7 @@ Object.assign(Art, {
     };
     if (!front) {
       // brilho prateado alto atrás de tudo
-      c.save(); c.translate(cx, base - H * .3); c.scale(1, 1.5);
+      c.save(); c.translate(cx, base - H * .35); c.scale(1, 1.35);
       const g = c.createRadialGradient(0, 0, 2, 0, 0, W * 1.25);
       g.addColorStop(0, 'rgba(230,230,255,.42)'); g.addColorStop(.55, 'rgba(160,155,210,.18)'); g.addColorStop(1, 'rgba(110,90,170,0)');
       c.fillStyle = g; c.fillRect(-W * 1.3, -W * 1.3, W * 2.6, W * 2.6); c.restore();
@@ -1346,10 +1354,10 @@ Object.assign(Art, {
       gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.4, 'rgba(210,205,245,.35)'); gr.addColorStop(1, 'rgba(170,170,230,0)');
       c.fillStyle = gr; c.fillRect(-W * 1.3, -W * 1.3, W * 2.6, W * 2.6); c.restore();
       // corpo da chama, em camadas
-      vbody(1.05, 'rgba(150,145,205,.16)', 0);
-      vbody(.85, 'rgba(200,200,240,.16)', 2);
-      vbody(.6, 'rgba(235,235,255,.18)', 4);
-      vbody(.35, 'rgba(255,255,255,.22)', 6);
+      vbody(1.05, 'rgba(150,145,205,.24)', 0);
+      vbody(.85, 'rgba(200,200,240,.22)', 2);
+      vbody(.62, 'rgba(235,235,255,.22)', 4);
+      vbody(.38, 'rgba(255,255,255,.26)', 6);
       // labaredas curtas tremulando por todo o volume
       for (let i = 0; i < 46; i++) {
         const per = 18 + rnd(i + 1100) * 16, cyc = Math.floor((f + rnd(i + 1110) * per) / per), t = ((f + rnd(i + 1110) * per) % per) / per;
@@ -1361,7 +1369,7 @@ Object.assign(Art, {
         c.strokeStyle = 'rgba(255,255,255,' + (a * .8) + ')'; c.lineWidth = .9; c.stroke();
       }
       // labaredas longas: cada uma corre de baixo para cima pelo seu caminho
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < 18; i++) {
         const P = tongue(i, 700), per = 30 + rnd(i + 760) * 26, t = ((f + rnd(i + 770) * per) % per) / per;
         const u0 = Math.max(0, t * 1.2 - .45), u1 = Math.min(1, t * 1.2), a = Math.sin(Math.PI * t);
         strokePath(P, u0, u1, 7);
