@@ -110,13 +110,49 @@ const Powers = {
     if (arrow) {
       c.rotate(Math.atan2(s.vy, s.vx));
       const L = [18, 22, 28, 34][P.k], h = Math.min(14, P.im.height * L / P.im.width);
+      if (this.VORTEX) this.vortex(c, L, f, P, false); // metade de trás do redemoinho
       c.drawImage(P.im, -L * .85, -h / 2, L, h);
+      if (this.VORTEX) this.vortex(c, L, f, P, true);  // metade da frente, por cima da flecha
     } else {
       const h = (13 + P.k * 2) * (1 + Math.sin(f * .45) * .06);
       this.put(c, P.im, h, .5, .5);
     }
     c.restore();
     return true;
+  },
+  // redemoinho em volta da flecha (TESTE: VORTEX = false desliga tudo)
+  // fios em espiral que giram ao redor da flecha, abrindo da ponta para trás, nas cores do anel
+  VORTEX: true,
+  VCOL_NONE: ['#4a8cff', '#7ec8ff', '#dff4ff'],
+  vortex(c, L, f, P, front) {
+    const col = P.el === 'none' || typeof RING_ELEMENTS === 'undefined' ? this.VCOL_NONE : RING_ELEMENTS[P.el].colors;
+    const big = 1 + P.k * .15, x0 = L * .1, x1 = -L * 1.25, N = 3, spin = f * .32;
+    c.lineCap = 'round';
+    for (let s = 0; s < N; s++) {
+      const ph = spin + s * Math.PI * 2 / N;
+      c.strokeStyle = col[s % col.length];
+      // cada fio em pedaços: a profundidade (cos) decide se o pedaço fica atrás ou na frente da flecha
+      for (let x = x0; x > x1; x -= 1.5) {
+        const xb = x - 1.5, t = (x0 - x) / (x0 - x1), tb = (x0 - xb) / (x0 - x1);
+        const a = ph + x * .42, ab = ph + xb * .42;
+        const fr = Math.cos((a + ab) / 2) > 0;
+        if (fr !== front) continue;
+        const r = (1.2 + t * 4.2) * big, rb = (1.2 + tb * 4.2) * big;
+        c.globalAlpha = (1 - t) * (fr ? .95 : .45);
+        c.lineWidth = (fr ? 1.3 : .9) * (1 - t * .5);
+        c.beginPath(); c.moveTo(x, Math.sin(a) * r); c.lineTo(xb, Math.sin(ab) * rb); c.stroke();
+      }
+    }
+    // anéis de vento que correm da ponta para trás
+    if (front) {
+      c.strokeStyle = col[2] || col[0]; c.lineWidth = .8;
+      for (let i = 0; i < 2; i++) {
+        const t = ((f * .06) + i * .5) % 1, x = x0 + (x1 - x0) * t, r = (1.5 + t * 4.5) * big;
+        c.globalAlpha = .7 * (1 - t);
+        c.beginPath(); c.ellipse(x, 0, r * .3, r, 0, -Math.PI / 2, Math.PI / 2); c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
   },
   // explosão da magia (desenhada por cima, depois da luz)
   boom(x, y) {
