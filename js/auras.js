@@ -6,7 +6,8 @@
 //  cresce do 1 ao 9 e depois fica pulsando nos últimos quadros.
 //  A Dourada usa uma prancha própria (img/vfx/aura-dourada.webp, 5 x 9):
 //  linha 1 = nascer, linhas 2 a 4 = loop, linha 5 = apagar no fim. A Azul usa
-//  essa mesma prancha pintada de azul e o Instinto Superior em prateado (15% maior).
+//  essa mesma prancha pintada de azul e o Instinto Superior em prateado (15% maior);
+//  o Kaioken é a prateada com uma vermelha 15% maior atrás.
 // ============================================================
 const AuraSheet = {
   ready: false,
@@ -16,7 +17,7 @@ const AuraSheet = {
     im.onload = () => { try { this.cut(im); } catch (e) { console.warn('AuraSheet', e); } };
     im.src = 'img/vfx/auras.webp?v=1';
     const gd = new Image();
-    gd.onload = () => { try { this.gold = this.cutGrid(gd, 9, 5); this.blue = this.recolor(this.gold); this.silver = this.recolor(this.gold, true); } catch (e) { console.warn('AuraSheet dourada', e); } };
+    gd.onload = () => { try { this.gold = this.cutGrid(gd, 9, 5); this.blue = this.recolor(this.gold); this.silver = this.recolor(this.gold, 'silver'); this.red = this.recolor(this.gold, 'red'); } catch (e) { console.warn('AuraSheet dourada', e); } };
     gd.src = 'img/vfx/aura-dourada.webp?v=1';
   },
   gold: null, // {frames: [{cv, w, h, ax, ab, ah}]} — ax/ab = meio e base do corpo de fogo dentro do quadro
@@ -82,8 +83,10 @@ const AuraSheet = {
   // Azul (pedido do usuário): a mesma animação da Dourada, pintada de azul. Troca só o tom de cada pixel
   // (brilho e saturação ficam): vermelho-laranja vira azul fundo, amarelo vira azul-claro, o branco continua branco
   // Instinto Superior (pedido do usuário): a mesma animação em prateado (quase sem cor, um leve tom azulado)
-  blue: null, silver: null,
-  recolor(set, silver = false) {
+  // Kaioken (pedido do usuário): a prateada do Instinto Superior na frente e uma vermelha 15% maior atrás
+  blue: null, silver: null, red: null,
+  recolor(set, mode = 'blue') {
+    const silver = mode === 'silver', red = mode === 'red';
     const frames = set.frames.map(q => {
       if (!q) return null;
       const cv = document.createElement('canvas'); cv.width = q.w; cv.height = q.h;
@@ -97,7 +100,7 @@ const AuraSheet = {
         let sat = l > .5 ? dd / (2 - mx - mn) : dd / (mx + mn);
         let h = mx === r ? ((gg - b) / dd) % 6 : mx === gg ? (b - r) / dd + 2 : (r - gg) / dd + 4; h *= 60; if (h < 0) h += 360;
         if (h > 90 && h < 330) continue; // só mexe nos tons quentes
-        const hw = h >= 330 ? h - 360 : h, nh = silver ? 228 / 360 : Math.max(190, Math.min(232, 225 - (hw - 15) * .6)) / 360;
+        const hw = h >= 330 ? h - 360 : h, nh = silver ? 228 / 360 : red ? ((352 + (hw - 15) * .3) % 360) / 360 : Math.max(190, Math.min(232, 225 - (hw - 15) * .6)) / 360;
         if (silver) { sat = sat * .14; l = Math.min(1, l * 1.04 + .03); }
         const q2 = l < .5 ? l * (1 + sat) : l + sat - l * sat, p2 = 2 * l - q2;
         const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p2 + (q2 - p2) * 6 * t : t < .5 ? q2 : t < 2 / 3 ? p2 + (q2 - p2) * (2 / 3 - t) * 6 : p2; };
@@ -168,17 +171,20 @@ const AuraSheet = {
   },
   // desenha atrás do boneco: base no pé, aura cheia com FULL px de altura
   draw(c, p, X, Y, lv, el, f, alpha = 1, op = 'source-over') {
-    const set = lv === 0 ? this.gold : lv === 1 ? this.blue : lv === 2 ? this.silver : null;
-    if (set) {
+    // altura da aura cheia (maior chama do loop): GH px; Instinto Superior 15% maior
+    const one = (set, GH) => {
       const q = set.frames.length ? this.goldFrame(el, S.transformT || 0, set) : null; if (!q) return false;
-      // altura: a aura cheia (maior altura de chama do loop) com GH px
-      const GH = 66 * (lv === 2 ? 1.15 : 1), ref = set.ref || (set.ref = Math.max(...set.frames.slice(9, 36).filter(Boolean).map(z => z.ah)));
+      const ref = set.ref || (set.ref = Math.max(...set.frames.slice(9, 36).filter(Boolean).map(z => z.ah)));
       const k = GH / ref, kx = k * (1 + .02 * Math.sin(f * .3)), cx = X + p.w / 2, base = Y + p.h + 3;
       c.save(); c.imageSmoothingEnabled = true; c.globalCompositeOperation = op; c.globalAlpha = alpha;
       c.drawImage(q.cv, cx - q.ax * kx, base - q.ab * k, q.w * kx, q.h * k);
       c.restore();
       return true;
-    }
+    };
+    const SI = 66 * 1.15;
+    if (lv === 3 && this.silver && this.red) { one(this.red, SI * 1.15); return one(this.silver, SI); } // vermelha atrás, 15% maior
+    const set = lv === 0 ? this.gold : lv === 1 ? this.blue : lv === 2 ? this.silver : null;
+    if (set) return one(set, lv === 2 ? SI : 66);
     const R = this.rows[lv]; if (!R || !R.length) return false;
     // tamanho: Instinto Superior +20% e Kaioken +30% (pedido do usuário)
     const FULL = 62 * [1, 1, 1.2, 1.3][lv], maxH = Math.max(...R.map(q => q.h)), k = FULL / maxH;
