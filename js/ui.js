@@ -218,11 +218,13 @@ const UI = {
     for (const b of document.querySelectorAll('#nav-speed [data-speed]')) b.classList.toggle('on', +b.dataset.speed === (S.speed || 1));
 
     // perfil
+    // barra de vida (em números)
     const mk = `${p.hp}/${maxHp}`;
-    if ($('pf-masks').dataset.v !== mk) {
-      let masks = '';
-      for (let i = 0; i < maxHp; i++) masks += MASK_SVG(i < p.hp ? '' : 'empty');
-      $('pf-masks').innerHTML = masks; $('pf-masks').dataset.v = mk;
+    if ($('pf-hp-txt').dataset.v !== mk) {
+      const q = Math.max(0, Math.min(1, p.hp / maxHp));
+      $('pf-hp').style.width = (q * 100).toFixed(1) + '%';
+      $('pf-hp').classList.toggle('low', q <= .3);
+      $('pf-hp-txt').textContent = `${fmt(Math.max(0, p.hp))} / ${fmt(maxHp)}`; $('pf-hp-txt').dataset.v = mk;
     }
     $('pf-lv').textContent = 'Nv ' + S.level;
     $('pf-cls').textContent = Cls.def().name;

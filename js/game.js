@@ -79,11 +79,19 @@ const Session = {
 };
 
 // ---------------- Atributos derivados ----------------
+const HP_UNIT = 200, HP_BASE = 1000, HP_LEVEL = 20, HP_VIT = .10; // 1 "máscara" antiga = 200 de vida
 const Stats = {
   attr(k) { return (S.attr && S.attr[k]) || 0; },
   attrCost(a) { return Math.floor(a.base * Math.pow(a.mult, this.attr(a.id))); },
   attrMaxed(a) { return a.max !== undefined && this.attr(a.id) >= a.max; },
-  maxHp() { return 5 + this.attr('vit') + (S.items.coracao ? 1 : 0) + (S.items.ambar ? 1 : 0) + (S.items.escama ? 1 : 0) + Gear.sum('hp'); },
+  // vida em números (pedido do usuário): 1000 no começo + 20 por nível; Vitalidade dá +10% por ponto em cima disso;
+  // itens e equipamentos que davam 1 máscara agora dão HP_UNIT (200) de vida cada
+  maxHp() {
+    const flat = HP_BASE + HP_LEVEL * Math.max(0, S.level - 1) + HP_UNIT * ((S.items.coracao ? 1 : 0) + (S.items.ambar ? 1 : 0) + (S.items.escama ? 1 : 0) + Gear.sum('hp'));
+    return Math.round(flat * (1 + this.attr('vit') * HP_VIT));
+  },
+  // cura: 200 ou 15% da vida máxima, o que for maior
+  healAmt() { return Math.max(HP_UNIT, Math.round(this.maxHp() * .15)); },
   dmg() { return Math.floor((6 + this.attr('for') * 2 + Math.floor(S.level * 0.8) + Gear.sum('dmg')) * (S.items.ambar ? 1.1 : 1) * (1 + Rings.dmgBonus()) * Transform.mult()); },
   crit() { return Math.min(.75, this.attr('pre') * .01 + (S.items.ferrao ? .05 : 0) + Gear.sum('crit') / 100); },
   block() { return Math.min(.5, Gear.sum('block') / 100); },
@@ -405,7 +413,8 @@ class Player {
         FX.parts.push({ x: this.cx + Math.cos(a) * 20, y: this.cy + Math.sin(a) * 20, vx: -Math.cos(a) * .9, vy: -Math.sin(a) * .9, life: 22, max: 22, size: 1, color: '#e8f4ff', grav: 0, drag: 1, glow: true });
       }
       if (this.healT >= Stats.healTime()) {
-        this.hp++; S.essence -= HEAL_COST; this.healT = 0;
+        const hb = this.hp; this.hp = Math.min(Stats.maxHp(), this.hp + Stats.healAmt()); S.essence -= HEAL_COST; this.healT = 0;
+        FX.num(this.cx, this.y - 10, '+' + fmt(this.hp - hb), '#7cff8a');
         Quests.prog('heal'); if (Game.arena) Game.arena.heals = (Game.arena.heals || 0) + 1;
         FX.burst(this.cx, this.cy, 20, ['#ffffff', '#bfe8ff'], { speed: 2.5, life: 30, grav: 0, glow: true });
         Sfx.play('heal');
@@ -1017,7 +1026,7 @@ const Game = {
     writeSave();
     UI.popup({
       sub: `Chefe semanal derrotado · ${D.name}`, icon: def.icon, title: def.name,
-      desc: `Tempo: ${ch.secs.toFixed(1)}s · Dano sofrido: ${(a && a.hurt) || 0}\n+◆ ${fmt(fr)} fragmentos${D.gold ? ` · +${D.gold} ✦` : ''}\n+${fmt(xp)} XP${S.level > lv0 ? ` · Nível ${S.level}!` : ''}${extra}`,
+      desc: `Tempo: ${ch.secs.toFixed(1)}s · Dano sofrido: ${fmt((a && a.hurt) || 0)}\n+◆ ${fmt(fr)} fragmentos${D.gold ? ` · +${D.gold} ✦` : ''}\n+${fmt(xp)} XP${S.level > lv0 ? ` · Nível ${S.level}!` : ''}${extra}`,
     });
     this.mode = 'popup';
     UI.dirty = true;
@@ -1061,6 +1070,16 @@ const Game = {
     UI.dirty = true;
   },
 
+  // nível da área atual: hunt (com Normal/Médio/Difícil), chefe da arena ou sala comum
+  areaLevel() {
+    if (this.arena && BOSSES[this.arena.id]) return BOSSES[this.arena.id].level || 1;
+    const id = World.id;
+    if (HUNTS.includes(id)) return huntLevel(id, this.huntD());
+    return (ROOMS[id] && ROOMS[id].level) || 1;
+  },
+  // dano dos monstros cresce como a vida base: um golpe de "1 máscara" tira 20% da vida base de quem tem o nível da área
+  dmgScale() { return (HP_BASE + HP_LEVEL * Math.max(0, this.areaLevel() - 1)) / HP_BASE; },
+
   hurtPlayer(srcX, dmg = 1) {
     const p = this.player;
     if (p.inv > 0 || p.state !== 'normal' && p.state !== 'rest') return;
@@ -1073,7 +1092,8 @@ const Game = {
     }
     p.state = 'normal';
     if (this.arena && !this.arena.over) dmg *= arenaDiff().dmg;
-    p.hp -= dmg; p.inv = 75; p.kbT = 14; p.dashT = 0; p.healT = 0;
+    dmg = Math.round(dmg * HP_UNIT * this.dmgScale()); // 1, 2, 3 "máscaras" em vida, crescendo com o nível da área
+    p.hp = Math.max(0, p.hp - dmg); FX.num(p.cx, p.y - 10, '-' + fmt(dmg), '#ff4a4a'); p.inv = 75; p.kbT = 14; p.dashT = 0; p.healT = 0;
     if (this.arena && !this.arena.over) this.arena.hurt = (this.arena.hurt || 0) + dmg;
     p.vx = (p.cx < srcX ? -1 : 1) * 2.6; p.vy = -3.2;
     this.hitstop = 8; this.shake = 7; this.flash = 1;
@@ -1086,8 +1106,9 @@ const Game = {
   hazard() {
     const p = this.player;
     if (p.state !== 'normal') return;
-    p.hp--; this.shake = 6; this.flash = 1; Sfx.play('hurt');
-    if (this.arena && !this.arena.over) this.arena.hurt = (this.arena.hurt || 0) + 1;
+    const hz = Math.round(HP_UNIT * this.dmgScale());
+    p.hp = Math.max(0, p.hp - hz); this.shake = 6; this.flash = 1; Sfx.play('hurt'); FX.num(p.cx, p.y - 10, '-' + fmt(hz), '#ff4a4a');
+    if (this.arena && !this.arena.over) this.arena.hurt = (this.arena.hurt || 0) + hz;
     FX.burst(p.cx, p.cy, 14, ['#0b0b14', '#ffffff'], { speed: 3, life: 30 });
     UI.dirty = true;
     if (p.hp <= 0) return this.die();

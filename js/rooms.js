@@ -587,11 +587,11 @@ const BOSSES = {
 
 const ITEMS = {
   po: { name: 'Pó de Mariposa', icon: '✨', desc: '+25% de fragmentos (permanente).' },
-  coracao: { name: 'Coração de Raiz', icon: '❤️', desc: '+1 máscara de vida (permanente).' },
+  coracao: { name: 'Coração de Raiz', icon: '❤️', desc: '+200 de vida (permanente).' },
   antena: { name: 'Antena do Rei', icon: '📡', desc: '+10% de experiência (permanente).' },
   ferrao: { name: 'Ferrão Imperial', icon: '🗡', desc: '+5% de chance de crítico (permanente).' },
-  escama: { name: 'Escama Dourada', icon: '🛡', desc: '+1 máscara de vida e +15% de fragmentos (permanente).' },
-  ambar: { name: 'Coração de Âmbar', icon: '🔶', desc: '+1 máscara de vida e +10% de dano (permanente).' },
+  escama: { name: 'Escama Dourada', icon: '🛡', desc: '+200 de vida e +15% de fragmentos (permanente).' },
+  ambar: { name: 'Coração de Âmbar', icon: '🔶', desc: '+200 de vida e +10% de dano (permanente).' },
 };
 
 const ABILITIES = {
@@ -607,7 +607,7 @@ const ATTRS = [
   { id: 'for', name: 'Força', icon: '💪', desc: '+2 de dano por ponto', base: 25, mult: 1.25, eff: v => `+${v * 2} de dano` },
   { id: 'agi', name: 'Agilidade', icon: '🌀', desc: 'Golpes mais rápidos (-1 de recarga por ponto)', base: 150, mult: 1.9, max: 11, eff: v => `-${v} na recarga do golpe` },
   { id: 'pre', name: 'Precisão', icon: '🎯', desc: '+1% de chance de crítico (dano x2)', base: 40, mult: 1.24, max: 50, eff: v => `${v}% de crítico` },
-  { id: 'vit', name: 'Vitalidade', icon: '❤️', desc: '+1 máscara de vida por ponto', base: 300, mult: 2.6, max: 10, eff: v => `+${v} máscara(s)` },
+  { id: 'vit', name: 'Vitalidade', icon: '❤️', desc: '+10% de vida máxima por ponto', base: 300, mult: 2.6, max: 10, eff: v => `+${v * 10}% de vida` },
   { id: 'esp', name: 'Espírito', icon: '✨', desc: '+4% de Essência por golpe e cura 2% mais rápida', base: 60, mult: 1.3, max: 25, eff: v => `+${v * 4}% Essência · cura ${v * 2}% mais rápida` },
   { id: 'frt', name: 'Fortuna', icon: '🍀', desc: '+10% de fragmentos e +1% de chance de virem em dobro', base: 50, mult: 1.5, eff: v => `+${v * 10}% de fragmentos · ${Math.min(60, v)}% em dobro` },
   { id: 'sab', name: 'Sabedoria', icon: '📘', desc: '+10% de experiência por ponto', base: 50, mult: 1.5, eff: v => `+${v * 10}% de XP` },

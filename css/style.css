@@ -541,3 +541,10 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .keys-btns { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
 .keys-btns .mbtn { display: inline-block; width: auto; margin: 0; padding-left: 18px; padding-right: 18px; }
 .controls .ctl-tip { grid-column: 1 / -1; font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }
+
+/* barra de vida (vida em números) */
+.bar.hp { height: 9px; margin-bottom: 5px; background: #2a0d0d; }
+#pf-hp { height: 100%; width: 100%; background: linear-gradient(#ff6a5a, #c0201a); box-shadow: 0 0 6px #ff3a2a66; transition: width .2s; }
+#pf-hp.low { background: linear-gradient(#ff9a3a, #d0401a); animation: hplow 1s infinite; }
+@keyframes hplow { 50% { filter: brightness(1.5); } }
+.hp-label { margin-top: 3px; }

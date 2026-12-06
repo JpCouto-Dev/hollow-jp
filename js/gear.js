@@ -16,7 +16,7 @@ const RARITIES = [
 // atributos que os itens podem dar (v: valor base para tier t e multiplicador de raridade R)
 const GEAR_STATS = {
   dmg: { name: 'Dano', fmt: v => `+${v} de dano`, v: (t, R) => Math.max(1, Math.round((1 + t * 1.1) * R)), w: 1 },
-  hp: { name: 'Vida', fmt: v => `+${v} máscara${v > 1 ? 's' : ''}`, v: (t, R) => Math.max(1, Math.round((.5 + t * .22) * R * .55)), w: 5 },
+  hp: { name: 'Vida', fmt: v => `+${fmt(v * HP_UNIT)} de vida`, v: (t, R) => Math.max(1, Math.round((.5 + t * .22) * R * .55)), w: 5 },
   block: { name: 'Bloqueio', fmt: v => `${v}% de chance de bloquear`, v: (t, R) => Math.round((2 + t * .5) * R), w: 1.5 },
   xp: { name: 'Experiência', fmt: v => `+${v}% de XP`, v: (t, R) => Math.round((2 + t * .8) * R), w: .8 },
   crit: { name: 'Crítico', fmt: v => `+${v}% de crítico`, v: (t, R) => Math.round((1 + t * .25) * R), w: 1.5 },
