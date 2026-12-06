@@ -45,6 +45,29 @@ const HeroSheet = {
     },
   },
 
+  // Prancha 2 (img/herois/prancha2.webp, 1536x1024): olhar para cima/baixo no chão e pulo olhando
+  // para cima/baixo, 6 quadros cada; a altura é igual à do boneco parado
+  CLS2: {
+    andarilho: {
+      lookUp: [[37, 29, 131, 161], [168, 30, 257, 161], [289, 32, 375, 161], [408, 31, 495, 161], [529, 31, 616, 161], [648, 32, 733, 161]],
+      lookDown: [[803, 36, 897, 161], [925, 36, 1018, 161], [1047, 38, 1143, 161], [1165, 41, 1261, 161], [1287, 44, 1378, 161], [1404, 46, 1497, 161]],
+      jumpUp: [[30, 181, 128, 319], [168, 186, 258, 323], [289, 184, 377, 308], [410, 178, 500, 311], [528, 181, 616, 315], [641, 188, 731, 314]],
+      jumpDown: [[799, 193, 913, 307], [936, 199, 1033, 306], [1056, 194, 1153, 301], [1175, 200, 1267, 311], [1295, 203, 1387, 322], [1404, 220, 1500, 323]],
+    },
+    mago: {
+      lookUp: [[38, 374, 142, 506], [175, 377, 265, 506], [293, 376, 380, 505], [412, 376, 507, 504], [530, 376, 623, 504], [653, 378, 745, 504]],
+      lookDown: [[808, 374, 907, 505], [936, 373, 1030, 505], [1057, 377, 1149, 506], [1176, 379, 1271, 505], [1295, 383, 1389, 505], [1412, 382, 1511, 505]],
+      jumpUp: [[33, 537, 146, 663], [175, 530, 273, 665], [300, 533, 394, 649], [422, 520, 518, 645], [532, 526, 630, 650], [651, 536, 750, 655]],
+      jumpDown: [[804, 545, 907, 664], [933, 548, 1034, 661], [1058, 543, 1158, 655], [1181, 545, 1277, 653], [1304, 549, 1397, 655], [1415, 552, 1517, 664]],
+    },
+    arqueiro: {
+      lookUp: [[25, 704, 132, 821], [167, 708, 258, 821], [284, 707, 377, 821], [407, 708, 497, 820], [522, 705, 615, 822], [646, 706, 736, 820]],
+      lookDown: [[796, 703, 897, 821], [923, 708, 1021, 823], [1045, 707, 1147, 823], [1172, 708, 1258, 823], [1285, 709, 1377, 823], [1402, 710, 1495, 825]],
+      jumpUp: [[16, 840, 145, 969], [159, 840, 273, 965], [279, 843, 390, 972], [409, 839, 515, 975], [520, 839, 623, 975], [634, 844, 743, 967]],
+      jumpDown: [[790, 855, 905, 979], [931, 859, 1032, 962], [1047, 857, 1152, 970], [1175, 860, 1277, 980], [1293, 861, 1393, 980], [1404, 860, 1500, 979]],
+    },
+  },
+
   load() {
     const im = new Image();
     im.onload = () => {
@@ -79,6 +102,26 @@ const HeroSheet = {
     });
     this.ready = true;
     if (typeof UI !== 'undefined') UI.dirty = true;
+    const im2 = new Image();
+    im2.onload = () => { try { this.build2(im2); } catch (e) { console.warn('HeroSheet2', e); } };
+    im2.src = 'img/herois/prancha2.webp?v=1';
+  },
+  // olhar para cima/baixo e pulo olhando para cima/baixo (prancha 2)
+  build2(im) {
+    const W = im.width, H = im.height, [c, g] = this.canvas(W, H);
+    g.drawImage(im, 0, 0);
+    const id = g.getImageData(0, 0, W, H), d = id.data;
+    this.clearChecker(d, W, H);
+    for (const cls in this.CLS2) {
+      const C = this.CLS2[cls], s = this.CLS[cls].h / (C.lookUp[0][3] - C.lookUp[0][1]);
+      const out = Hero.cache['anim:' + cls], sh = Hero.cache['anim:' + cls + ':s'];
+      if (!out) continue;
+      const add = {};
+      for (const a in C) add[a] = C[a].map(b => this.frame(d, W, b, s, false));
+      Object.assign(out, add);
+      if (sh) Object.assign(sh, this.shadowOf(add));
+    }
+    this.look = true;
   },
 
   canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; },
@@ -186,4 +229,32 @@ const HeroSheet = {
     return res;
   },
 };
+// olhar para cima/baixo (segurando a tecla) e pulo/queda com os quadros da prancha 2
+(() => {
+  const base = Hero.animFrame.bind(Hero);
+  Hero.animFrame = function (cls, p, shadow) {
+    const F = this.anim(cls, shadow);
+    if (shadow || !HeroSheet.look || !F.lookUp) return base(cls, p, shadow);
+    const t = p.anim || 0, air = !p.onGround, me = p === Game.player;
+    const up = me && Input.held('up'), down = me && Input.held('down');
+    const cyc = (L, sp) => L[Math.floor(t / sp) % L.length];
+    if (p.atkT > 0) {
+      if (p.atkDir === 'up') return air ? cyc(F.jumpUp, 4) : cyc(F.lookUp, 4);
+      if (p.atkDir === 'down') return cyc(F.jumpDown, 4);
+      return base(cls, p, shadow);
+    }
+    if (air) {
+      // subindo olha para cima, caindo olha para baixo (segurar cima/baixo troca)
+      if (up) return cyc(F.jumpUp, 5);
+      if (down) return cyc(F.jumpDown, 5);
+      return p.vy < .5 ? cyc(F.jumpUp, 5) : cyc(F.jumpDown, 5);
+    }
+    const run = me ? p._moving : Math.abs(p.vx) > .1;
+    if (!run && !(p._land > 0)) {
+      if (up) return cyc(F.lookUp, 8);
+      if (down) return cyc(F.lookDown, 8);
+    }
+    return base(cls, p, shadow);
+  };
+})();
 HeroSheet.load();
