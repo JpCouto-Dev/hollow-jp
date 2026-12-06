@@ -9,6 +9,7 @@
 //  essa mesma prancha pintada de azul e o Instinto Superior em prateado (15% maior);
 //  o Kaioken é a prateada com uma vermelha 15% maior atrás.
 // ============================================================
+const AURA_ALPHA = .75;
 const AuraSheet = {
   ready: false,
   rows: [], // rows[lv] = [{cv, w, h}] (9 quadros, base no meio de baixo)
@@ -176,7 +177,8 @@ const AuraSheet = {
       const q = set.frames.length ? this.goldFrame(el, S.transformT || 0, set) : null; if (!q) return false;
       const ref = set.ref || (set.ref = Math.max(...set.frames.slice(9, 36).filter(Boolean).map(z => z.ah)));
       const k = GH / ref, kx = k * (1 + .02 * Math.sin(f * .3)), cx = X + p.w / 2, base = Y + p.h + 3;
-      c.save(); c.imageSmoothingEnabled = true; c.globalCompositeOperation = op; c.globalAlpha = alpha;
+      // um pouco transparente (pedido do usuário: dá para ver o fundo através da aura)
+      c.save(); c.imageSmoothingEnabled = true; c.globalCompositeOperation = op; c.globalAlpha = alpha * (op === 'source-over' ? AURA_ALPHA : 1);
       c.drawImage(q.cv, cx - q.ax * kx, base - q.ab * k, q.w * kx, q.h * k);
       c.restore();
       return true;
