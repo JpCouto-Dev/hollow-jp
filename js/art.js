@@ -1069,8 +1069,99 @@ Object.assign(Art, {
 });
 
 // ---------- aura da Transformação ----------
+// Dourada (pedido do usuário, imagem de referência, sem a auréola): raios de luz subindo do chão,
+// chamas douradas nos pés, duas espirais de luz girando em volta do corpo, brasas subindo e
+// estrelinhas de 4 pontas piscando. back = atrás do boneco, front = na frente (metade da espiral e estrelas).
 Object.assign(Art, {
+  goldAura(c, p, X, Y, f, front) {
+    const cx = X + p.w / 2, base = Y + p.h + 1, mid = base - p.h * .55;
+    const rnd = k => { const s = Math.sin(k * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    // espiral: duas fitas que sobem girando; a metade de trás fica atrás do boneco
+    const spiral = (ph, r0, rise, turns) => {
+      const N = 40, rot = f * .09 + ph;
+      for (let i = 0; i < N; i++) {
+        const t0 = i / N, t1 = (i + 1) / N, a0 = rot + t0 * turns * Math.PI * 2, a1 = rot + t1 * turns * Math.PI * 2;
+        const isFront = Math.sin((a0 + a1) / 2) > 0;
+        if (isFront !== front) continue;
+        const r = q => r0 * (.75 + .5 * q);
+        const x0 = cx + Math.cos(a0) * r(t0), y0 = base - 3 - t0 * rise + Math.sin(a0) * r(t0) * .28;
+        const x1 = cx + Math.cos(a1) * r(t1), y1 = base - 3 - t1 * rise + Math.sin(a1) * r(t1) * .28;
+        const fade = Math.sin(Math.PI * t0); // some nas pontas
+        c.strokeStyle = `rgba(255,${200 + 40 * fade | 0},${90 + 90 * fade | 0},${(isFront ? .85 : .45) * fade})`;
+        c.lineWidth = (isFront ? 1.4 : 1) * (.4 + fade);
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      }
+    };
+    // estrela de 4 pontas
+    const star = (x, y, s, a) => {
+      if (s < .3) return;
+      c.fillStyle = `rgba(255,240,190,${a})`;
+      c.beginPath();
+      c.moveTo(x, y - s * 2.6); c.lineTo(x + s * .45, y - s * .45); c.lineTo(x + s * 2.6, y); c.lineTo(x + s * .45, y + s * .45);
+      c.lineTo(x, y + s * 2.6); c.lineTo(x - s * .45, y + s * .45); c.lineTo(x - s * 2.6, y); c.lineTo(x - s * .45, y - s * .45);
+      c.closePath(); c.fill();
+      c.fillStyle = `rgba(255,255,255,${a})`; c.fillRect(x - s * .4, y - s * .4, s * .8, s * .8);
+    };
+    if (!front) {
+      // brilho quente de fundo
+      const g = c.createRadialGradient(cx, mid, 1, cx, mid, 40);
+      g.addColorStop(0, 'rgba(255,215,110,.7)'); g.addColorStop(.45, 'rgba(255,160,40,.3)'); g.addColorStop(1, 'rgba(255,120,20,0)');
+      c.fillStyle = g; c.fillRect(cx - 42, mid - 42, 84, 84);
+      // chão iluminado
+      const gg = c.createRadialGradient(cx, base, 1, cx, base, 26);
+      gg.addColorStop(0, 'rgba(255,230,140,.55)'); gg.addColorStop(1, 'rgba(255,150,30,0)');
+      c.save(); c.translate(cx, base); c.scale(1, .22); c.translate(-cx, -base); c.fillStyle = gg; c.fillRect(cx - 26, base - 26, 52, 52); c.restore();
+      // raios de luz subindo do chão (colunas finas e largas, de alturas diferentes, tremulando)
+      for (let i = 0; i < 22; i++) {
+        const off = (rnd(i) - .5) * 50 * (.5 + .5 * (1 - Math.abs(rnd(i + 9) - .5))), w = .6 + rnd(i + 3) * (i < 6 ? 5 : 2.6);
+        const h = (34 + rnd(i + 5) * 52) * (.7 + .3 * Math.sin(f * (.08 + rnd(i + 7) * .1) + i * 2.1));
+        const near = 1 - Math.min(1, Math.abs(off) / 26);
+        const lg = c.createLinearGradient(0, base, 0, base - h);
+        lg.addColorStop(0, `rgba(255,250,215,${.7 + .3 * near})`); lg.addColorStop(.4, `rgba(255,205,90,${.45 + .3 * near})`); lg.addColorStop(1, 'rgba(255,150,30,0)');
+        c.fillStyle = lg; c.fillRect(cx + off - w / 2, base - h, w, h);
+      }
+      // chamas douradas nos pés (pontas que sobem e mudam de altura)
+      const flame = (w, h, col, ph) => {
+        c.beginPath(); c.moveTo(cx - w, base + 1);
+        const n = 9;
+        for (let i = 0; i <= n; i++) {
+          const x = cx - w + (2 * w) * i / n, k = 1 - Math.abs(i - n / 2) / (n / 2) * .55;
+          const tip = h * k * (.55 + .45 * Math.abs(Math.sin(f * .22 + i * 1.9 + ph)));
+          c.lineTo(x - w / n * .5, base - tip); c.lineTo(x, base - tip * .35);
+        }
+        c.lineTo(cx + w, base + 1); c.closePath(); c.fillStyle = col; c.fill();
+      };
+      flame(22, 28, 'rgba(255,140,30,.5)', 0);
+      flame(17, 21, 'rgba(255,200,70,.6)', 2);
+      flame(10, 13, 'rgba(255,245,200,.7)', 4);
+      // brasas e pedrinhas subindo
+      for (let i = 0; i < 14; i++) {
+        const life = 70 + rnd(i + 20) * 50, t = ((f + rnd(i + 30) * life) % life) / life;
+        const x = cx + (rnd(i + 40) - .5) * 40 + Math.sin(t * 6 + i) * 2, y = base - t * (40 + rnd(i + 50) * 25);
+        const a = Math.sin(Math.PI * t);
+        if (i % 4 === 0) { c.globalCompositeOperation = 'source-over'; c.fillStyle = `rgba(40,30,50,${a * .8})`; c.fillRect(x, y, 1, 1); c.globalCompositeOperation = 'lighter'; }
+        else { c.fillStyle = `rgba(255,${210 + rnd(i) * 40 | 0},120,${a})`; c.fillRect(x - .25, y - .25, .8, .8); }
+      }
+      spiral(0, 30, 34, 1.6);
+      spiral(Math.PI, 24, 46, 1.3);
+    } else {
+      spiral(0, 30, 34, 1.6);
+      spiral(Math.PI, 24, 46, 1.3);
+      // estrelinhas de 4 pontas piscando em volta
+      for (let i = 0; i < 16; i++) {
+        const per = 50 + rnd(i + 60) * 60, t = ((f + rnd(i + 70) * per) % per) / per;
+        const x = cx + (rnd(i + 80 + Math.floor((f + rnd(i + 70) * per) / per) * 13) - .5) * 70;
+        const y = base - 6 - rnd(i + 90 + Math.floor((f + rnd(i + 70) * per) / per) * 7) * 70;
+        const s = (rnd(i + 100) < .35 ? 2 : 1.1) * Math.sin(Math.PI * t);
+        star(x, y, s, .95);
+      }
+    }
+    c.restore();
+  },
   aura(c, p, X, Y, f) {
+    if (!(S.transformLv || 0)) return this.goldAura(c, p, X, Y, f, false);
     const cx = X + p.w / 2, base = Y + p.h + 1, A = Transform.cur().aura, big = [1, 1.8, 2.2, 1.1][S.transformLv || 0], gs = [1, 1.5, 2, 1][S.transformLv || 0] /* pedidos do usuário: Azul 1,5x, Instinto Superior 2x */, K = Transform.cur().kaio;
     c.save();
     c.globalCompositeOperation = 'lighter';
