@@ -4,6 +4,8 @@
 //  4 linhas (Dourada, Azul, Instinto Superior, Kaioken) x 9 quadros, fundo
 //  transparente, a aura crescendo do quadro 1 ao 9. Ao transformar, a aura
 //  cresce do 1 ao 9 e depois fica pulsando nos últimos quadros.
+//  A Dourada usa uma prancha própria (img/vfx/aura-dourada.webp, 5 x 9):
+//  linha 1 = nascer, linhas 2 a 4 = loop, linha 5 = apagar no fim.
 // ============================================================
 const AuraSheet = {
   ready: false,
@@ -12,6 +14,80 @@ const AuraSheet = {
     const im = new Image();
     im.onload = () => { try { this.cut(im); } catch (e) { console.warn('AuraSheet', e); } };
     im.src = 'img/vfx/auras.webp?v=1';
+    const gd = new Image();
+    gd.onload = () => { try { this.gold = this.cutGrid(gd, 9, 5); } catch (e) { console.warn('AuraSheet dourada', e); } };
+    gd.src = 'img/vfx/aura-dourada.webp?v=1';
+  },
+  gold: null, // {frames: [{cv, w, h, ax, ab, ah}]} — ax/ab = meio e base do corpo de fogo dentro do quadro
+  // prancha em grade (cols x nRows): cada aura é recortada pelo próprio corpo de fogo (a maior mancha forte
+  // da célula) mais as faíscas e pedras em volta, sem pegar pedaços das vizinhas
+  cutGrid(im, cols, nRows) {
+    const W = im.width, H = im.height, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, W, H).data, N = W * H;
+    // manchas fortes (alfa alto) com 4 vizinhos
+    const lab = new Int32Array(N).fill(-1), comps = [];
+    for (let p0 = 0; p0 < N; p0++) {
+      if (lab[p0] >= 0 || d[p0 * 4 + 3] <= 120) continue;
+      const id = comps.length, st = [p0]; lab[p0] = id;
+      let n = 0, sx = 0, sy = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      while (st.length) {
+        const p = st.pop(), x = p % W, y = (p / W) | 0; n++; sx += x; sy += y;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (const q of [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, y > 0 ? p - W : -1, y < H - 1 ? p + W : -1])
+          if (q >= 0 && lab[q] < 0 && d[q * 4 + 3] > 120) { lab[q] = id; st.push(q); }
+      }
+      comps.push({ n, cx: sx / n, cy: sy / n, x0, y0, x1, y1 });
+    }
+    const cw = W / cols, rh = H / nRows, frames = [], R = 5; // R = folga (px) para o brilho fraco em volta
+    for (let r = 0; r < nRows; r++) for (let k = 0; k < cols; k++) {
+      const X0 = k * cw, X1 = (k + 1) * cw, Y0 = r * rh, Y1 = (r + 1) * rh;
+      let main = null;
+      for (const m of comps) if (m.cx >= X0 && m.cx < X1 && m.cy >= Y0 && m.cy < Y1 && (!main || m.n > main.n)) main = m;
+      if (!main) { frames.push(null); continue; }
+      const mx = (main.x0 + main.x1) / 2, base = main.y1;
+      // caixa da aura: 140 px de largura em volta do corpo, até 135 px acima da base
+      const bx0 = Math.max(0, Math.round(mx - 70)), bx1 = Math.min(W - 1, Math.round(mx + 70));
+      const by0 = Math.max(0, Math.round(Math.min(main.y0 - 8, base - 135))), by1 = Math.min(H - 1, base + 6);
+      const sel = new Set();
+      comps.forEach((m, i) => { if (m.cx >= bx0 && m.cx <= bx1 && m.cy >= by0 && m.cy <= by1 && m.cy >= Y0 - 20) sel.add(i); });
+      const fw = bx1 - bx0 + 1, fh = by1 - by0 + 1;
+      // máscara: manchas escolhidas, alargadas R px (para levar junto o brilho fraco da borda)
+      const m0 = new Uint8Array(fw * fh), m1 = new Uint8Array(fw * fh), m2 = new Uint8Array(fw * fh);
+      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) { const L = lab[(by0 + y) * W + bx0 + x]; if (L >= 0 && sel.has(L)) m0[y * fw + x] = 1; }
+      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) { let v = 0; for (let j = -R; j <= R && !v; j++) { const xx = x + j; if (xx >= 0 && xx < fw && m0[y * fw + xx]) v = 1; } m1[y * fw + x] = v; }
+      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) { let v = 0; for (let j = -R; j <= R && !v; j++) { const yy = y + j; if (yy >= 0 && yy < fh && m1[yy * fw + x]) v = 1; } m2[y * fw + x] = v; }
+      const cv = document.createElement('canvas'); cv.width = fw; cv.height = fh;
+      const cg = cv.getContext('2d'), out = cg.createImageData(fw, fh), o = out.data;
+      for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+        const P = (by0 + y) * W + bx0 + x, L = lab[P], kk = (y * fw + x) * 4;
+        if (!m2[y * fw + x] || (L >= 0 && !sel.has(L))) continue;
+        o[kk] = d[P * 4]; o[kk + 1] = d[P * 4 + 1]; o[kk + 2] = d[P * 4 + 2]; o[kk + 3] = d[P * 4 + 3];
+      }
+      cg.putImageData(out, 0, 0);
+      // âncora: meio do corpo de fogo, na base dele
+      frames.push({ cv, w: fw, h: fh, ax: mx - bx0, ab: base - by0, ah: base - main.y0 + 1, row: r, by0, base });
+    }
+    // quadros quase apagados (só faíscas): usa a base das outras auras da mesma linha, para não pular de altura
+    for (let r = 0; r < nRows; r++) {
+      const B = frames.filter(q => q && q.row === r && q.ah >= 60).map(q => q.base).sort((a, b) => a - b);
+      if (!B.length) continue;
+      const med = B[B.length >> 1];
+      for (const q of frames) if (q && q.row === r && q.ah < 60) q.ab = med - q.by0;
+    }
+    return { frames };
+  },
+  // Dourada: nasce (linha 1), fica no loop (linhas 2 a 4) e apaga (linha 5) quando a transformação acaba
+  goldFrame(el, rem) {
+    const F = this.gold.frames, n = F.length, G = 3, L = 4; // quadros de jogo por quadro da prancha
+    const grow = 9, end = n >= 45 ? n - 9 : n;
+    let i;
+    if (rem < (n - end) * L && n > end) i = end + Math.min(n - end - 1, Math.floor(((n - end) * L - rem) / L));
+    else if (el < grow * G) i = Math.floor(el / G);
+    else i = grow + Math.floor((el - grow * G) / L) % (end - grow);
+    for (let k = i; k >= 0; k--) if (F[k]) return F[k];
+    return null;
   },
   cut(im) {
     const W = im.width, H = im.height, c = document.createElement('canvas');
@@ -62,6 +138,16 @@ const AuraSheet = {
   },
   // desenha atrás do boneco: base no pé, aura cheia com FULL px de altura
   draw(c, p, X, Y, lv, el, f, alpha = 1, op = 'source-over') {
+    if (lv === 0 && this.gold) {
+      const q = this.gold.frames.length ? this.goldFrame(el, S.transformT || 0) : null; if (!q) return false;
+      // altura: a aura cheia (maior altura de chama do loop) com GH px
+      const GH = 66, ref = this.gold.ref || (this.gold.ref = Math.max(...this.gold.frames.slice(9, 36).filter(Boolean).map(z => z.ah)));
+      const k = GH / ref, kx = k * (1 + .02 * Math.sin(f * .3)), cx = X + p.w / 2, base = Y + p.h + 3;
+      c.save(); c.imageSmoothingEnabled = true; c.globalCompositeOperation = op; c.globalAlpha = alpha;
+      c.drawImage(q.cv, cx - q.ax * kx, base - q.ab * k, q.w * kx, q.h * k);
+      c.restore();
+      return true;
+    }
     const R = this.rows[lv]; if (!R || !R.length) return false;
     // tamanho: Instinto Superior +20% e Kaioken +30% (pedido do usuário)
     const FULL = 62 * [1, 1, 1.2, 1.3][lv], maxH = Math.max(...R.map(q => q.h)), k = FULL / maxH;
