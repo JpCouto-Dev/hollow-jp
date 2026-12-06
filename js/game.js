@@ -657,16 +657,30 @@ class Hopper extends Enemy {
   update() {
     if (this.flash) this.flash--;
     this.vy = Math.min(this.vy + GRAV, MAXFALL);
+    // visão (pedido do usuário): enxergou o jogador, vai atrás pulando em cima dele
+    const p = Game.player, sees = this.seesPlayer(160);
+    if (sees) { if (!this.aggro) { FX.num(this.cx, this.y - 4, '!', '#ffcc33'); this.cd = Math.min(this.cd, 18); } this.aggro = 90; }
+    else if (this.aggro > 0) this.aggro--;
     if (this.kbT > 0) { this.kbT--; this.vx *= .85; }
     else if (this.onGround) {
       this.vx = 0;
+      const dx = p.cx - this.cx;
+      if (this.aggro > 0) {
+        if (Math.abs(dx) > 3) this.dir = Math.sign(dx);
+        // entre um pulo e outro anda na direção dele (sem cair da beirada)
+        if (this.cd > 14 && Math.abs(dx) > 10 && !this.blockedAhead(this.dir)) this.vx = this.dir * .6;
+      }
       if (--this.cd <= 0) {
-        const p = Game.player, dx = p.cx - this.cx;
-        const near = Math.abs(dx) < 150 && Math.abs(p.cy - this.cy) < 70 && p.state === 'normal';
-        if (near) this.dir = Math.sign(dx) || 1;
-        this.vx = this.dir * (near ? 1.7 : 1.1);
-        this.vy = near ? -4.2 : -3.2;
-        this.cd = 55 + Math.random() * 40 - this.tier;
+        if (this.aggro > 0) {
+          // pulo medido para cair em cima do jogador (tempo de voo ~28 quadros)
+          this.vx = this.dir * Math.min(2.4, Math.max(.8, Math.abs(dx) / 28));
+          this.vy = -4.2;
+          this.cd = 32 + Math.random() * 16 - this.tier * .5;
+        } else {
+          this.vx = this.dir * 1.1;
+          this.vy = -3.2;
+          this.cd = 55 + Math.random() * 40 - this.tier;
+        }
       }
     }
     moveBody(this);
