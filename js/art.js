@@ -1229,9 +1229,9 @@ Object.assign(Art, {
       flame(22, 26, 'rgba(40,90,255,.5)', 0);
       flame(16, 19, 'rgba(90,170,255,.6)', 2);
       flame(9, 12, 'rgba(220,245,255,.7)', 4);
-      // TESTE (pedido do usuário): relâmpagos que sobem e voltam para baixo em volta do boneco
-      // (arcos por cima da cabeça e laços dos lados). BLUE_ARC = false volta aos raios retos dos lados.
-      if (Art.BLUE_ARC) {
+      // relâmpagos que sobem e voltam para baixo em volta do boneco (pedido do usuário):
+      // arcos por cima da cabeça e laços dos lados
+      {
         // arco grande por cima da cabeça, de um lado ao outro
         for (let i = 0; i < 2; i++) {
           if (rnd(tick * 7 + i * 31) < .15) continue;
@@ -1244,10 +1244,6 @@ Object.assign(Art, {
           const side = i % 2 ? 1 : -1, a = 9 + rnd(i + 300) * 5 + (i > 1 ? 7 : 0), w = 9 + rnd(tick + i * 13) * 8, H = 22 + rnd(tick * 3 + i) * 22;
           boltPath(t => [cx + side * (a + w * t), base - 2 - H * Math.sin(Math.PI * t)], tick * 29 + i * 61, 6, 10);
         }
-      } else for (let i = 0; i < 4; i++) {
-        if (rnd(tick * 7 + i * 31) < .2) continue; // de vez em quando um some (piscar)
-        const side = i % 2 ? 1 : -1, x0 = cx + side * (8 + rnd(i + 300) * 10), x1 = cx + side * (16 + rnd(tick + i * 13) * 20);
-        bolt(x0, base - 2, x1, base - 48 - rnd(tick * 3 + i) * 26, tick * 17 + i * 101, 12, 8);
       }
       // pedras flutuando
       c.globalCompositeOperation = 'source-over';
@@ -1273,7 +1269,6 @@ Object.assign(Art, {
     }
     c.restore();
   },
-  BLUE_ARC: true,
   aura(c, p, X, Y, f) {
     if (!(S.transformLv || 0)) return this.goldAura(c, p, X, Y, f, false);
     if (S.transformLv === 1) return this.blueAura(c, p, X, Y, f, false);
