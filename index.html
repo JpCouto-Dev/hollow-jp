@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hollow JP · v0.2 idle</title>
-  <link rel="stylesheet" href="css/style.css?v=21">
+  <link rel="stylesheet" href="css/style.css?v=22">
   <link rel="stylesheet" href="css/skin.css?v=2">
 </head>
 <body>
@@ -81,7 +81,8 @@
             <span class="pa-title">Poções no AUTO</span>
             <label><i class="pa-dot vida"></i>Vida abaixo de <select id="pa-vida"></select><em id="pa-vida-n">×0</em></label>
             <label><i class="pa-dot ess"></i>Essência abaixo de <select id="pa-ess"></select><em id="pa-ess-n">×0</em></label>
-            <label class="pa-buy" title="Quando uma poção acabar, compra esta quantidade com Fragmentos comuns"><input type="checkbox" id="pa-buy"> Comprar sozinho quando acabar: <input type="number" id="pa-buy-q" min="1" max="9999" step="1" inputmode="numeric" value="10"> de cada</label>
+            <label class="pa-buy" title="Quando a Poção de Vida acabar, compra esta quantidade com Fragmentos comuns"><input type="checkbox" id="pa-buy-vida"> <i class="pa-dot vida"></i>Comprar Vida quando acabar: <input type="number" id="pa-buy-q-vida" min="1" max="9999" step="1" inputmode="numeric" value="10"></label>
+            <label class="pa-buy" title="Quando a Poção de Essência acabar, compra esta quantidade com Fragmentos comuns"><input type="checkbox" id="pa-buy-essencia"> <i class="pa-dot ess"></i>Comprar Essência quando acabar: <input type="number" id="pa-buy-q-essencia" min="1" max="9999" step="1" inputmode="numeric" value="10"></label>
           </div>
           <div class="pfoot"><span class="bot-tag" id="pf-bot-tag">Bot</span> <b id="pf-bot">Caçando</b><span class="grow"></span><span class="frag">◆ <b id="pf-frags">0</b></span><span class="frag gold-frag" title="Fragmentos Dourados">✦ <b id="pf-gold">0</b></span></div>
         </div>
@@ -278,8 +279,8 @@
   <script src="js/hero-anim.js?v=17"></script>
   <script src="js/hero.js?v=18"></script>
   <script src="js/hero-sheet.js?v=3"></script>
-  <script src="js/ui.js?v=26"></script>
-  <script src="js/game.js?v=67"></script>
+  <script src="js/ui.js?v=27"></script>
+  <script src="js/game.js?v=68"></script>
   <script src="js/bosses.js?v=10"></script>
   <script src="js/quests.js?v=11"></script>
   <script src="js/rings.js?v=11"></script>

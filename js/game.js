@@ -21,7 +21,7 @@ function defaultSave() {
     up: {}, items: {},
     potions: {}, // poções compradas na Loja (usadas no botão Usar)
     potAuto: { vida: 0, essencia: 0 }, // AUTO toma a poção abaixo destes % (0 = desligado), escolhido no Perfil
-    potBuy: { on: false, qty: 10 }, // compra automática de poções quando acabam (Perfil)
+    potBuy: { vida: { on: false, qty: 10 }, essencia: { on: false, qty: 10 } }, // compra automática de cada poção quando acaba (Perfil)
     abilities: { dash: false, double: false },
     auto: true, autoBuy: false, hunt: 'clareira', huntD: 0, huntTab: 0, autoAdvance: true, huntPinned: false, speed: 1,
     attr: {}, attrAuto: false, econ: 2,
@@ -68,6 +68,7 @@ function readSave(id = SLOT) {
       if (o.flags && o.flags.testGold) { o.gold = Math.max(0, (o.gold || 0) - 1000); delete o.flags.testGold; }
       // presente pedido pelo usuário (2026-12-06): +1.000 Fragmentos Dourados, uma única vez por personagem
       o.flags = o.flags || {};
+      if (o.potBuy && o.potBuy.on !== undefined) { const ab = { on: !!o.potBuy.on, qty: o.potBuy.qty || 10 }; o.potBuy = { vida: { ...ab }, essencia: { ...ab } }; }
       if (!o.flags.gift1000) { o.gold = (o.gold || 0) + 1000; o.flags.gift1000 = 1; }
       // presente pedido pelo usuário (2026-12-06): um anel Lendário de cada elemento no Arqueiro, uma única vez
       const sl = Slots.get(id);

@@ -421,8 +421,8 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .pot-auto label { display: flex; align-items: center; gap: 4px; }
 .pot-auto select { background: #1a140c; color: var(--txt); border: 1px solid var(--line); border-radius: 4px; font-size: 11px; padding: 1px 2px; }
 .pot-auto em { font-style: normal; color: var(--txt); opacity: .8; }
-.pot-auto .pa-buy { width: 100%; flex-wrap: wrap; }
-.pot-auto .pa-buy input[type=number] { width: 52px; background: #1a140c; color: var(--txt); border: 1px solid var(--line); border-radius: 4px; font-size: 11px; padding: 1px 4px; }
+.pot-auto .pa-buy { width: 100%; white-space: nowrap; }
+.pot-auto .pa-buy input[type=number] { width: 44px; background: #1a140c; color: var(--txt); border: 1px solid var(--line); border-radius: 4px; font-size: 11px; padding: 1px 4px; }
 .pa-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .pa-dot.vida { background: #e0303a; box-shadow: 0 0 5px #e0303a99; }
 .pa-dot.ess { background: #2f7fe0; box-shadow: 0 0 5px #2f7fe099; }

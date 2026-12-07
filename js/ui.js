@@ -65,9 +65,11 @@ function usePotion(id, auto) {
   return true;
 }
 // compra automática (Perfil): quando uma poção acaba, compra a quantidade escolhida (ou o que der com os Fragmentos)
+// cada poção tem a sua opção: S.potBuy = { vida: { on, qty }, essencia: { on, qty } }
+const potBuyOf = id => { const b = S.potBuy || {}; return b[id] || { on: false, qty: 10 }; };
 function potionAutoBuy() {
-  const ab = S.potBuy; if (!ab || !ab.on) return;
   for (const pt of POTIONS) {
+    const ab = potBuyOf(pt.id); if (!ab.on) continue;
     if ((S.potions && S.potions[pt.id]) > 0) continue;
     const q = Math.min(Math.max(1, Math.floor(ab.qty || 1)), Math.floor(S.frags / pt.cost));
     if (q < 1) continue;
@@ -180,8 +182,11 @@ const UI = {
     $('pa-vida').innerHTML = potOpts; $('pa-ess').innerHTML = potOpts;
     const potSet = (k, el) => el.addEventListener('change', () => { S.potAuto = Object.assign({}, S.potAuto, { [k]: +el.value }); writeSave(); });
     potSet('vida', $('pa-vida')); potSet('essencia', $('pa-ess'));
-    $('pa-buy').addEventListener('change', e => { S.potBuy = Object.assign({ qty: 10 }, S.potBuy, { on: e.target.checked }); writeSave(); if (S.potBuy.on) potionAutoBuy(); });
-    $('pa-buy-q').addEventListener('change', e => { const v = Math.max(1, Math.min(9999, Math.floor(+e.target.value || 1))); e.target.value = v; S.potBuy = Object.assign({ on: false }, S.potBuy, { qty: v }); writeSave(); });
+    for (const pt of POTIONS) {
+      const set = o => { S.potBuy = Object.assign({}, S.potBuy, { [pt.id]: Object.assign({}, potBuyOf(pt.id), o) }); writeSave(); };
+      $('pa-buy-' + pt.id).addEventListener('change', e => { set({ on: e.target.checked }); if (e.target.checked) potionAutoBuy(); });
+      $('pa-buy-q-' + pt.id).addEventListener('change', e => { const v = Math.max(1, Math.min(9999, Math.floor(+e.target.value || 1))); e.target.value = v; set({ qty: v }); });
+    }
     $('pf-res').addEventListener('click', e => { if (e.target.closest('[data-shop]')) { if (!this.visible('p-loja')) this.togglePanel('p-loja'); } });
     $('ring-list').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -375,9 +380,11 @@ const UI = {
       if (document.activeElement !== pe && pe.value !== String(pa.essencia || 0)) pe.value = String(pa.essencia || 0);
       const nv = (S.potions && S.potions.vida) || 0, ne = (S.potions && S.potions.essencia) || 0;
       $('pa-vida-n').textContent = '×' + fmt(nv); $('pa-ess-n').textContent = '×' + fmt(ne);
-      const ab = S.potBuy || {}, cb = $('pa-buy'), qi = $('pa-buy-q');
-      if (cb.checked !== !!ab.on) cb.checked = !!ab.on;
-      if (document.activeElement !== qi && qi.value !== String(ab.qty || 10)) qi.value = String(ab.qty || 10); }
+      for (const pt of POTIONS) {
+        const ab = potBuyOf(pt.id), cb = $('pa-buy-' + pt.id), qi = $('pa-buy-q-' + pt.id);
+        if (cb.checked !== !!ab.on) cb.checked = !!ab.on;
+        if (document.activeElement !== qi && qi.value !== String(ab.qty || 10)) qi.value = String(ab.qty || 10);
+      } }
     $('pf-gold').textContent = fmt(S.gold || 0);
     $('pf-bot').textContent = Bot.status;
     $('pf-bot-tag').textContent = Bot.controlling() ? 'Bot' : 'Você';
