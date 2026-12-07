@@ -258,3 +258,78 @@ const HeroSheet = {
   };
 })();
 HeroSheet.load();
+// Mago (pedido do usuário): a bolinha do cajado fica na cor do anel equipado
+// (fogo, elétrico, gelo, sombrio). Cada quadro recolorido fica guardado.
+const StaffOrb = {
+  PAL: {
+    fogo: ['#7a1606', '#ff4a1a', '#ffb020', '#fff0a0'],
+    gelo: ['#1a5a8a', '#5ac8ff', '#c8f2ff', '#ffffff'],
+    eletrico: ['#7a6a08', '#f5d21a', '#fff36a', '#ffffff'],
+    sombrio: ['#2a0a4a', '#8a4aff', '#c080ff', '#f0d8ff'],
+  },
+  rgb: h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)),
+  hue(r, g, b) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx === mn) return -1;
+    let h = mx === r ? ((g - b) / (mx - mn)) * 60 : mx === g ? (2 + (b - r) / (mx - mn)) * 60 : (4 + (r - g) / (mx - mn)) * 60;
+    return h < 0 ? h + 360 : h;
+  },
+  // azul-ciano forte da bolinha (o chapéu e a roupa são roxos, ficam de fora)
+  isOrb(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), h = this.hue(r, g, b); return mx >= 120 && (mx - mn) / mx >= .35 && h >= 185 && h <= 232; },
+  isBlue(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), h = this.hue(r, g, b); return mx >= 50 && (mx - mn) / mx >= .25 && h >= 180 && h <= 240; },
+  recolor(q, el) {
+    const P = this.PAL[el].map(this.rgb), { w, h } = q;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(q.cv, 0, 0);
+    const id = g.getImageData(0, 0, w, h), d = id.data, on = new Uint8Array(w * h);
+    for (let p = 0; p < w * h; p++) { const i = p * 4; if (d[i + 3] && this.isOrb(d[i], d[i + 1], d[i + 2])) on[p] = 1; }
+    // grupos de pixels da bolinha: fica o maior e os que estão perto dele
+    const lab = new Int32Array(w * h).fill(-1), comps = [];
+    for (let p0 = 0; p0 < w * h; p0++) {
+      if (!on[p0] || lab[p0] >= 0) continue;
+      const st = [p0], cp = { n: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1, px: [] }; lab[p0] = comps.length;
+      while (st.length) {
+        const p = st.pop(), x = p % w, y = (p / w) | 0; cp.n++; cp.px.push(p);
+        cp.x0 = Math.min(cp.x0, x); cp.x1 = Math.max(cp.x1, x); cp.y0 = Math.min(cp.y0, y); cp.y1 = Math.max(cp.y1, y);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+          const k = ny * w + nx; if (on[k] && lab[k] < 0) { lab[k] = comps.length; st.push(k); }
+        }
+      }
+      comps.push(cp);
+    }
+    if (!comps.length) return q;
+    const big = comps.reduce((a, b) => b.n > a.n ? b : a), M = 4;
+    const keep = new Uint8Array(w * h);
+    for (const cp of comps) if (cp === big || (cp.x1 >= big.x0 - M && cp.x0 <= big.x1 + M && cp.y1 >= big.y0 - M && cp.y0 <= big.y1 + M)) for (const p of cp.px) keep[p] = 1;
+    // borda escura azul colada na bolinha também troca de cor
+    for (let y = big.y0 - M; y <= big.y1 + M; y++) for (let x = big.x0 - M; x <= big.x1 + M; x++) {
+      if (x < 0 || y < 0 || x >= w || y >= h) continue; const p = y * w + x, i = p * 4;
+      if (keep[p] || !d[i + 3] || !this.isBlue(d[i], d[i + 1], d[i + 2])) continue;
+      let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < h && keep[ny * w + nx] === 1) { near = true; break; } }
+      if (near) keep[p] = 2;
+    }
+    for (let p = 0; p < w * h; p++) {
+      if (!keep[p]) continue; const i = p * 4;
+      // brilho do pixel -> degradê da cor do anel (escuro, cor, claro, brilho)
+      const t = Math.max(0, Math.min(1, (Math.max(d[i], d[i + 1], d[i + 2]) / 255 - .25) / .75)) * 3;
+      const k = Math.min(2, Math.floor(t)), f = t - k, A = P[k], B = P[k + 1];
+      d[i] = A[0] + (B[0] - A[0]) * f; d[i + 1] = A[1] + (B[1] - A[1]) * f; d[i + 2] = A[2] + (B[2] - A[2]) * f;
+    }
+    g.putImageData(id, 0, 0);
+    return Object.assign({}, q, { cv: c });
+  },
+  frame(q, el) {
+    if (!q || !q.cv || !this.PAL[el]) return q;
+    const C = q._orb || (q._orb = {});
+    return C[el] || (C[el] = this.recolor(q, el));
+  },
+};
+(() => {
+  const base = Hero.animFrame.bind(Hero);
+  Hero.animFrame = function (cls, p, shadow) {
+    const q = base(cls, p, shadow);
+    if (cls !== 'mago' || shadow || !HeroSheet.ready || typeof Rings === 'undefined') return q;
+    const r = Rings.equipped();
+    return r ? StaffOrb.frame(q, r.el) : q;
+  };
+})();
