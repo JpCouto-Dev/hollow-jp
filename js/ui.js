@@ -401,9 +401,7 @@ const UI = {
       }
       c.strokeStyle = cur ? '#f2d08a' : '#7a5a2a'; c.lineWidth = 1;
       c.strokeRect(Math.round(X(r.world.x)) + .5, Math.round(Y(r.world.y)) + .5, Math.round(w * sc), Math.round(h * sc));
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        if (r.map[y][x] === 'B') { c.fillStyle = '#ffd36a'; c.fillRect(X(r.world.x + x) - 1, Y(r.world.y + y) - 1, 4, 4); }
-      }
+      // (bancos tirados dos mapas: o mapa não marca mais o ponto amarelo)
       if (cur) {
         c.fillStyle = '#d9b26a'; c.font = 'bold 10px Segoe UI'; c.textAlign = 'center';
         c.fillText(r.name, X(r.world.x + w / 2), Y(r.world.y) - 2 < 10 ? Y(r.world.y + h) + 11 : Y(r.world.y) - 3);

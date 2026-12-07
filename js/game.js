@@ -916,8 +916,9 @@ const Game = {
           break;
         }
         case 'K': if (this.arena && !this.arena.over) this.enemies.push(this.boss = makeBoss(def.boss, e.tx, e.ty)); break;
-        case 'B': this.props.push({ type: 'bench', x: X - 4, y: Y }); break;
-        case 'L': this.props.push({ type: 'lore', x: X, y: Y, text: def.lore }); break;
+        // bancos e pedras de lore foram tirados dos mapas (pedido do usuário, 2026-12-07);
+        // sem banco, renascer e "continuar" usam o ponto de entrada da sala
+        case 'B': case 'L': break;
         case 'D': if (!S.abilities.dash) this.props.push({ type: 'relic', ability: 'dash', x: X + 8, y: Y + 6 }); break;
         case 'o': {
           const key = `${id}:${e.tx}:${e.ty}`;
