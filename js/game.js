@@ -256,6 +256,15 @@ const World = {
       }
       this.grid.push(r);
     }
+    this.lids = new Map();
+    for (const [d, cells] of Object.entries(this.doors)) {
+      const yd = Math.max(...cells.map(c => c.y));
+      if (yd < this.h - 2) continue; // só portas no fundo do mapa (buracos)
+      const xs = cells.filter(c => c.y === yd).map(c => c.x), x0 = Math.min(...xs), x1 = Math.max(...xs);
+      let top = -1;
+      for (let y = yd - 1; y >= 0 && this.grid[y][x0 - 1] === '#' && this.grid[y][x1 + 1] === '#'; y--) top = y;
+      if (top >= 0) for (let x = x0; x <= x1; x++) this.lids.set(top * this.w + x, d);
+    }
     const seed = Object.keys(ROOMS).indexOf(id) * 1000 + 7;
     if (def._tiles && Art.bgKey && def._tiles.k && (def._tiles.key || '') !== Art.bgKey(id)) def._tiles = null; // enfeites do Normal x Médio/Difícil
     if (!def._tiles) def._tiles = Art.buildTiles({ w: this.w, h: this.h, grid: this.grid, seed, id });
@@ -277,6 +286,10 @@ const World = {
     return t === '#' || (this.isDoor(t) && (this.locked || (Bot.controlling() && t !== Bot.openDoor)));
   },
   isOneWay(x, y) { return this.at(x, y) === '='; },
+  // boca dos buracos que levam a outra sala (ex.: Trilha -> Abismo): no AUTO vira chão invisível,
+  // para o empurrão de golpes/tiros não derrubar o personagem lá dentro (pedido do usuário).
+  // Só abre quando o AUTO está indo a pé para o próximo mapa por esse buraco.
+  pitLid(x, y) { const d = this.lids && this.lids.get(y * this.w + x); return !!d && Bot.controlling() && Bot.openDoor !== d; },
   doorAt(b) {
     const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - .01) / T);
     const y0 = Math.floor(b.y / T), y1 = Math.floor((b.y + b.h - .01) / T);
@@ -311,7 +324,8 @@ function moveBody(b) {
     const ty = Math.floor((b.y + b.h - .01) / T);
     for (let tx = x0; tx <= x1; tx++) {
       const oneway = !b.ghost && !b.dropping && World.isOneWay(tx, ty) && prevBottom <= ty * T + .01;
-      if (World.isSolid(tx, ty) || oneway) { b.y = ty * T - b.h; b.vy = 0; b.onGround = true; break; }
+      const lid = b === Game.player && World.pitLid(tx, ty) && prevBottom <= ty * T + .01;
+      if (World.isSolid(tx, ty) || oneway || lid) { b.y = ty * T - b.h; b.vy = 0; b.onGround = true; break; }
     }
   } else if (b.vy < 0) {
     const ty = Math.floor(b.y / T);
