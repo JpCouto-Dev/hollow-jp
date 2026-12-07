@@ -38,20 +38,33 @@ function buyPotion(id) {
 }
 // usa uma poção: Vida cura 10% da vida máxima; Essência recupera 10% da Essência máxima (99)
 const ESS_MAX = 99;
-function usePotion(id) {
+// espera de 2 s entre um uso e outro, contada separada para cada tipo (vida não trava a essência)
+const POT_CD = 120;
+const potionCD = id => Math.max(0, ((Game.potReady && Game.potReady[id]) || 0) - Game.frame);
+function usePotion(id, auto) {
   const n = (S.potions && S.potions[id]) || 0, p = Game.player;
-  if (n <= 0 || Game.mode !== 'play' || p.state === 'dead') return;
+  if (n <= 0 || Game.mode !== 'play' || p.state === 'dead' || potionCD(id) > 0) return false;
   if (id === 'vida') {
-    const max = Stats.maxHp(); if (p.hp >= max) return UI.toast('A vida já está cheia', 'warn');
+    const max = Stats.maxHp(); if (p.hp >= max) { if (!auto) UI.toast('A vida já está cheia', 'warn'); return false; }
     const add = Math.min(max - p.hp, Math.ceil(max * .1)); p.hp += add;
     FX.num(p.cx, p.y - 8, '+' + fmt(add), '#7cff8a');
   } else if (id === 'essencia') {
-    if (S.essence >= ESS_MAX) return UI.toast('A Essência já está cheia', 'warn');
+    if (S.essence >= ESS_MAX) { if (!auto) UI.toast('A Essência já está cheia', 'warn'); return false; }
     const add = Math.min(ESS_MAX - S.essence, Math.ceil(ESS_MAX * .1)); S.essence += add;
     FX.num(p.cx, p.y - 8, '+' + add + ' Essência', '#bfe8ff');
-  } else return;
+  } else return false;
   S.potions[id] = n - 1;
-  Sfx.play('heal'); writeSave(); UI.dirty = true; UI.full = true;
+  (Game.potReady = Game.potReady || {})[id] = Game.frame + POT_CD;
+  Sfx.play('heal'); if (!auto) writeSave(); UI.dirty = true; UI.full = true;
+  return true;
+}
+// AUTO: toma a poção quando a vida/Essência cai abaixo do limite escolhido no Perfil (0 = desligado)
+function potionAuto() {
+  if (!Bot.controlling() || !S.potAuto) return;
+  const p = Game.player; if (p.state !== 'normal') return;
+  const lv = S.potAuto.vida || 0, le = S.potAuto.essencia || 0;
+  if (lv && p.hp < Stats.maxHp() * lv / 100) usePotion('vida', true);
+  if (le && S.essence < ESS_MAX * le / 100) usePotion('essencia', true);
 }
 // frasco desenhado em SVG: [brilho, líquido, sombra]
 function potionIcon([hi, mid, lo]) {
@@ -145,6 +158,11 @@ const UI = {
       if (!this.sure('del_' + sl.id, `Apagar ${sl.name} de vez? Não dá para desfazer.`)) return;
       Slots.remove(sl.id); Sfx.play('ui'); this.toast(`${sl.name} foi apagado`, 'info'); this.showTitle();
     });
+    // Perfil: limites das poções no AUTO
+    const potOpts = '<option value="0">Desligado</option>' + [10, 20, 30, 40, 50, 60, 70, 80, 90].map(v => `<option value="${v}">${v}%</option>`).join('');
+    $('pa-vida').innerHTML = potOpts; $('pa-ess').innerHTML = potOpts;
+    const potSet = (k, el) => el.addEventListener('change', () => { S.potAuto = Object.assign({}, S.potAuto, { [k]: +el.value }); writeSave(); });
+    potSet('vida', $('pa-vida')); potSet('essencia', $('pa-ess'));
     $('pf-res').addEventListener('click', e => { if (e.target.closest('[data-shop]')) { if (!this.visible('p-loja')) this.togglePanel('p-loja'); } });
     $('ring-list').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -324,6 +342,11 @@ const UI = {
     $('pf-ess').style.width = (S.essence / 99 * 100) + '%';
     $('pf-ess-txt').textContent = `${S.essence} / 99`;
     $('pf-frags').textContent = fmt(S.frags);
+    { const pa = S.potAuto || {}, pv = $('pa-vida'), pe = $('pa-ess');
+      if (document.activeElement !== pv && pv.value !== String(pa.vida || 0)) pv.value = String(pa.vida || 0);
+      if (document.activeElement !== pe && pe.value !== String(pa.essencia || 0)) pe.value = String(pa.essencia || 0);
+      const nv = (S.potions && S.potions.vida) || 0, ne = (S.potions && S.potions.essencia) || 0;
+      $('pa-vida-n').textContent = '×' + fmt(nv); $('pa-ess-n').textContent = '×' + fmt(ne); }
     $('pf-gold').textContent = fmt(S.gold || 0);
     $('pf-bot').textContent = Bot.status;
     $('pf-bot-tag').textContent = Bot.controlling() ? 'Bot' : 'Você';
@@ -594,7 +617,7 @@ const UI = {
       return `<div class="shop-item potion">
         <div class="u-icon">${potionIcon(pt.color)}</div>
         <div class="u-info"><b>${pt.name}</b> <span class="muted">você tem <b>${fmt(n)}</b></span><small>${pt.desc}</small></div>
-        <button class="sbtn" data-usepot="${pt.id}" ${n > 0 ? '' : 'disabled'}>Usar</button>
+        ${(() => { const cd = potionCD(pt.id); return `<button class="sbtn" data-usepot="${pt.id}" ${n > 0 && !cd ? '' : 'disabled'}>${cd ? (cd / 60).toFixed(1).replace('.', ',') + 's' : 'Usar'}</button>`; })()}
         <button class="sbtn ${ok ? 'gold' : ''}" data-buypot="${pt.id}" ${ok ? '' : 'disabled'}>◆ ${fmt(pt.cost)}</button>
       </div>`; }).join('');
     if (this._shop !== html) { this._shop = html; $('shop-list').innerHTML = html; }

@@ -20,6 +20,7 @@ function defaultSave() {
     level: 1, xp: 0, essence: 0, frags: 0,
     up: {}, items: {},
     potions: {}, // poções compradas na Loja (usadas no botão Usar)
+    potAuto: { vida: 0, essencia: 0 }, // AUTO toma a poção abaixo destes % (0 = desligado), escolhido no Perfil
     abilities: { dash: false, double: false },
     auto: true, autoBuy: false, hunt: 'clareira', huntD: 0, huntTab: 0, autoAdvance: true, huntPinned: false, speed: 1,
     attr: {}, attrAuto: false, econ: 2,
@@ -1337,6 +1338,7 @@ const Game = {
     if (this.arena && !this.arena.over && this.boss && this.boss.state !== 'sleep' && this.boss.state !== 'roar') this.arena.fightT = (this.arena.fightT || 0) + 1;
     if (!this.arena && HUNTS.includes(World.id) && S.daily && this.player.state === 'normal') { S.daily.huntT = (S.daily.huntT || 0) + 1; if (S.daily.huntT % 3600 === 0) Quests.prog('hunt'); }
     if (this.frame % 90 === 45 && this.mode === 'play') this.checkAdvance();
+    if (this.mode === 'play') potionAuto();
 
     if (this.fade.phase) {
       if (this.fade.phase === 'out') { this.fade.a += .09; if (this.fade.a >= 1) { this.fade.a = 1; this.fade.cb && this.fade.cb(); this.fade.phase = 'in'; } }
