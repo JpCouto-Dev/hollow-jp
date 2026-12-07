@@ -343,7 +343,7 @@ const RefArt = {
     for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) {
       if (skip > 0) { skip--; continue; }
       const X = x * TT, Y = y * TT, r = hash(x, y, 600 + seed);
-      if (solid(x, y) && air(x, y - 1) && air(x, y - 2) && r < fR) {
+      if (solid(x, y) && air(x, y - 1) && air(x, y - 2) && at(x, y - 1) !== '^' && at(x, y - 2) !== '^' && r < fR) { // nada de enfeite (lanterna, cristal...) dentro dos espinhos
         const key = this.pick(table, hash(x, y, 601 + seed)), im = I[pre + key], D = meta(key);
         if (!im) continue;
         let fits = true; for (let r2 = 3; r2 <= Math.ceil(im.height / TT); r2++) if (!air(x, y - r2)) fits = false; // itens altos precisam de espaço
