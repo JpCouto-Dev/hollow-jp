@@ -292,16 +292,26 @@ const Bot = {
       }
       return out;
     };
-    const key = (x, y) => y * W + x, prev = new Map([[key(sx, sy), null]]), q = [[sx, sy]];
-    while (q.length) {
-      const [x, y] = q.shift();
+    // menor custo (não menor número de movimentos): andar custa 1 por bloco e pular custa caro,
+    // então só pula onde precisa (degrau, vão, espinho) ou quando poupa muito caminho (pedido do usuário)
+    const cost = m => m.type === 'jump' ? 6 + Math.abs(m.x - m.sx) + m.h : m.type === 'drop' ? 1.5 + (m.y - m.sy) * .1 : 1 + (m.y - m.sy) * .1;
+    const key = (x, y) => y * W + x, best = new Map([[key(sx, sy), 0]]), prev = new Map([[key(sx, sy), null]]);
+    const heap = [[0, sx, sy, null]];
+    const push = it => { heap.push(it); let i = heap.length - 1; while (i > 0) { const j = (i - 1) >> 1; if (heap[j][0] <= heap[i][0]) break; [heap[i], heap[j]] = [heap[j], heap[i]]; i = j; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
+    const build = (m, x, y) => { const path = [m]; let k = key(x, y); while (prev.get(k)) { path.unshift(prev.get(k)); k = key(prev.get(k).sx, prev.get(k).sy); } return path; };
+    while (heap.length) {
+      const [c, x, y, doorMv] = pop();
+      if (doorMv) return build(doorMv, doorMv.sx, doorMv.sy);
+      if (c > (best.get(key(x, y)) ?? Infinity)) continue;
+      if (goal && (x !== sx || y !== sy) && goal(x, y)) return build(prev.get(key(x, y)), prev.get(key(x, y)).sx, prev.get(key(x, y)).sy);
       for (const m of moves(x, y)) {
         m.sx = x; m.sy = y;
-        if (m.door) { const path = [m]; let k = key(x, y); while (prev.get(k)) { path.unshift(prev.get(k)); k = key(prev.get(k).sx, prev.get(k).sy); } return path; }
+        const nc = c + cost(m);
+        if (m.door) { push([nc, m.x, m.y, m]); continue; }
         const k = key(m.x, m.y);
-        if (prev.has(k)) continue;
-        prev.set(k, m); q.push([m.x, m.y]);
-        if (goal && goal(m.x, m.y)) { const path = [m]; let j = key(x, y); while (prev.get(j)) { path.unshift(prev.get(j)); j = key(prev.get(j).sx, prev.get(j).sy); } return path; }
+        if (nc >= (best.get(k) ?? Infinity)) continue;
+        best.set(k, nc); prev.set(k, m); push([nc, m.x, m.y, null]);
       }
     }
     return null;
