@@ -273,7 +273,8 @@ const World = {
   isSolid(x, y) {
     const t = this.at(x, y);
     // portas viram parede quando a arena está trancada ou o bot está caçando
-    return t === '#' || (this.isDoor(t) && (this.locked || Bot.controlling()));
+    // (menos a porta da rota quando o AUTO está indo a pé para o próximo mapa)
+    return t === '#' || (this.isDoor(t) && (this.locked || (Bot.controlling() && t !== Bot.openDoor)));
   },
   isOneWay(x, y) { return this.at(x, y) === '='; },
   doorAt(b) {
@@ -846,7 +847,7 @@ const Game = {
     Store.set('musgo_online', SLOT || '');
     ensureWeek();
     Session.reset();
-    this.arena = null;
+    this.arena = null; this.walk = null;
     this.player.reset();
     this.enterRoom('clareira', { spawn: true });
     this.mode = 'play';
@@ -862,7 +863,7 @@ const Game = {
     const away = (Date.now() - (S.lastSeen || Date.now())) / 1000;
     ensureWeek();
     Session.reset();
-    this.arena = null;
+    this.arena = null; this.walk = null;
     this.player.reset();
     const room = S.auto && ROOMS[S.hunt] ? S.hunt : S.bench.room;
     this.enterRoom(room, S.auto ? { spawn: true } : { bench: true });
@@ -1073,6 +1074,7 @@ const Game = {
     if (this.fade.phase) return; // já está trocando de sala
     // escolher à mão uma área abaixo da melhor "fixa" a caçada ali
     if (manual) { const b = bestHuntD(); S.huntPinned = ladderIdx(id, d) < ladderIdx(b.id, b.d); }
+    this.walk = null;
     Sfx.play('door');
     this.transition(() => { S.hunt = id; S.huntD = d; this.player.state = 'normal'; this.enterRoom(id, { spawn: true }); });
     UI.full = true;
@@ -1086,10 +1088,19 @@ const Game = {
     if (this.props.some(o => o.type === 'relic' && !o.gone)) return;
     const best = bestHuntD();
     const cur = HUNTS.includes(World.id) ? World.id : S.hunt;
-    if (ladderIdx(best.id, best.d) > ladderIdx(cur, this.huntD())) {
+    const curD = HUNTS.includes(World.id) ? this.huntD() : (S.huntD || 0);
+    if (ladderIdx(best.id, best.d) > ladderIdx(cur, curD)) {
+      if (this.walk && this.walk.id === best.id && this.walk.d === best.d) return; // já está indo
+      // vai andando, sala por sala, até a porta do próximo mapa (pedido do usuário);
+      // trocar de dificuldade não tem porta: aí viaja direto, como antes
+      if (best.d === curD && Bot.doorToward(World.id, best.id)) {
+        this.walk = { id: best.id, d: best.d };
+        UI.toast(`Indo a pé para ${huntName(best.id, best.d)} (Nv. ${huntLevel(best.id, best.d)}+)`, 'gold');
+        return;
+      }
       UI.toast(`Avançando para ${huntName(best.id, best.d)} (Nv. ${huntLevel(best.id, best.d)}+)`, 'gold');
       this.travel(best.id, false, best.d);
-    }
+    } else this.walk = null;
   },
 
   // ----- chefes semanais -----
@@ -1101,7 +1112,7 @@ const Game = {
     if (S.weekly.done[key]) return UI.toast(`${def.name} (${D.name}) já foi derrotado esta semana`, 'warn');
     if (this.player.state !== 'normal' && this.player.state !== 'rest') return;
     S.weekly.tries = S.weekly.tries || {}; S.weekly.tries[key] = (S.weekly.tries[key] || 0) + 1; // só conta como feito ao vencer
-    this.arena = { id, diff, over: false, endT: 0, won: false };
+    this.arena = { id, diff, over: false, endT: 0, won: false }; this.walk = null;
     writeSave();
     Sfx.play('door');
     this.transition(() => {
@@ -1422,6 +1433,8 @@ const Game = {
           Sfx.play('door');
           this.transition(() => {
             if (hd > 0 && HUNTS.includes(link.to)) { S.hunt = link.to; S.huntD = hd; }
+            // chegou a pé no próximo mapa: passa a caçar nele
+            if (this.walk && link.to === this.walk.id) { S.hunt = link.to; S.huntD = this.walk.d; S.huntPinned = false; this.walk = null; UI.full = true; }
             this.enterRoom(link.to, { door: link.door });
           });
         }
