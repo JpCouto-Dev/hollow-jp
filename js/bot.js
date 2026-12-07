@@ -19,7 +19,7 @@ const Bot = {
 
   controlling() { return S.auto && this.manualT <= 0 && Game.mode === 'play'; },
 
-  onRoom() { this.kiteT = 0; this.hopDir = 0; this.route = null; this.openDoor = null; this.walkT = 0; this.ignore.clear(); this.stuck = 0; this.chaseT = 0; this.jumpT = 0; this.flushRate(true); },
+  onRoom() { this.homeT = 0; this.highT = 0; this.hroute = null; this.kiteT = 0; this.hopDir = 0; this.route = null; this.openDoor = null; this.walkT = 0; this.ignore.clear(); this.stuck = 0; this.chaseT = 0; this.jumpT = 0; this.flushRate(true); },
 
   // mede ganhos reais por hora em cada área (usado nos ganhos offline)
   track(frags, xp) {
@@ -120,6 +120,8 @@ const Bot = {
     else if (relic) { tgt = { x: relic.x, y: relic.y }; kind = 'relic'; }
     // subiu de nível: vai andando até a porta do próximo mapa (pedido do usuário)
     else if (Game.walk && (tgt = this.walkRoute(p))) kind = 'door';
+    // preso num canto alto (ex.: chegando no Abismo pelo buraco, na escada de galhos): desce pela rota até o chão do spawn
+    else if (this.homeT > 0 && (tgt = this.homeRoute(p))) kind = 'home';
     else if (candidates.length) {
       let best = null, bs = 1e9;
       for (const e of candidates) {
@@ -142,7 +144,8 @@ const Bot = {
       tgt = { x: sp.x + 5, y: sp.y + 7 }; kind = 'idle';
     }
     this.status = kind === 'enemy' ? (tgt.e.isBoss ? `Lutando: ${tgt.e.def.name}` : `Caçando ${BESTIARY[tgt.e.kind].name}${tgt.e.rare ? ' ' + RARE_TYPES[tgt.e.rare].name + ' ' + RARE_TYPES[tgt.e.rare].icon : ''}`)
-      : kind === 'echo' ? 'Recuperando o eco' : kind === 'coin' ? 'Coletando fragmentos' : kind === 'stash' ? 'Coletando cristais' : kind === 'relic' ? 'Pegando a relíquia' : kind === 'door' ? `Indo para ${huntName(Game.walk.id, Game.walk.d)}` : 'Aguardando inimigos';
+      : kind === 'echo' ? 'Recuperando o eco' : kind === 'coin' ? 'Coletando fragmentos' : kind === 'stash' ? 'Coletando cristais' : kind === 'relic' ? 'Pegando a relíquia' : kind === 'door' ? `Indo para ${huntName(Game.walk.id, Game.walk.d)}` : kind === 'home' ? 'Descendo para o chão do mapa' : 'Aguardando inimigos';
+    const pathing = kind === 'door' || kind === 'home';
     if (kind !== 'door') this.openDoor = null;
 
     // perseguição longa demais = ignora esse alvo por um tempo
@@ -203,13 +206,13 @@ const Bot = {
         if (above && !e.isBoss && !p.onGround && S.abilities.double && p.canDouble && p.vy > -1 && dy < -30) { c.hit.add('jump'); c.held.add('jump'); this.jumpT = 14; }
       }
     } else if (kind === 'idle' && Math.abs(dx) < 10) dir = 0;
-    else if (kind === 'door') dir = this.walkSteer(p, tgt, dir, H, jump);
+    else if (pathing) dir = this.walkSteer(p, tgt, dir, H, jump);
 
     // descer de galhos
-    if (kind !== 'door' && dy > 28 && p.onGround && p.standingOnOneWay() && Math.abs(dx) < 80) { H('down'); c.hit.add('jump'); }
+    if (!pathing && dy > 28 && p.onGround && p.standingOnOneWay() && Math.abs(dx) < 80) { H('down'); c.hit.add('jump'); }
 
     // no ar sobre espinhos ou buraco: nunca para no meio do salto
-    if (kind !== 'door' && !p.onGround && (this.spikesBelow(p) || this.pitBelow(p))) {
+    if (!pathing && !p.onGround && (this.spikesBelow(p) || this.pitBelow(p))) {
       const pref = dir || this.lastDir || 1;
       for (const d of [pref, 0, -pref]) if (this.landsSafe(p, d)) { dir = d; break; }
       if (dir === 0) { /* parado no ar: mantém */ }
@@ -224,7 +227,7 @@ const Bot = {
 
     if (dir !== 0) {
       H(dir > 0 ? 'right' : 'left');
-      if (kind !== 'door') this.navigate(p, dir, dx, dy, kind, jump, H); // a rota já desvia de paredes e espinhos
+      if (!pathing) this.navigate(p, dir, dx, dy, kind, jump, H); // a rota já desvia de paredes e espinhos
     }
 
     // preso?
@@ -232,6 +235,10 @@ const Bot = {
     else this.stuck = Math.max(0, this.stuck - 2);
     this.lastX = p.x;
     if (this.stuck === 40 || this.stuck === 100) jump(20);
+    if (this.stuck === 60 && !pathing && !Game.arena) this.homeT = 60 * 10; // preso: usa a rota até o chão do spawn
+    // indo e voltando num degrau alto com o alvo bem abaixo (ex.: escada de galhos do Abismo): 3 s sem descer = usa a rota
+    if (kind === 'enemy' && !Game.arena && p.onGround && dy > 40) { if (++this.highT > 180) { this.homeT = 60 * 10; this.highT = 0; } }
+    else if (p.onGround) this.highT = 0;
     if (this.stuck > 220 && kind === 'enemy' && !tgt.e.isBoss) { this.ignore.set(tgt.e, now + 600); this.stuck = 0; }
     if (this.stuck > 420) { this.stuck = 0; Game.recall(); }
 
@@ -254,7 +261,7 @@ const Bot = {
   },
   // busca em largura nas células onde o personagem fica de pé: andar, cair, descer do galho e pular
   // (com pulo duplo se tiver); termina ao tocar uma célula da porta d. Retorna os movimentos.
-  pathTo(d, sx, sy) {
+  pathTo(d, sx, sy, goal) {
     const W = World.w, HH = World.h, JH = S.abilities.double ? 5 : 3, JX = 4;
     const at = (x, y) => World.at(x, y);
     const pass = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= HH) return false; const t = at(x, y); return t !== '#' && t !== '^' && (!World.isDoor(t) || t === d); };
@@ -292,7 +299,9 @@ const Bot = {
         m.sx = x; m.sy = y;
         if (m.door) { const path = [m]; let k = key(x, y); while (prev.get(k)) { path.unshift(prev.get(k)); k = key(prev.get(k).sx, prev.get(k).sy); } return path; }
         const k = key(m.x, m.y);
-        if (!prev.has(k)) { prev.set(k, m); q.push([m.x, m.y]); }
+        if (prev.has(k)) continue;
+        prev.set(k, m); q.push([m.x, m.y]);
+        if (goal && goal(m.x, m.y)) { const path = [m]; let j = key(x, y); while (prev.get(j)) { path.unshift(prev.get(j)); j = key(prev.get(j).sx, prev.get(j).sy); } return path; }
       }
     }
     return null;
@@ -314,6 +323,25 @@ const Bot = {
       }
     }
     const m = this.route && this.route.mv;
+    return m ? { x: m.x * T + 8, y: m.y * T + 8, mv: m } : null;
+  },
+  homeT: 0, hroute: null, highT: 0,
+  homeRoute(p) {
+    this.homeT--;
+    const sp = Game.spawnPoint; if (!sp) { this.homeT = 0; return null; }
+    const gx = Math.floor((sp.x + 5) / T), gy = Math.floor((sp.y + 13) / T);
+    const goal = (x, y) => y === gy && Math.abs(x - gx) <= 6;
+    if (p.onGround) {
+      const sx = Math.floor(p.cx / T), sy = Math.floor((p.y + p.h - 1) / T), r = this.hroute;
+      if (goal(sx, sy) || sy > gy) { this.homeT = 0; this.stuck = 0; return null; } // chegou: volta a caçar
+      if (!r || r.sx !== sx || r.sy !== sy || Game.frame - r.f > 30) {
+        const path = this.pathTo(null, sx, sy, goal);
+        if (!path) { this.homeT = 0; return null; }
+        let i = 0; while (path[i].type === 'walk' && path[i + 1] && path[i + 1].type === 'walk' && path[i + 1].y === path[i].y && path[i].y === sy) i++;
+        this.hroute = { sx, sy, f: Game.frame, mv: path[i] };
+      }
+    }
+    const m = this.hroute && this.hroute.mv;
     return m ? { x: m.x * T + 8, y: m.y * T + 8, mv: m } : null;
   },
   walkSteer(p, tgt, dir, H, jump) {
