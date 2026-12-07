@@ -1605,8 +1605,18 @@ const Game = {
 
 // ---------------- Loop ----------------
 function resize() {
+  const st = canvas.parentElement.getBoundingClientRect();
+  // tela mais alta que larga (celular em pé): o jogo fica no topo, na proporção certa, e sobra espaço
+  // embaixo para os controles de toque (js/mobile.js)
+  // (em pé a vista fica mais estreita, 256 de largura, para o jogo ocupar mais da tela)
+  const MINW = 256, tall = st.width / Math.max(1, st.height) < 320 / VIEW_H;
+  const gh = tall ? Math.min(Math.round(st.width * VIEW_H / MINW), Math.round(st.height * .62)) : Math.round(st.height);
+  canvas.style.height = tall ? gh + 'px' : '';
+  canvas.style.bottom = tall ? 'auto' : '';
+  document.documentElement.style.setProperty('--game-h', gh + 'px');
+  document.body.classList.toggle('tall', tall);
   const r = canvas.getBoundingClientRect();
-  VIEW_W = Math.max(320, Math.min(760, Math.round(VIEW_H * r.width / Math.max(1, r.height))));
+  VIEW_W = Math.max(tall ? MINW : 320, Math.min(760, Math.round(VIEW_H * r.width / Math.max(1, r.height))));
   // resolução interna: 4x quando a tela é grande (auras e efeitos ficam lisos, sem serrilhado), 2x nas pequenas;
   // sempre par, para o personagem em meio-pixel continuar certinho
   const dev = r.height * (window.devicePixelRatio || 1);

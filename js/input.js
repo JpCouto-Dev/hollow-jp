@@ -48,7 +48,7 @@ const Input = (() => {
   });
   addEventListener('keyup', e => { down.delete(e.code); released.add(e.code); });
   addEventListener('blur', () => down.clear());
-  const any = (set, a) => map[a].some(c => set.has(c));
+  const any = (set, a) => map[a].some(c => set.has(c)) || set.has('@' + a);
   const api = {
     virtual: null,
     held: a => (api.virtual && GAME.includes(a)) ? api.virtual.held.has(a) : any(down, a),
@@ -57,6 +57,12 @@ const Input = (() => {
     anyGamePressed: () => GAME.some(a => any(pressed, a)),
     anyGameHeld: () => GAME.some(a => any(down, a)),
     endFrame() { pressed.clear(); released.clear(); },
+    // controles de toque (celular/tablet, js/mobile.js): apertar/soltar uma ação
+    touch(a, on) {
+      const c = '@' + a;
+      if (on) { Sfx.init(); if (!down.has(c)) pressed.add(c); down.add(c); }
+      else { down.delete(c); released.add(c); }
+    },
     // ---- troca de teclas ----
     map, capture: null,
     // ações que a pessoa pode trocar, na ordem da tela

@@ -556,3 +556,67 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 /* barra de botões arrastável pelo Perfil */
 #navbar .nav-avatar { cursor: grab; touch-action: none; }
 #navbar.dragging, #navbar.dragging .nav-avatar { cursor: grabbing; }
+
+/* ============================================================
+   Celular e tablet (js/mobile.js)
+   ============================================================ */
+body.touch { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#app { height: 100dvh; }
+
+/* telas de título, menu, diálogos: cabem na tela e rolam se precisar */
+.title-box, .menu-box, .dlg-box, .pop-box { max-width: calc(100vw - 16px); max-height: calc(100% - 16px); overflow-y: auto; }
+body.small .title-box, body.small .menu-box { padding: 16px 14px; }
+body.small .logo { font-size: 30px; letter-spacing: 4px; }
+body.small .pop-box { min-width: 0; }
+body.touch .controls { display: none; } /* lista de teclas: não serve no toque */
+
+/* barra de título enxuta */
+body.small #titlebar { gap: 6px; padding: 0 6px; white-space: nowrap; }
+body.small #titlebar .ver, body.small #titlebar .sep, body.small #fps { display: none; }
+body.small #tb-area { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* painéis: folha embaixo, largura toda, um por vez */
+body.small .panel:not(.hidden) {
+  left: 4px !important; right: 4px !important; top: auto !important; bottom: 4px !important;
+  width: auto !important; min-width: 0; max-height: 62%; transform: none !important;
+  display: flex; flex-direction: column; z-index: 40 !important;
+}
+body.small .panel .pb { overflow-y: auto; min-height: 0; }
+body.small .panel .ph { cursor: default; }
+body.small .panel [data-act="lock"], body.small .panel [data-act="min"] { display: none; }
+body.small .panel [data-act="close"] { min-width: 34px; min-height: 30px; font-size: 16px; }
+body.small.tall .panel:not(.hidden) { top: calc(var(--game-h) + 4px) !important; max-height: none; }
+
+/* controles de toque */
+#touchpad { position: absolute; inset: 0; z-index: 15; pointer-events: none; }
+#touchpad.off { display: none; }
+#touchpad button {
+  pointer-events: auto; touch-action: none; position: absolute; display: grid; place-items: center;
+  width: 56px; height: 56px; border-radius: 50%; font-size: 22px; line-height: 1; color: #f2d08a;
+  background: radial-gradient(#2a2116cc, #120e0acc); border: 2px solid #7a5a2acc; box-shadow: 0 3px 10px #0008;
+  opacity: .55; user-select: none; -webkit-user-select: none;
+}
+#touchpad button small { display: block; font-size: 9px; font-weight: 600; margin-top: -10px; color: #d9b26a; }
+#touchpad button.on { opacity: .95; background: radial-gradient(#4a3a22, #1e1810); border-color: var(--gold-hi); }
+.tp-dpad { position: absolute; left: 14px; bottom: 14px; width: 168px; height: 168px; }
+.tp-dpad .tp-up { left: 56px; top: 0; } .tp-dpad .tp-down { left: 56px; bottom: 0; }
+.tp-dpad .tp-left { left: 0; top: 56px; } .tp-dpad .tp-right { right: 0; top: 56px; }
+.tp-acts { position: absolute; right: 14px; bottom: 14px; width: 176px; height: 168px; }
+.tp-acts .tp-jump { right: 0; bottom: 0; width: 68px; height: 68px; font-size: 26px; }
+.tp-acts .tp-atk { right: 76px; bottom: 6px; width: 64px; height: 64px; }
+.tp-acts .tp-dash { right: 6px; bottom: 80px; }
+.tp-acts .tp-heal { right: 80px; bottom: 84px; }
+/* celular em pé: controles no espaço embaixo do jogo, mais visíveis */
+body.tall #touchpad { top: var(--game-h); }
+body.tall #touchpad button { opacity: .85; }
+body.tall .tp-dpad, body.tall .tp-acts { bottom: max(18px, env(safe-area-inset-bottom)); }
+/* celular deitado (pouca altura): botões menores */
+@media (max-height: 500px) {
+  #touchpad button { width: 46px; height: 46px; font-size: 18px; }
+  .tp-dpad { width: 138px; height: 138px; left: 8px; bottom: 8px; }
+  .tp-dpad .tp-up, .tp-dpad .tp-down { left: 46px; } .tp-dpad .tp-left, .tp-dpad .tp-right { top: 46px; }
+  .tp-acts { width: 150px; height: 140px; right: 8px; bottom: 8px; }
+  .tp-acts .tp-jump { width: 56px; height: 56px; }
+  .tp-acts .tp-atk { right: 62px; width: 52px; height: 52px; }
+  .tp-acts .tp-dash { bottom: 64px; } .tp-acts .tp-heal { right: 64px; bottom: 68px; }
+}
