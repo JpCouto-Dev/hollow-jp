@@ -26,7 +26,7 @@ const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-stat
 
 // ---------- poções da Loja (ainda sem efeito; só aparecem na lista) ----------
 const POTIONS = [
-  { id: 'essencia', name: 'Poção de Essência', color: ['#8fd8ff', '#2f7fe0', '#163a8a'], desc: 'Recupera 10% da Essência máxima.', cost: 1 },
+  { id: 'essencia', name: 'Poção de Essência', color: ['#8fd8ff', '#2f7fe0', '#163a8a'], desc: 'Recupera 30% da Essência máxima.', cost: 1 },
   { id: 'vida', name: 'Poção de Vida', color: ['#ff9a9a', '#e0303a', '#7a0f1a'], desc: 'Cura 10% da vida máxima.', cost: 1 },
 ];
 // compra uma poção com Fragmentos comuns (◆)
@@ -41,7 +41,7 @@ function buyPotion(id) {
   UI.toast(`+${fmt(q)} ${pt.name}`, 'info');
   Sfx.play('buy'); writeSave(); UI.dirty = true; UI.full = true;
 }
-// usa uma poção: Vida cura 10% da vida máxima; Essência recupera 10% da Essência máxima (99)
+// usa uma poção: Vida cura 10% da vida máxima; Essência recupera 30% da Essência máxima (99)
 const ESS_MAX = 99;
 // espera de 2 s entre um uso e outro, contada separada para cada tipo (vida não trava a essência)
 const POT_CD = 120;
@@ -56,7 +56,7 @@ function usePotion(id, auto) {
     Quests.prog('heal'); if (Game.arena) Game.arena.heals = (Game.arena.heals || 0) + 1; // conta como "curar-se"
   } else if (id === 'essencia') {
     if (S.essence >= ESS_MAX) { if (!auto) UI.toast('A Essência já está cheia', 'warn'); return false; }
-    const add = Math.min(ESS_MAX - S.essence, Math.ceil(ESS_MAX * .1)); S.essence += add;
+    const add = Math.min(ESS_MAX - S.essence, Math.ceil(ESS_MAX * .3)); S.essence += add;
     FX.num(p.cx, p.y - 8, '+' + add + ' Essência', '#bfe8ff');
   } else return false;
   S.potions[id] = n - 1;
