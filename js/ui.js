@@ -36,6 +36,11 @@ const UI = {
     document.querySelectorAll('.panel').forEach(p => this.setupPanel(p));
 
     document.querySelectorAll('#navbar [data-panel]').forEach(b => b.addEventListener('click', () => { this.togglePanel(b.dataset.panel); Sfx.play('ui'); }));
+    // setinha ao lado do Perfil (pedido do usuário): recolhe/abre os outros botões; começa recolhida e lembra a escolha
+    const nav = document.getElementById('navbar'), fold = document.getElementById('nav-fold');
+    const setFold = on => { nav.classList.toggle('folded', on); fold.textContent = on ? '▶' : '◀'; fold.title = on ? 'Mostrar os botões' : 'Recolher os botões'; };
+    setFold(Store.get('musgo_navfold') !== '0');
+    fold.addEventListener('click', () => { const on = !nav.classList.contains('folded'); setFold(on); Store.set('musgo_navfold', on ? '1' : '0'); Sfx.play('ui'); });
     document.querySelector('#navbar [data-action="menu"]').addEventListener('click', () => { if (Game.mode === 'play') this.togglePause(true); });
     $('nav-auto').addEventListener('click', () => this.toggleAuto());
     $('nav-speed').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (b) { setSpeed(+b.dataset.speed); b.blur(); } });
