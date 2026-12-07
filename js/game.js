@@ -19,6 +19,7 @@ function defaultSave() {
     bench: { room: 'clareira' },
     level: 1, xp: 0, essence: 0, frags: 0,
     up: {}, items: {},
+    potions: {}, // poções compradas na Loja (usadas no botão Usar)
     abilities: { dash: false, double: false },
     auto: true, autoBuy: false, hunt: 'clareira', huntD: 0, huntTab: 0, autoAdvance: true, huntPinned: false, speed: 1,
     attr: {}, attrAuto: false, econ: 2,

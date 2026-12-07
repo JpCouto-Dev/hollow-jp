@@ -406,6 +406,10 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .shop-item { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
 .shop-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .shop-btns .sbtn { flex: 1; }
+.shop-sec { margin: 12px 0 8px; padding-top: 8px; border-top: 1px solid #3a2c18; color: var(--gold, #ffd23a); font-weight: 700; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
+.shop-item.potion .u-info { flex: 1; }
+.shop-item.potion .sbtn { min-width: 0; }
+.potion-ico { display: block; filter: drop-shadow(0 0 4px #ffffff22); }
 
 /* transformação */
 .tf-box { margin: 6px 0 2px; }

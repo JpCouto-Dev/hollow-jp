@@ -24,6 +24,46 @@ const controlsHTML = () => `
 
 const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis'];
 
+// ---------- poções da Loja (ainda sem efeito; só aparecem na lista) ----------
+const POTIONS = [
+  { id: 'essencia', name: 'Poção de Essência', color: ['#8fd8ff', '#2f7fe0', '#163a8a'], desc: 'Recupera 10% da Essência máxima.', cost: 1 },
+  { id: 'vida', name: 'Poção de Vida', color: ['#ff9a9a', '#e0303a', '#7a0f1a'], desc: 'Cura 10% da vida máxima.', cost: 1 },
+];
+// compra uma poção com Fragmentos comuns (◆)
+function buyPotion(id) {
+  const pt = POTIONS.find(x => x.id === id); if (!pt) return;
+  if (S.frags < pt.cost) return UI.toast('Fragmentos insuficientes', 'warn');
+  S.frags -= pt.cost; S.potions = S.potions || {}; S.potions[id] = (S.potions[id] || 0) + 1;
+  Sfx.play('buy'); writeSave(); UI.dirty = true; UI.full = true;
+}
+// usa uma poção: Vida cura 10% da vida máxima; Essência recupera 10% da Essência máxima (99)
+const ESS_MAX = 99;
+function usePotion(id) {
+  const n = (S.potions && S.potions[id]) || 0, p = Game.player;
+  if (n <= 0 || Game.mode !== 'play' || p.state === 'dead') return;
+  if (id === 'vida') {
+    const max = Stats.maxHp(); if (p.hp >= max) return UI.toast('A vida já está cheia', 'warn');
+    const add = Math.min(max - p.hp, Math.ceil(max * .1)); p.hp += add;
+    FX.num(p.cx, p.y - 8, '+' + fmt(add), '#7cff8a');
+  } else if (id === 'essencia') {
+    if (S.essence >= ESS_MAX) return UI.toast('A Essência já está cheia', 'warn');
+    const add = Math.min(ESS_MAX - S.essence, Math.ceil(ESS_MAX * .1)); S.essence += add;
+    FX.num(p.cx, p.y - 8, '+' + add + ' Essência', '#bfe8ff');
+  } else return;
+  S.potions[id] = n - 1;
+  Sfx.play('heal'); writeSave(); UI.dirty = true; UI.full = true;
+}
+// frasco desenhado em SVG: [brilho, líquido, sombra]
+function potionIcon([hi, mid, lo]) {
+  return `<svg class="potion-ico" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+    <rect x="9.5" y="2" width="5" height="2.6" rx="1" fill="#b98a4e"/>
+    <path d="M10 4.6h4v3.2c3.4 1.2 5.6 4.2 5.6 7.6 0 4.6-3.4 7.6-7.6 7.6s-7.6-3-7.6-7.6c0-3.4 2.2-6.4 5.6-7.6z" fill="#e8f1ff" fill-opacity=".22" stroke="#d9e6f5" stroke-width="1.1"/>
+    <path d="M5.6 14.6c2-1 4.2-.6 6.4.2 2.2.8 4.2 1 6.4-.1.1 4-3 6.9-6.4 6.9s-6.5-2.9-6.4-7z" fill="${mid}"/>
+    <path d="M7 17.4c1.6 2.2 4.6 3 7.4 2" stroke="${lo}" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".7"/>
+    <circle cx="9.2" cy="16.4" r="1.1" fill="${hi}"/><circle cx="14.4" cy="18.2" r=".7" fill="${hi}"/>
+    <path d="M8.2 9.6c-1 .8-1.6 1.8-1.8 3" stroke="#fff" stroke-width="1" fill="none" stroke-linecap="round" opacity=".55"/>
+  </svg>`;
+}
 const UI = {
   dirty: true, full: true, tick: 0, popupT: 0,
 
@@ -113,7 +153,7 @@ const UI = {
       else if (b.dataset.rscrap) { const r = Rings.ensure().list.find(x => x.id === +b.dataset.rscrap); if (r && (r.r < 2 || this.sure('rscrap' + r.id, `Desfazer ${Rings.name(r)} (${RING_RARITIES[r.r].name})?`))) Rings.scrap(r.id); }
       else if (b.dataset.rscrapall !== undefined) Rings.scrapNormals();
     });
-    $('shop-list').addEventListener('click', e => { const b = e.target.closest('[data-buyammo]'); if (b) Cls.buyAmmo(+b.dataset.buyammo); });
+    $('shop-list').addEventListener('click', e => { const b = e.target.closest('[data-buyammo]'); if (b) Cls.buyAmmo(+b.dataset.buyammo); const pb = e.target.closest('[data-buypot]'); if (pb) buyPotion(pb.dataset.buypot); const ub = e.target.closest('[data-usepot]'); if (ub) usePotion(ub.dataset.usepot); });
     $('shop-list').addEventListener('change', e => { if (e.target.id === 'autoammo') { S.autoAmmo = e.target.checked; if (S.autoAmmo && S.ammo < 40) Cls.autoAmmo(); writeSave(); this.full = true; this.dirty = true; } });
     $('t-new').addEventListener('click', () => this.openCreate(false));
 
@@ -549,6 +589,14 @@ const UI = {
       <label class="check"><input type="checkbox" id="autoammo" ${S.autoAmmo ? 'checked' : ''}> Comprar automaticamente quando estiver acabando</label>
       <div class="u-stats">O preço acompanha a melhor área liberada (◆ ${fmt(c)} a cada ${ARROW_PACK} ${sp.one}s). Com a compra automática, a compra de Status deixa uma reserva para a Loja.</div>`;
     }
+    // poções (pedido do usuário): custam 1 Fragmento comum cada
+    html += `<div class="shop-sec">Poções</div>` + POTIONS.map(pt => { const ok = S.frags >= pt.cost, n = (S.potions && S.potions[pt.id]) || 0;
+      return `<div class="shop-item potion">
+        <div class="u-icon">${potionIcon(pt.color)}</div>
+        <div class="u-info"><b>${pt.name}</b> <span class="muted">você tem <b>${fmt(n)}</b></span><small>${pt.desc}</small></div>
+        <button class="sbtn" data-usepot="${pt.id}" ${n > 0 ? '' : 'disabled'}>Usar</button>
+        <button class="sbtn ${ok ? 'gold' : ''}" data-buypot="${pt.id}" ${ok ? '' : 'disabled'}>◆ ${fmt(pt.cost)}</button>
+      </div>`; }).join('');
     if (this._shop !== html) { this._shop = html; $('shop-list').innerHTML = html; }
   },
   renderStatus() {
