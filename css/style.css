@@ -553,3 +553,6 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 #pf-hp.low { background: linear-gradient(#ff9a3a, #d0401a); animation: hplow 1s infinite; }
 @keyframes hplow { 50% { filter: brightness(1.5); } }
 .hp-label { margin-top: 3px; }
+/* barra de botões arrastável pelo Perfil */
+#navbar .nav-avatar { cursor: grab; touch-action: none; }
+#navbar.dragging, #navbar.dragging .nav-avatar { cursor: grabbing; }

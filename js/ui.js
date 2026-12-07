@@ -40,7 +40,33 @@ const UI = {
     const nav = document.getElementById('navbar'), fold = document.getElementById('nav-fold');
     const setFold = on => { nav.classList.toggle('folded', on); fold.textContent = on ? '▶' : '◀'; fold.title = on ? 'Mostrar os botões' : 'Recolher os botões'; };
     setFold(Store.get('musgo_navfold') !== '0');
-    fold.addEventListener('click', () => { const on = !nav.classList.contains('folded'); setFold(on); Store.set('musgo_navfold', on ? '1' : '0'); Sfx.play('ui'); });
+    fold.addEventListener('click', () => { const on = !nav.classList.contains('folded'); setFold(on); Store.set('musgo_navfold', on ? '1' : '0'); this.clampNav(); Sfx.play('ui'); });
+    // segurar e arrastar o botão Perfil move a barra para qualquer lugar da tela (pedido do usuário);
+    // um clique sem arrastar continua abrindo o Perfil. A posição fica guardada.
+    try { const pos = JSON.parse(Store.get('musgo_navpos') || 'null'); if (pos) this.placeNav(pos.x, pos.y); } catch (e) { }
+    addEventListener('resize', () => this.clampNav());
+    const av = nav.querySelector('.nav-avatar');
+    let drag = null, moved = false;
+    av.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const r = nav.getBoundingClientRect();
+      drag = { ox: e.clientX - r.left, oy: e.clientY - r.top, sx: e.clientX, sy: e.clientY }; moved = false;
+      av.setPointerCapture(e.pointerId);
+    });
+    av.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (!moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return;
+      moved = true; nav.classList.add('dragging');
+      const st = $('stage').getBoundingClientRect();
+      this.placeNav(e.clientX - st.left - drag.ox, e.clientY - st.top - drag.oy);
+    });
+    const end = () => {
+      if (!drag) return; drag = null; nav.classList.remove('dragging');
+      if (moved) Store.set('musgo_navpos', JSON.stringify({ x: parseFloat(nav.style.left), y: parseFloat(nav.style.top) }));
+    };
+    av.addEventListener('pointerup', end); av.addEventListener('pointercancel', end);
+    // depois de arrastar, o clique que vem junto não abre o Perfil
+    av.addEventListener('click', e => { if (moved) { e.stopImmediatePropagation(); e.preventDefault(); moved = false; } }, true);
     document.querySelector('#navbar [data-action="menu"]').addEventListener('click', () => { if (Game.mode === 'play') this.togglePause(true); });
     $('nav-auto').addEventListener('click', () => this.toggleAuto());
     $('nav-speed').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (b) { setSpeed(+b.dataset.speed); b.blur(); } });
@@ -133,6 +159,21 @@ const UI = {
     document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); }, true);
     document.addEventListener('mouseup', () => { if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); });
     this.updateNav();
+  },
+
+  // ---------- barra de botões móvel ----------
+  // põe a barra na posição (px dentro do palco), sem deixar sair da tela
+  placeNav(x, y) {
+    const nav = $('navbar'), st = $('stage').getBoundingClientRect();
+    nav.style.transform = 'none';
+    const w = nav.offsetWidth, h = nav.offsetHeight;
+    nav.style.left = Math.max(0, Math.min(st.width - w, x)) + 'px';
+    nav.style.top = Math.max(0, Math.min(st.height - h, y)) + 'px';
+  },
+  // reaplica o lugar escolhido (ao abrir/recolher a barra ou mudar o tamanho da janela)
+  clampNav() {
+    let pos = null; try { pos = JSON.parse(Store.get('musgo_navpos') || 'null'); } catch (e) { }
+    if (pos) this.placeNav(pos.x, pos.y);
   },
 
   // ---------- painéis ----------
