@@ -1252,11 +1252,13 @@ const Game = {
 
   respawn() {
     if (this.arena) return this.leaveArena('Você caiu! Pode tentar de novo no painel Bosses.');
+    // renasce no começo do mesmo mapa e na mesma dificuldade em que morreu (pedido do usuário)
+    const id = World.id, hd = this.huntD();
     this.transition(() => {
       const p = this.player;
       p.reset(); S.essence = 0;
-      if (S.auto && ROOMS[S.hunt]) this.enterRoom(S.hunt, { spawn: true });
-      else this.enterRoom(S.bench.room, { bench: true });
+      if (HUNTS.includes(id)) { S.hunt = id; S.huntD = hd; }
+      this.enterRoom(id, { spawn: true });
       p.inv = 60;
     });
   },
