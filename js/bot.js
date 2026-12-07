@@ -188,7 +188,10 @@ const Bot = {
         // Ali nem o golpe nem os tiros alcançam (a pedra fica no meio), então sobe/pula até ele em vez de esperar.
         const step = e.onGround && (e.y + e.h) < (p.y + p.h) - 6;
         // fica a uma distância de golpe, sem encostar
-        if (Math.abs(dx) < 10 + e.w / 2 && !above && !step) dir = 0;
+        // (monstro logo abaixo, colado no degrau: o golpe não alcança, então desce até ele)
+        const below = p.onGround && (e.y + e.h) > (p.y + p.h) + 6 && Math.abs(dx) < 3 * T;
+        if (Math.abs(dx) < 10 + e.w / 2 && !above && !step && !below) dir = 0;
+        else if (below) dir = Math.sign(dx) || p.facing;
         if (above && close && dy > -110 && p.onGround) jump(20);
         else if (step && Math.abs(dx) < 30 + e.w / 2 && p.onGround) jump(16);
         // pulo duplo para alcançar alvos altos
@@ -339,6 +342,9 @@ const Bot = {
     }
     if (this.attackIfPossible(p, [e], H)) return 0;
     if (lined) return 0; // em linha: espera a recarga parado
+    // monstro logo abaixo, colado num degrau (ex.: pedras do Pântano): a pedra tapa o tiro,
+    // então desce do degrau para o lado dele em vez de ficar parado na beirada
+    if (p.onGround && e.y + e.h > p.y + p.h + 6 && adx < 3 * T) return Math.sign(dx) || p.facing;
     return null;
   },
 
@@ -354,7 +360,8 @@ const Bot = {
         const sx = Math.floor((dir > 0 ? p.x + p.w + 2 + k * 8 : p.x - 2 - k * 8) / T);
         if (World.at(sx, foot) === '^' || World.at(sx, foot + 1) === '^') spikes = true;
       }
-      const targetBelow = dy > 20 && !this.pitAt(ahead, foot + 1);
+      // inimigo um degrau abaixo (centro ~16 px mais baixo) também conta: desce em vez de pular o vão
+      const targetBelow = dy > (kind === 'enemy' ? 12 : 20) && !this.pitAt(ahead, foot + 1);
       const targetAbove = dy < -28 && Math.abs(dx) < 60 && kind !== 'enemy';
       if (wall || spikes || (gap && !targetBelow) || targetAbove) jump(20);
     } else {
