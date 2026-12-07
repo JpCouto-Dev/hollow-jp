@@ -36,7 +36,7 @@ const Mobile = {
     UI.updateNav();
   },
 
-  // controles na tela: setas à esquerda; pular, atacar, dash e curar à direita.
+  // controles na tela: setas à esquerda; pular, atacar, dash e Poção de Vida à direita.
   // Tocar em qualquer um assume o controle (como apertar uma tecla); o botão AUTO devolve ao bot.
   buildPad() {
     const pad = document.createElement('div');
@@ -49,7 +49,7 @@ const Mobile = {
         '<button data-a="down" class="tp-down" aria-label="Baixo">▼</button>' +
       '</div>' +
       '<div class="tp-acts">' +
-        '<button data-a="heal" class="tp-heal" aria-label="Curar">✚<small>Curar</small></button>' +
+        '<button data-a="heal" class="tp-heal" aria-label="Poção de Vida">✚<small>Poção</small></button>' +
         '<button data-a="dash" class="tp-dash" aria-label="Dash">»<small>Dash</small></button>' +
         '<button data-a="attack" class="tp-atk" aria-label="Atacar">⚔<small>Atacar</small></button>' +
         '<button data-a="jump" class="tp-jump" aria-label="Pular">⤒<small>Pular</small></button>' +

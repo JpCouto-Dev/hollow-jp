@@ -17,7 +17,7 @@ const controlsHTML = () => `
   <div>${keyKbd('jump')}</div><span>Pular (segure = mais alto)</span>
   <div>${keyKbd('attack')}</div><span>Atacar (segure = ataca sem parar)</span>
   <div>${keyKbd('dash')}</div><span>Dash (após obter)</span>
-  <div>${keyKbd('heal')} segurar</div><span>Curar (33 de Essência)</span>
+  <div>${keyKbd('heal')}</div><span>Poção de Vida</span>
   <div>${keyKbd('up')}</div><span>Interagir / banco</span>
   <div>${keyKbd('map')} ${keyKbd('bag')} ${keyKbd('pause')}</div><span>Mapa · Mochila · Pausa</span>
   <div class="ctl-tip">Troque as teclas em <b>Menu › Controles</b></div>`;
@@ -30,10 +30,15 @@ const POTIONS = [
   { id: 'vida', name: 'Poção de Vida', color: ['#ff9a9a', '#e0303a', '#7a0f1a'], desc: 'Cura 10% da vida máxima.', cost: 1 },
 ];
 // compra uma poção com Fragmentos comuns (◆)
+// quantidade digitada na Loja para cada poção (pedido do usuário)
+const potQty = { essencia: 1, vida: 1 };
+const POT_QTY_MAX = 9999;
 function buyPotion(id) {
   const pt = POTIONS.find(x => x.id === id); if (!pt) return;
-  if (S.frags < pt.cost) return UI.toast('Fragmentos insuficientes', 'warn');
-  S.frags -= pt.cost; S.potions = S.potions || {}; S.potions[id] = (S.potions[id] || 0) + 1;
+  const q = Math.max(1, Math.min(POT_QTY_MAX, Math.floor(potQty[id] || 1)));
+  if (S.frags < pt.cost * q) return UI.toast('Fragmentos insuficientes', 'warn');
+  S.frags -= pt.cost * q; S.potions = S.potions || {}; S.potions[id] = (S.potions[id] || 0) + q;
+  UI.toast(`+${fmt(q)} ${pt.name}`, 'info');
   Sfx.play('buy'); writeSave(); UI.dirty = true; UI.full = true;
 }
 // usa uma poção: Vida cura 10% da vida máxima; Essência recupera 10% da Essência máxima (99)
@@ -48,6 +53,7 @@ function usePotion(id, auto) {
     const max = Stats.maxHp(); if (p.hp >= max) { if (!auto) UI.toast('A vida já está cheia', 'warn'); return false; }
     const add = Math.min(max - p.hp, Math.ceil(max * .1)); p.hp += add;
     FX.num(p.cx, p.y - 8, '+' + fmt(add), '#7cff8a');
+    Quests.prog('heal'); if (Game.arena) Game.arena.heals = (Game.arena.heals || 0) + 1; // conta como "curar-se"
   } else if (id === 'essencia') {
     if (S.essence >= ESS_MAX) { if (!auto) UI.toast('A Essência já está cheia', 'warn'); return false; }
     const add = Math.min(ESS_MAX - S.essence, Math.ceil(ESS_MAX * .1)); S.essence += add;
@@ -57,6 +63,17 @@ function usePotion(id, auto) {
   (Game.potReady = Game.potReady || {})[id] = Game.frame + POT_CD;
   Sfx.play('heal'); if (!auto) writeSave(); UI.dirty = true; UI.full = true;
   return true;
+}
+// compra automática (Perfil): quando uma poção acaba, compra a quantidade escolhida (ou o que der com os Fragmentos)
+function potionAutoBuy() {
+  const ab = S.potBuy; if (!ab || !ab.on) return;
+  for (const pt of POTIONS) {
+    if ((S.potions && S.potions[pt.id]) > 0) continue;
+    const q = Math.min(Math.max(1, Math.floor(ab.qty || 1)), Math.floor(S.frags / pt.cost));
+    if (q < 1) continue;
+    S.frags -= pt.cost * q; S.potions = S.potions || {}; S.potions[pt.id] = q;
+    UI.toast(`Compra automática: +${fmt(q)} ${pt.name}`, 'info'); UI.dirty = true; UI.full = true; writeSave();
+  }
 }
 // AUTO: toma a poção quando a vida/Essência cai abaixo do limite escolhido no Perfil (0 = desligado)
 function potionAuto() {
@@ -163,6 +180,8 @@ const UI = {
     $('pa-vida').innerHTML = potOpts; $('pa-ess').innerHTML = potOpts;
     const potSet = (k, el) => el.addEventListener('change', () => { S.potAuto = Object.assign({}, S.potAuto, { [k]: +el.value }); writeSave(); });
     potSet('vida', $('pa-vida')); potSet('essencia', $('pa-ess'));
+    $('pa-buy').addEventListener('change', e => { S.potBuy = Object.assign({ qty: 10 }, S.potBuy, { on: e.target.checked }); writeSave(); if (S.potBuy.on) potionAutoBuy(); });
+    $('pa-buy-q').addEventListener('change', e => { const v = Math.max(1, Math.min(9999, Math.floor(+e.target.value || 1))); e.target.value = v; S.potBuy = Object.assign({ on: false }, S.potBuy, { qty: v }); writeSave(); });
     $('pf-res').addEventListener('click', e => { if (e.target.closest('[data-shop]')) { if (!this.visible('p-loja')) this.togglePanel('p-loja'); } });
     $('ring-list').addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -172,6 +191,15 @@ const UI = {
       else if (b.dataset.rscrapall !== undefined) Rings.scrapNormals();
     });
     $('shop-list').addEventListener('click', e => { const b = e.target.closest('[data-buyammo]'); if (b) Cls.buyAmmo(+b.dataset.buyammo); const pb = e.target.closest('[data-buypot]'); if (pb) buyPotion(pb.dataset.buypot); const ub = e.target.closest('[data-usepot]'); if (ub) usePotion(ub.dataset.usepot); });
+    // quantidade das poções: atualiza o total do botão enquanto digita
+    $('shop-list').addEventListener('input', e => {
+      const id = e.target.dataset && e.target.dataset.potqty; if (!id) return;
+      const v = Math.max(1, Math.min(POT_QTY_MAX, Math.floor(+e.target.value || 1))); potQty[id] = v;
+      const pt = POTIONS.find(x => x.id === id), b = $('shop-list').querySelector(`[data-buypot="${id}"]`);
+      if (b && pt) { const ok = S.frags >= pt.cost * v; b.textContent = `Comprar · ◆ ${fmt(pt.cost * v)}`; b.disabled = !ok; b.classList.toggle('gold', ok); }
+    });
+    $('shop-list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.potqty) { buyPotion(e.target.dataset.potqty); e.target.blur(); } e.stopPropagation(); });
+    $('shop-list').addEventListener('focusout', e => { if (e.target.dataset && e.target.dataset.potqty) { e.target.value = potQty[e.target.dataset.potqty]; this._shop = null; } });
     $('shop-list').addEventListener('change', e => { if (e.target.id === 'autoammo') { S.autoAmmo = e.target.checked; if (S.autoAmmo && S.ammo < 40) Cls.autoAmmo(); writeSave(); this.full = true; this.dirty = true; } });
     $('t-new').addEventListener('click', () => this.openCreate(false));
 
@@ -346,7 +374,10 @@ const UI = {
       if (document.activeElement !== pv && pv.value !== String(pa.vida || 0)) pv.value = String(pa.vida || 0);
       if (document.activeElement !== pe && pe.value !== String(pa.essencia || 0)) pe.value = String(pa.essencia || 0);
       const nv = (S.potions && S.potions.vida) || 0, ne = (S.potions && S.potions.essencia) || 0;
-      $('pa-vida-n').textContent = '×' + fmt(nv); $('pa-ess-n').textContent = '×' + fmt(ne); }
+      $('pa-vida-n').textContent = '×' + fmt(nv); $('pa-ess-n').textContent = '×' + fmt(ne);
+      const ab = S.potBuy || {}, cb = $('pa-buy'), qi = $('pa-buy-q');
+      if (cb.checked !== !!ab.on) cb.checked = !!ab.on;
+      if (document.activeElement !== qi && qi.value !== String(ab.qty || 10)) qi.value = String(ab.qty || 10); }
     $('pf-gold').textContent = fmt(S.gold || 0);
     $('pf-bot').textContent = Bot.status;
     $('pf-bot-tag').textContent = Bot.controlling() ? 'Bot' : 'Você';
@@ -613,14 +644,18 @@ const UI = {
       <div class="u-stats">O preço acompanha a melhor área liberada (◆ ${fmt(c)} a cada ${ARROW_PACK} ${sp.one}s). Com a compra automática, a compra de Status deixa uma reserva para a Loja.</div>`;
     }
     // poções (pedido do usuário): custam 1 Fragmento comum cada
-    html += `<div class="shop-sec">Poções</div>` + POTIONS.map(pt => { const ok = S.frags >= pt.cost, n = (S.potions && S.potions[pt.id]) || 0;
-      return `<div class="shop-item potion">
+    html += `<div class="shop-sec">Poções</div>` + POTIONS.map(pt => { const q = potQty[pt.id] || 1, tot = pt.cost * q, ok = S.frags >= tot, n = (S.potions && S.potions[pt.id]) || 0;
+      const cd = potionCD(pt.id);
+      return `<div class="potion-box"><div class="shop-item potion">
         <div class="u-icon">${potionIcon(pt.color)}</div>
-        <div class="u-info"><b>${pt.name}</b> <span class="muted">você tem <b>${fmt(n)}</b></span><small>${pt.desc}</small></div>
-        ${(() => { const cd = potionCD(pt.id); return `<button class="sbtn" data-usepot="${pt.id}" ${n > 0 && !cd ? '' : 'disabled'}>${cd ? (cd / 60).toFixed(1).replace('.', ',') + 's' : 'Usar'}</button>`; })()}
-        <button class="sbtn ${ok ? 'gold' : ''}" data-buypot="${pt.id}" ${ok ? '' : 'disabled'}>◆ ${fmt(pt.cost)}</button>
-      </div>`; }).join('');
-    if (this._shop !== html) { this._shop = html; $('shop-list').innerHTML = html; }
+        <div class="u-info"><b>${pt.name}</b> <span class="muted">você tem <b>${fmt(n)}</b></span><small>${pt.desc} ◆ ${fmt(pt.cost)} cada.</small></div>
+        <button class="sbtn" data-usepot="${pt.id}" ${n > 0 && !cd ? '' : 'disabled'}>${cd ? (cd / 60).toFixed(1).replace('.', ',') + 's' : 'Usar'}</button>
+      </div>
+      <div class="pot-buy"><label>Quantidade <input type="number" min="1" max="${POT_QTY_MAX}" step="1" inputmode="numeric" data-potqty="${pt.id}" value="${q}"></label>
+        <button class="sbtn ${ok ? 'gold' : ''}" data-buypot="${pt.id}" ${ok ? '' : 'disabled'}>Comprar · ◆ ${fmt(tot)}</button></div></div>`; }).join('');
+    // não redesenha enquanto o jogador digita a quantidade (perderia o foco do campo)
+    const typing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.potqty;
+    if (this._shop !== html && !typing) { this._shop = html; $('shop-list').innerHTML = html; }
   },
   renderStatus() {
     const can = ATTRS.filter(a => !Stats.attrMaxed(a) && S.frags >= Stats.attrCost(a)).length;
@@ -637,7 +672,7 @@ const UI = {
         <button class="sbtn ${ok ? 'gold' : ''}" data-attr="${a.id}" ${ok ? '' : 'disabled'} title="Shift+clique: até +5">${max ? 'Máx.' : '◆ ' + fmt(cost)}</button>
       </div>`;
     }
-    html += `<div class="u-stats">Dano <b>${Stats.dmg()}</b> · Crítico <b>${(Stats.crit() * 100).toFixed(1)}%</b> · Bloqueio <b>${(Stats.block() * 100).toFixed(0)}%</b> · Recarga <b>${Stats.atkCD()}</b> · Vida <b>${Stats.maxHp()}</b> · Cura <b>${(Stats.healTime() / 60).toFixed(2)}s</b> · Essência/golpe <b>${Stats.soul()}</b> · Fragmentos <b>x${Stats.fragMult().toFixed(2)}</b> · XP <b>x${Stats.xpMult().toFixed(2)}</b></div>`;
+    html += `<div class="u-stats">Dano <b>${Stats.dmg()}</b> · Crítico <b>${(Stats.crit() * 100).toFixed(1)}%</b> · Bloqueio <b>${(Stats.block() * 100).toFixed(0)}%</b> · Recarga <b>${Stats.atkCD()}</b> · Vida <b>${Stats.maxHp()}</b> · Essência/golpe <b>${Stats.soul()}</b> · Fragmentos <b>x${Stats.fragMult().toFixed(2)}</b> · XP <b>x${Stats.xpMult().toFixed(2)}</b></div>`;
     if (this._status !== html) { this._status = html; $('status-list').innerHTML = html; }
   },
   renderQuests() {

@@ -21,6 +21,7 @@ function defaultSave() {
     up: {}, items: {},
     potions: {}, // poções compradas na Loja (usadas no botão Usar)
     potAuto: { vida: 0, essencia: 0 }, // AUTO toma a poção abaixo destes % (0 = desligado), escolhido no Perfil
+    potBuy: { on: false, qty: 10 }, // compra automática de poções quando acabam (Perfil)
     abilities: { dash: false, double: false },
     auto: true, autoBuy: false, hunt: 'clareira', huntD: 0, huntTab: 0, autoAdvance: true, huntPinned: false, speed: 1,
     attr: {}, attrAuto: false, econ: 2,
@@ -115,7 +116,8 @@ const Stats = {
   atkCD() { return Math.max(8, 19 - this.attr('agi')) * 2; },
   fragMult() { return (1 + this.attr('frt') * .1) * (S.items.po ? 1.25 : 1) * (S.items.escama ? 1.15 : 1) * (1 + Gear.sum('frag') / 100); },
   xpMult() { return (1 + this.attr('sab') * .1) * (S.items.antena ? 1.1 : 1) * (1 + Gear.sum('xp') / 100); },
-  soul() { return Math.round(11 * (1 + this.attr('esp') * .04 + Gear.sum('soul') / 100)); },
+  // Essência por ataque acertado: metade do que era (11 -> 5,5 na base; pedido do usuário)
+  soul() { return Math.max(1, Math.round(5.5 * (1 + this.attr('esp') * .04 + Gear.sum('soul') / 100))); },
   luck() { return Math.min(60, this.attr('frt')) * .01 + Gear.sum('luck') / 100; },
   // até o Nv20: x1,42 por nível; depois x1,25 (Nv50 no AUTO 1x com compra automática de Status)
   // até o Nv50 igual a antes; depois do 50 cada nível pede +11,5% (antes +25%), acompanhando as hunts Médio/Difícil
@@ -437,22 +439,9 @@ class Player {
     let move = (R ? 1 : 0) - (L ? 1 : 0);
     if (Input.hit('jump')) this.jumpBuf = 7; else if (this.jumpBuf > 0) this.jumpBuf--;
 
-    // cura (segurar)
-    if (Input.held('heal') && this.onGround && S.essence >= HEAL_COST && this.hp < Stats.maxHp() && !this.dashT && this.kbT === 0) {
-      this.healT++; move = 0;
-      if (this.healT % 4 === 0) {
-        const a = Math.random() * Math.PI * 2;
-        FX.parts.push({ x: this.cx + Math.cos(a) * 20, y: this.cy + Math.sin(a) * 20, vx: -Math.cos(a) * .9, vy: -Math.sin(a) * .9, life: 22, max: 22, size: 1, color: '#e8f4ff', grav: 0, drag: 1, glow: true });
-      }
-      if (this.healT >= Stats.healTime()) {
-        const hb = this.hp; this.hp = Math.min(Stats.maxHp(), this.hp + Stats.healAmt()); S.essence -= HEAL_COST; this.healT = 0;
-        FX.num(this.cx, this.y - 10, '+' + fmt(this.hp - hb), '#7cff8a');
-        Quests.prog('heal'); if (Game.arena) Game.arena.heals = (Game.arena.heals || 0) + 1;
-        FX.burst(this.cx, this.cy, 20, ['#ffffff', '#bfe8ff'], { speed: 2.5, life: 30, grav: 0, glow: true });
-        Sfx.play('heal');
-        UI.dirty = true;
-      }
-    } else this.healT = 0;
+    // cura por Essência removida (pedido do usuário): a tecla de cura bebe uma Poção de Vida
+    if (Input.hit('heal')) usePotion('vida');
+    this.healT = 0;
 
     // dash
     if (Input.hit('dash') && S.abilities.dash && this.dashCD === 0 && this.airDash && !this.dashT && this.kbT === 0) {
@@ -1338,7 +1327,7 @@ const Game = {
     if (this.arena && !this.arena.over && this.boss && this.boss.state !== 'sleep' && this.boss.state !== 'roar') this.arena.fightT = (this.arena.fightT || 0) + 1;
     if (!this.arena && HUNTS.includes(World.id) && S.daily && this.player.state === 'normal') { S.daily.huntT = (S.daily.huntT || 0) + 1; if (S.daily.huntT % 3600 === 0) Quests.prog('hunt'); }
     if (this.frame % 90 === 45 && this.mode === 'play') this.checkAdvance();
-    if (this.mode === 'play') potionAuto();
+    if (this.mode === 'play') { potionAuto(); if (this.frame % 30 === 0) potionAutoBuy(); }
 
     if (this.fade.phase) {
       if (this.fade.phase === 'out') { this.fade.a += .09; if (this.fade.a >= 1) { this.fade.a = 1; this.fade.cb && this.fade.cb(); this.fade.phase = 'in'; } }

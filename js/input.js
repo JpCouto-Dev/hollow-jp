@@ -68,7 +68,7 @@ const Input = (() => {
     // ações que a pessoa pode trocar, na ordem da tela
     ACTIONS: [
       ['left', 'Andar para a esquerda'], ['right', 'Andar para a direita'], ['up', 'Cima / interagir / banco'], ['down', 'Baixo / descer plataforma'],
-      ['jump', 'Pular'], ['attack', 'Atacar'], ['dash', 'Dash'], ['heal', 'Curar (segurar)'],
+      ['jump', 'Pular'], ['attack', 'Atacar'], ['dash', 'Dash'], ['heal', 'Poção de Vida'],
       ['auto', 'Modo automático'], ['map', 'Mapa'], ['bag', 'Mochila'], ['gear', 'Equipamento'], ['status', 'Status'], ['quests', 'Tarefas'], ['pause', 'Menu / pausa'],
     ],
     // a tecla sai de qualquer outra ação (uma tecla = uma ação só)

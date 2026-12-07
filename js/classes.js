@@ -79,9 +79,6 @@ const Cls = {
     if (!this.ranged()) return false;
     if (S.ammo <= 0 && !this.autoAmmo()) return false;
     if (CLS === 'mago') {
-      // no AUTO, com a vida baixa, guarda Essência para a cura (usa o cajado, que devolve Essência)
-      const p = Game.player;
-      if (Bot.controlling() && p.hp <= Stats.maxHp() * .6 && S.essence < HEAL_COST + SPELL_ESS) return false;
       return S.essence >= SPELL_ESS;
     }
     return true;

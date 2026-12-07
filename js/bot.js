@@ -74,38 +74,12 @@ const Bot = {
     if (this.jumpT > 0) { H('jump'); this.jumpT--; }
 
     const foes = Game.enemies.filter(e => !e.dead && !e.untargetable && !(e.state === 'sleep' && !e.isBoss));
-    let nearD = 1e9;
-    for (const e of foes) nearD = Math.min(nearD, Math.hypot(e.cx - p.cx, e.cy - p.cy));
 
-    // curar quando a vida estiver baixa e não houver perigo perto
+    // (a cura por Essência foi removida: no AUTO a vida volta com as poções, ver potionAuto)
     const b = Game.boss && !Game.boss.dead ? Game.boss : null;
-    // contra chefe começa a curar mais cedo (60% da vida) para ter margem
-    const lowHp = p.hp <= Math.max(1, Math.floor(Stats.maxHp() * (b ? .6 : .45)));
-    const threats = Game.projectiles.some(pr => !pr.harmless && Math.abs((pr.x + pr.w / 2) - p.cx) < 90) ||
-      Game.projectiles.some(pr => pr.kind === 'zone');
-    let canHeal;
-    if (b) {
-      // só cura se a janela até o próximo ataque do chefe cobrir o tempo que falta da cura (50 quadros)
-      const need = Stats.healTime() + 4 - p.healT;
-      const minDist = (b.kind === 'raiz' || b.kind === 'colosso' || b.kind === 'tarasca') && (b.state === 'walk' || b.state === 'recover') ? 80 : 40;
-      const others = foes.filter(e => e !== b).reduce((m, e) => Math.min(m, Math.hypot(e.cx - p.cx, e.cy - p.cy)), 1e9);
-      canHeal = this.bossWindow(b) >= need && nearDistTo(b, p) > minDist && others > 70;
-    } else canHeal = nearD > 90 || (p.healT > 0 && nearD > 50);
-    if (lowHp && S.essence >= HEAL_COST && p.onGround && !threats && p.hp < Stats.maxHp() && canHeal) {
-      H('heal'); this.status = 'Curando'; return;
-    }
 
     // esquivas (chefes)
     if (this.dodge(p, H, jump)) { this.attackIfPossible(p, foes, H); return; }
-
-    // vida baixa com Essência: recua para abrir espaço e curar
-    // recuar de propósito só com a vida bem baixa (45%) e quando o chefe der uma brecha para curar
-    const veryLow = p.hp <= Math.max(1, Math.floor(Stats.maxHp() * .45));
-    if (veryLow && S.essence >= HEAL_COST && b && Math.abs(b.cx - p.cx) < 100 && this.bossWindow(b) >= 40) {
-      const away = p.cx < b.cx ? -1 : 1;
-      const room = away < 0 ? p.cx - 2 * T : (World.w - 2) * T - p.cx;
-      if (room > 40) { H(away < 0 ? 'left' : 'right'); this.status = 'Recuando para curar'; this.attackIfPossible(p, foes, H); return; }
-    }
 
     // escolher alvo
     let tgt = null, kind = 'idle';
@@ -158,8 +132,6 @@ const Bot = {
     let dir = Math.abs(dx) > 4 ? Math.sign(dx) : 0;
 
     let rm = kind === 'enemy' && Cls.ranged() && Cls.canShoot() ? this.rangedMove(p, tgt.e, dx, dy, H, jump) : null;
-    // Mago guardando Essência para a cura (vida baixa): cercado, recua para curar longe deles em vez de bater com o cajado
-    if (rm === null && kind === 'enemy' && CLS === 'mago' && !Cls.canShoot() && S.essence >= HEAL_COST) { const k = this.kite(p, H, jump); if (k !== null) rm = k; }
     if (rm !== null) dir = rm;
     else if (kind === 'enemy') {
       const e = tgt.e;
@@ -231,7 +203,7 @@ const Bot = {
     }
 
     // preso?
-    if (dir !== 0 && Math.abs(p.x - this.lastX) < .3 && p.kbT === 0 && p.healT === 0) this.stuck++;
+    if (dir !== 0 && Math.abs(p.x - this.lastX) < .3 && p.kbT === 0) this.stuck++;
     else this.stuck = Math.max(0, this.stuck - 2);
     this.lastX = p.x;
     if (this.stuck === 40 || this.stuck === 100) jump(20);

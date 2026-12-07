@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hollow JP · v0.2 idle</title>
-  <link rel="stylesheet" href="css/style.css?v=19">
+  <link rel="stylesheet" href="css/style.css?v=21">
   <link rel="stylesheet" href="css/skin.css?v=2">
 </head>
 <body>
@@ -71,7 +71,7 @@
               <div class="bar-label"><span id="pf-xp-pct">XP · 0%</span><span id="pf-xp-txt">0 / 25</span></div>
               <div class="bar xp"><div id="pf-xp"></div></div>
               <div class="bar-label" style="margin-top:4px"><span>Essência</span><span id="pf-ess-txt">0 / 99</span></div>
-              <div class="bar ess"><div id="pf-ess"></div><i class="mark" style="left:33.3%"></i><i class="mark" style="left:66.6%"></i></div>
+              <div class="bar ess"><div id="pf-ess"></div></div>
             </div>
           </div>
           <div class="cls-res" id="pf-res"></div>
@@ -81,6 +81,7 @@
             <span class="pa-title">Poções no AUTO</span>
             <label><i class="pa-dot vida"></i>Vida abaixo de <select id="pa-vida"></select><em id="pa-vida-n">×0</em></label>
             <label><i class="pa-dot ess"></i>Essência abaixo de <select id="pa-ess"></select><em id="pa-ess-n">×0</em></label>
+            <label class="pa-buy" title="Quando uma poção acabar, compra esta quantidade com Fragmentos comuns"><input type="checkbox" id="pa-buy"> Comprar sozinho quando acabar: <input type="number" id="pa-buy-q" min="1" max="9999" step="1" inputmode="numeric" value="10"> de cada</label>
           </div>
           <div class="pfoot"><span class="bot-tag" id="pf-bot-tag">Bot</span> <b id="pf-bot">Caçando</b><span class="grow"></span><span class="frag">◆ <b id="pf-frags">0</b></span><span class="frag gold-frag" title="Fragmentos Dourados">✦ <b id="pf-gold">0</b></span></div>
         </div>
@@ -263,10 +264,10 @@
     </main>
   </div>
 
-  <script src="js/input.js?v=13"></script>
-  <script src="js/classes.js?v=19"></script>
+  <script src="js/input.js?v=14"></script>
+  <script src="js/classes.js?v=20"></script>
   <script src="js/rooms.js?v=13"></script>
-  <script src="js/gear.js?v=11"></script>
+  <script src="js/gear.js?v=12"></script>
   <script src="js/art.js?v=39"></script>
   <script src="js/scenery.js?v=3"></script>
   <script src="js/ambience.js?v=2"></script>
@@ -277,8 +278,8 @@
   <script src="js/hero-anim.js?v=17"></script>
   <script src="js/hero.js?v=18"></script>
   <script src="js/hero-sheet.js?v=3"></script>
-  <script src="js/ui.js?v=23"></script>
-  <script src="js/game.js?v=64"></script>
+  <script src="js/ui.js?v=26"></script>
+  <script src="js/game.js?v=67"></script>
   <script src="js/bosses.js?v=10"></script>
   <script src="js/quests.js?v=11"></script>
   <script src="js/rings.js?v=11"></script>
@@ -286,9 +287,9 @@
   <script src="js/souls.js?v=1"></script>
   <script src="js/vfx.js?v=1"></script>
   <script src="js/auras.js?v=15"></script>
-  <script src="js/bot.js?v=19"></script>
+  <script src="js/bot.js?v=20"></script>
   <script src="js/impact.js?v=4"></script>
   <script src="js/icons.js?v=3"></script>
-  <script src="js/mobile.js?v=3"></script>
+  <script src="js/mobile.js?v=4"></script>
 </body>
 </html>
