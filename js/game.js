@@ -74,6 +74,11 @@ function readSave(id = SLOT) {
         for (const el of Object.keys(RING_ELEMENTS)) R.list.push({ id: R.seq++, el, r: 3 });
         o.flags.giftLegendRings = 1;
       }
+      // presente pedido pelo usuário (2026-12-07): devolve o Salto Duplo ao Andarilho, uma única vez
+      if (sl && sl.cls === 'andarilho' && !o.flags.giftDouble) {
+        o.abilities = Object.assign({ dash: false, double: false }, o.abilities, { double: true });
+        o.flags.giftDouble = 1;
+      }
       return o;
     }
   } catch (e) { }
