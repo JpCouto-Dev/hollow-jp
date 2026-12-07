@@ -78,19 +78,20 @@ const Impact = {
   // números de dano: contorno escuro em 8 direções, sombra e "pulo" ao surgir
   drawNums(ctx, cx, cy) {
     ctx.textAlign = 'center';
+    const K = .5; // tamanho dos números (pedido do usuário: 50% menores), contorno e sombra acompanham
     for (const n of FX.nums) {
       const crit = n.text.startsWith('CRÍTICO'), big = crit || /!$/.test(n.text);
-      const pop = n.t < 6 ? 1.45 - n.t * .075 : 1, size = Math.round((big ? 11 : 10) * pop);
+      const pop = n.t < 6 ? 1.45 - n.t * .075 : 1, size = (big ? 11 : 10) * pop * K;
       let X = Math.round(n.x - cx), Y = Math.round(n.y - cy);
       if (crit && n.t < 10) X += (n.t % 2 ? 1 : -1);
       ctx.font = `bold ${size}px "Trebuchet MS", sans-serif`;
       ctx.globalAlpha = n.t > 35 ? (50 - n.t) / 15 : 1;
-      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(n.text, X + 1, Y + 2);
+      ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(n.text, X + K, Y + 2 * K);
       ctx.fillStyle = '#140808';
-      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) ctx.fillText(n.text, X + dx, Y + dy);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) ctx.fillText(n.text, X + dx * K, Y + dy * K);
       ctx.fillStyle = n.color; ctx.fillText(n.text, X, Y);
       // brilho no topo das letras (luz vinda de cima, como nos heróis)
-      ctx.save(); ctx.beginPath(); ctx.rect(X - 200, Y - size, 400, Math.round(size * .45)); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(X - 200, Y - size, 400, size * .45); ctx.clip();
       ctx.globalAlpha *= .35; ctx.fillStyle = '#ffffff'; ctx.fillText(n.text, X, Y); ctx.restore();
     }
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
