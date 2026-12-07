@@ -436,7 +436,7 @@ const Bot = {
       if (this.attackIfPossible(p, Game.enemies.filter(m => !m.dead), H)) return 0;
       return dir;
     }
-    // cercado (mais de 2 bichos colados): recua para abrir distância e segue atirando
+    // cercado (2 ou mais bichos colados): recua para abrir distância e segue atirando
     // a cada recarga, em vez de ficar no meio deles (pedido do usuário)
     const kite = this.kite(p, H, jump);
     if (kite !== null) return kite;
@@ -460,7 +460,7 @@ const Bot = {
       this.hopDir = 0;
     }
     const foes = Game.enemies.filter(m => !m.dead && !m.untargetable && !m.isBoss && Math.abs(m.cy - p.cy) < 30);
-    if (foes.filter(m => Math.abs(m.cx - p.cx) < 40).length > 2) this.kiteT = 120;
+    if (foes.filter(m => Math.abs(m.cx - p.cx) < 40).length >= 2) this.kiteT = 120; // 2 ou mais bichos colados
     if (this.kiteT <= 0) return null;
     this.kiteT--;
     const close = foes.filter(m => Math.abs(m.cx - p.cx) < 60);
