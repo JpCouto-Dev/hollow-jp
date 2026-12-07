@@ -520,6 +520,12 @@ class Player {
 }
 
 // ---------------- Inimigos comuns ----------------
+// partículas de morte dos monstros na cor do anel equipado (pedido do usuário); sem anel, null
+function ringDeathColors() {
+  if (typeof Rings === 'undefined' || typeof RING_ELEMENTS === 'undefined') return null;
+  const r = Rings.equipped(), E = r && RING_ELEMENTS[r.el];
+  return E ? E.colors : null;
+}
 const tierMul = (t, k) => Math.pow(k, (t || 1) - 1);
 // vida dos inimigos: cresce 1,6x por tier até o 6; depois 1,25x (senão os tiers altos viram esponjas)
 const hpTier = t => (t = t || 1) <= 6 ? Math.pow(1.6, t - 1) : Math.pow(1.6, 5) * Math.pow(1.25, t - 6);
@@ -574,7 +580,7 @@ class Enemy {
     if (!this.minion && !this.isBoss) { Quests.prog('kill'); Quests.prog('beast', 1, this.kind); }
     if (this.rare) onRareKill(this);
     Gear.onKill(this);
-    FX.burst(this.cx, this.cy, 18, this.colors || ['#fff'], { speed: 2.5, life: 35 });
+    { const rc = ringDeathColors(); FX.burst(this.cx, this.cy, 18, rc || this.colors || ['#fff'], { speed: 2.5, life: 35, glow: !!rc }); }
     if (this.loot) {
       let n = Math.max(1, Math.round(this.loot * Stats.fragMult()));
       if (Math.random() < Stats.luck()) { n *= 2; FX.num(this.cx, this.y - 20, 'SORTE x2!', '#7fe0ff'); }
@@ -1115,7 +1121,7 @@ const Game = {
     World.locked = false;
     UI.bossBar(false);
     this.hitstop = 25; this.shake = 25;
-    FX.burst(b.cx, b.cy, 70, b.colors, { speed: 4, life: 60 });
+    { const rc = ringDeathColors(); FX.burst(b.cx, b.cy, 70, rc || b.colors, { speed: 4, life: 60, glow: !!rc }); }
     Sfx.play('relic');
     const firstKill = !S.bossKills[b.kind];
     S.bossKills[b.kind] = (S.bossKills[b.kind] || 0) + 1;
