@@ -679,7 +679,7 @@ const UI = {
         <button class="sbtn ${ok ? 'gold' : ''}" data-attr="${a.id}" ${ok ? '' : 'disabled'} title="Shift+clique: até +5">${max ? 'Máx.' : '◆ ' + fmt(cost)}</button>
       </div>`;
     }
-    html += `<div class="u-stats">Dano <b>${Stats.dmg()}</b> · Crítico <b>${(Stats.crit() * 100).toFixed(1)}%</b> · Bloqueio <b>${(Stats.block() * 100).toFixed(0)}%</b> · Recarga <b>${Stats.atkCD()}</b> · Vida <b>${Stats.maxHp()}</b> · Essência/golpe <b>${Stats.soul()}</b> · Fragmentos <b>x${Stats.fragMult().toFixed(2)}</b> · XP <b>x${Stats.xpMult().toFixed(2)}</b></div>`;
+    html += `<div class="u-stats">Dano <b>${Stats.dmg()}</b> · Crítico <b>${(Stats.crit() * 100).toFixed(1)}%</b> · Bloqueio <b>${(Stats.block() * 100).toFixed(0)}%</b> · Recarga <b>${Stats.atkCD()}</b> · Vida <b>${Stats.maxHp()}</b> · Fragmentos <b>x${Stats.fragMult().toFixed(2)}</b> · XP <b>x${Stats.xpMult().toFixed(2)}</b></div>`;
     if (this._status !== html) { this._status = html; $('status-list').innerHTML = html; }
   },
   renderQuests() {

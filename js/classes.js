@@ -62,7 +62,7 @@ const ARROW_START = 100;      // suprimento inicial
 const ARROW_MULT = .9;        // dano da flecha (x dano do personagem)
 const ORB_MULT = 1.25;        // dano do orbe no alvo; vizinhos levam 60%
 const ORB_SPLASH = .6, ORB_RADIUS = 28;
-const SPELL_ESS = 8;          // Essência gasta por magia; cada acerto de magia devolve a Essência de um golpe (Stats.soul)
+const SPELL_ESS = 8;          // Essência gasta por magia (acertos não devolvem Essência; recupera com poção)
 const FALLBACK_MULT = .2;     // sem suprimentos: golpe de perto 5x mais fraco
 
 const Cls = {

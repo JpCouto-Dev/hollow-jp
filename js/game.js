@@ -1197,8 +1197,7 @@ const Game = {
     e.hurt(dmg, dir);
     Rings.onHit(e, dmg, o);
     S.stats.damage += dmg; S.stats.hits++; Session.damage += dmg;
-    // Essência por acerto: magia do Mago devolve o mesmo que um golpe (era metade; dobrado a pedido do usuário)
-    if (!o.noSoul) S.essence = Math.min(99, S.essence + Stats.soul());
+    // sem ganho de Essência por acerto (pedido do usuário): Essência vem das poções e do anel sombrio
     FX.num(e.cx + (Math.random() - .5) * 8, e.y - 2, (crit ? 'CRÍTICO ' : '') + '-' + dmg, crit ? '#ffb347' : undefined);
     FX.burst(e.cx, e.cy, 8, ['#ffffff', '#fff2b0', ...(e.colors || [])], { speed: 3, life: 18, angle: o.angle !== undefined ? o.angle : p.atkDir === 'up' ? -Math.PI / 2 : p.atkDir === 'down' ? Math.PI / 2 : (p.facing > 0 ? 0 : Math.PI), spread: 1.4, grav: .05 });
     this.hitstop = Math.max(this.hitstop, o.ranged ? (e.dead ? 3 : 1) : (e.dead ? 6 : 3)); this.shake = Math.max(this.shake, o.ranged ? 1 : 2);

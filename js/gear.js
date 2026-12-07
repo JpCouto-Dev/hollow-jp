@@ -26,7 +26,7 @@ const GEAR_STATS = {
   luck: { name: 'Sorte', fmt: v => `+${v}% de fragmentos em dobro`, v: (t, R) => Math.round((1 + t * .3) * R), w: 1 },
 };
 // bônus extras não repetem o atributo principal; o dano bônus vale metade
-const AFFIX_POOL = ['dmg', 'hp', 'block', 'xp', 'crit', 'frag', 'soul', 'luck']; // 'heal' saiu junto com a cura por Essência
+const AFFIX_POOL = ['dmg', 'hp', 'block', 'xp', 'crit', 'frag', 'luck']; // 'heal' saiu com a cura por Essência; 'soul' saiu com o ganho de Essência por golpe
 
 const GEAR_SLOTS = {
   arma: { name: 'Arma', icon: '🗡️', main: 'dmg', bases: ['Agulha', 'Lâmina', 'Ferrão', 'Espada', 'Gládio', 'Foice', 'Montante'] },
