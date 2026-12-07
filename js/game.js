@@ -1357,16 +1357,15 @@ const Game = {
       if (!d) p.doorLock = false;
       else if (!p.doorLock && !World.locked) {
         const link = World.room.doors[d], hd = this.huntD();
-        // Médio/Difícil (pedido do usuário): a saída de cima da Clareira (1ª fase) leva à
-        // Copa das Árvores na mesma dificuldade (Clareira Médio -> Copa Médio, Difícil -> Difícil)
-        if (World.id === 'clareira' && d === '2' && hd > 0 && link) {
+        // Médio/Difícil (pedido do usuário): passar por qualquer porta entre áreas de caça
+        // mantém a dificuldade (Difícil -> Difícil, Médio -> Médio); nunca volta ao Normal
+        if (link) {
           p.doorLock = true;
           Sfx.play('door');
-          this.transition(() => { S.hunt = link.to; S.huntD = hd; this.enterRoom(link.to, { door: link.door }); });
-        } else if (link) {
-          p.doorLock = true;
-          Sfx.play('door');
-          this.transition(() => this.enterRoom(link.to, { door: link.door }));
+          this.transition(() => {
+            if (hd > 0 && HUNTS.includes(link.to)) { S.hunt = link.to; S.huntD = hd; }
+            this.enterRoom(link.to, { door: link.door });
+          });
         }
       }
     }
