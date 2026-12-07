@@ -19,7 +19,7 @@ const Bot = {
 
   controlling() { return S.auto && this.manualT <= 0 && Game.mode === 'play'; },
 
-  onRoom() { this.route = null; this.openDoor = null; this.walkT = 0; this.ignore.clear(); this.stuck = 0; this.chaseT = 0; this.jumpT = 0; this.flushRate(true); },
+  onRoom() { this.kiteT = 0; this.hopDir = 0; this.route = null; this.openDoor = null; this.walkT = 0; this.ignore.clear(); this.stuck = 0; this.chaseT = 0; this.jumpT = 0; this.flushRate(true); },
 
   // mede ganhos reais por hora em cada área (usado nos ganhos offline)
   track(frags, xp) {
@@ -154,7 +154,9 @@ const Bot = {
     const dx = tgt.x - p.cx, dy = tgt.y - p.cy;
     let dir = Math.abs(dx) > 4 ? Math.sign(dx) : 0;
 
-    const rm = kind === 'enemy' && Cls.ranged() && Cls.canShoot() ? this.rangedMove(p, tgt.e, dx, dy, H, jump) : null;
+    let rm = kind === 'enemy' && Cls.ranged() && Cls.canShoot() ? this.rangedMove(p, tgt.e, dx, dy, H, jump) : null;
+    // Mago guardando Essência para a cura (vida baixa): cercado, recua para curar longe deles em vez de bater com o cajado
+    if (rm === null && kind === 'enemy' && CLS === 'mago' && !Cls.canShoot() && S.essence >= HEAL_COST) { const k = this.kite(p, H, jump); if (k !== null) rm = k; }
     if (rm !== null) dir = rm;
     else if (kind === 'enemy') {
       const e = tgt.e;
@@ -434,12 +436,50 @@ const Bot = {
       if (this.attackIfPossible(p, Game.enemies.filter(m => !m.dead), H)) return 0;
       return dir;
     }
+    // cercado (mais de 2 bichos colados): recua para abrir distância e segue atirando
+    // a cada recarga, em vez de ficar no meio deles (pedido do usuário)
+    const kite = this.kite(p, H, jump);
+    if (kite !== null) return kite;
     if (this.attackIfPossible(p, [e], H)) return 0;
     if (lined) return 0; // em linha: espera a recarga parado
     // monstro logo abaixo, colado num degrau (ex.: pedras do Pântano): a pedra tapa o tiro,
     // então desce do degrau para o lado dele em vez de ficar parado na beirada
     if (p.onGround && e.y + e.h > p.y + p.h + 6 && adx < 3 * T) return Math.sign(dx) || p.facing;
     return null;
+  },
+
+  kiteT: 0, hopDir: 0,
+  kite(p, H, jump) {
+    // pulando por cima do grupo: mantém a direção até pousar
+    if (this.hopDir) {
+      if (!p.onGround || this.jumpT > 0) {
+        // no alto do pulo por cima deles, usa o pulo duplo para passar
+        if (this.hopDbl && !p.onGround && p.vy > -1 && p.canDouble) { this.c.hit.add('jump'); this.c.held.add('jump'); this.jumpT = 14; this.hopDbl = false; }
+        return this.hopDir;
+      }
+      this.hopDir = 0;
+    }
+    const foes = Game.enemies.filter(m => !m.dead && !m.untargetable && !m.isBoss && Math.abs(m.cy - p.cy) < 30);
+    if (foes.filter(m => Math.abs(m.cx - p.cx) < 40).length > 2) this.kiteT = 120;
+    if (this.kiteT <= 0) return null;
+    this.kiteT--;
+    const close = foes.filter(m => Math.abs(m.cx - p.cx) < 60);
+    if (!close.length) { this.kiteT = 0; return null; } // já abriu distância: volta a atirar parado
+    // recarga pronta: atira no mais próximo em linha (vira para ele só neste quadro)
+    if (p.atkCD === 0 && Cls.canShoot() && this.attackIfPossible(p, close, H)) return 0;
+    const avg = close.reduce((t, m) => t + m.cx, 0) / close.length;
+    let away = Math.sign(p.cx - avg) || -p.facing;
+    const foot = Math.floor((p.y + p.h - 1) / T);
+    const blocked = d => {
+      for (const k of [10, 24]) {
+        const ax = Math.floor((p.cx + d * k) / T);
+        if (World.isSolid(ax, foot) || World.isSolid(ax, foot - 1) || this.pitAt(ax, foot + 1) || World.at(ax, foot) === '^' || World.at(ax, foot + 1) === '^') return true;
+      }
+      return false;
+    };
+    // encurralado (parede, buraco ou espinho atrás): pula por cima deles para o outro lado
+    if (blocked(away)) { if (!p.onGround || blocked(-away)) return away; away = -away; jump(20); this.hopDir = away; if (S.abilities.double) this.hopDbl = true; }
+    return away;
   },
 
   // pula paredes, buracos e espinhos no caminho
