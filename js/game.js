@@ -243,13 +243,14 @@ const World = {
     const def = ROOMS[id];
     this.id = id; this.room = def;
     this.h = def.map.length; this.w = def.map[0].length;
-    this.grid = []; this.ents = []; this.doors = {};
+    this.grid = []; this.ents = []; this.doors = {}; this.spikes = [];
     for (let y = 0; y < this.h; y++) {
       const r = [];
       for (let x = 0; x < this.w; x++) {
         let ch = def.map[y][x] || '#';
         if ('PBLcfsvgKDo'.includes(ch)) { this.ents.push({ ch, tx: x, ty: y }); ch = '.'; }
         if (ch >= '1' && ch <= '9') (this.doors[ch] = this.doors[ch] || []).push({ x, y });
+        if (ch === '^') this.spikes.push({ x, y });
         r.push(ch);
       }
       this.grid.push(r);
@@ -994,6 +995,53 @@ const Game = {
     }
   },
 
+  // veneno roxo por cima dos espinhos (pedido do usuário): brilho, gosma ondulando nas pontas,
+  // gotas escorrendo e bolhas subindo
+  drawPoison(c, cx, cy, f) {
+    const rnd = k => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    c.save();
+    for (const s of World.spikes) {
+      const X = s.x * T - cx, Y = s.y * T - cy;
+      if (X < -T || X > VIEW_W || Y < -T * 2 || Y > VIEW_H) continue;
+      const L = World.at(s.x - 1, s.y) === '^', R = World.at(s.x + 1, s.y) === '^';
+      // brilho roxo
+      c.globalCompositeOperation = 'lighter';
+      const g = c.createRadialGradient(X + T / 2, Y + 10, 1, X + T / 2, Y + 10, 15);
+      g.addColorStop(0, 'rgba(170,70,255,' + (.32 + .08 * Math.sin(f * .07 + s.x)) + ')'); g.addColorStop(1, 'rgba(120,30,200,0)');
+      c.fillStyle = g; c.fillRect(X - 8, Y - 6, T + 16, T + 10);
+      // gosma: faixa ondulada cobrindo as pontas
+      c.globalCompositeOperation = 'source-over';
+      const top = k => Y + 8 + Math.sin(f * .06 + (s.x * T + k) * .45) * .9;
+      const x0 = X + (L ? 0 : 2), x1 = X + T - (R ? 0 : 2);
+      c.beginPath(); c.moveTo(x0, Y + 12.5);
+      for (let k = 0; k <= x1 - x0; k++) c.lineTo(x0 + k, top(x0 - X + k));
+      c.lineTo(x1, Y + 12.5); c.closePath();
+      const gg = c.createLinearGradient(0, Y + 7, 0, Y + 13);
+      gg.addColorStop(0, 'rgba(205,120,255,.9)'); gg.addColorStop(.4, 'rgba(140,45,210,.82)'); gg.addColorStop(1, 'rgba(70,15,120,.55)');
+      c.fillStyle = gg; c.fill();
+      // brilho na superfície
+      c.beginPath(); for (let k = 0; k <= x1 - x0; k++) { const yy = top(x0 - X + k) + .3; k ? c.lineTo(x0 + k, yy) : c.moveTo(x0, yy); }
+      c.strokeStyle = 'rgba(240,200,255,.7)'; c.lineWidth = .5; c.stroke();
+      // gotas escorrendo
+      for (let i = 0; i < 2; i++) {
+        const per = 70 + rnd(s.x * 7 + i) * 60, t = ((f + rnd(s.x * 3 + i) * per) % per) / per;
+        const dx = X + 3 + rnd(s.x * 11 + i) * (T - 6), dy = Y + 11 + t * 4;
+        c.globalAlpha = t < .85 ? .85 : (1 - t) * 5.6;
+        c.fillStyle = '#a040e8'; c.beginPath(); c.ellipse(dx, dy, .8, 1 + t * .8, 0, 0, 6.29); c.fill();
+      }
+      c.globalAlpha = 1;
+      // bolhas subindo
+      for (let i = 0; i < 3; i++) {
+        const per = 50 + rnd(s.x * 5 + i * 13) * 50, cyc = Math.floor((f + rnd(s.x + i * 7) * per) / per), t = ((f + rnd(s.x + i * 7) * per) % per) / per;
+        const bx = X + 2 + rnd(cyc * 3.3 + s.x + i) * (T - 4) + Math.sin(t * 6 + i) * .8, by = Y + 8 - t * 12, a = Math.sin(Math.PI * t) * .9;
+        if (!(typeof VFX !== 'undefined' && VFX.dot(c, bx, by, '#b850ff', 3 + t * 1.5, a, s.x + i))) {
+          c.globalAlpha = a; c.strokeStyle = '#d090ff'; c.lineWidth = .4; c.beginPath(); c.arc(bx, by, .7 + t * .6, 0, 6.29); c.stroke(); c.globalAlpha = 1;
+        }
+      }
+    }
+    c.restore();
+  },
+
   snapCam() { this.updateCam(true); },
   updateCam(snap) {
     const p = this.player;
@@ -1424,6 +1472,7 @@ const Game = {
     const tk = World.tiles.k || 1;
     if (tk === 1) ctx.drawImage(World.tiles, -cx, -cy);
     else ctx.drawImage(World.tiles, cx * tk, cy * tk, VIEW_W * tk, VIEW_H * tk, 0, 0, VIEW_W, VIEW_H);
+    if (World.spikes.length) this.drawPoison(ctx, cx, cy, f);
 
     const p = this.player;
     for (const o of this.props) {
