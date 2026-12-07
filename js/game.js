@@ -1357,13 +1357,12 @@ const Game = {
       if (!d) p.doorLock = false;
       else if (!p.doorLock && !World.locked) {
         const link = World.room.doors[d], hd = this.huntD();
-        // Médio/Difícil (pedido do usuário): a saída de cima da Clareira (1ª fase) volta
-        // para a última fase da dificuldade anterior (Difícil -> último Médio, Médio -> último Normal)
-        if (World.id === 'clareira' && d === '2' && hd > 0) {
-          const last = HUNTS[HUNTS.length - 1];
+        // Médio/Difícil (pedido do usuário): a saída de cima da Clareira (1ª fase) leva à
+        // Copa das Árvores na mesma dificuldade (Clareira Médio -> Copa Médio, Difícil -> Difícil)
+        if (World.id === 'clareira' && d === '2' && hd > 0 && link) {
           p.doorLock = true;
           Sfx.play('door');
-          this.transition(() => { S.hunt = last; S.huntD = hd - 1; this.enterRoom(last, { spawn: true }); });
+          this.transition(() => { S.hunt = link.to; S.huntD = hd; this.enterRoom(link.to, { door: link.door }); });
         } else if (link) {
           p.doorLock = true;
           Sfx.play('door');
