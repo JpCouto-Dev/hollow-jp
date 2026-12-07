@@ -109,7 +109,8 @@ const Stats = {
   crit() { return Math.min(.75, this.attr('pre') * .01 + (S.items.ferrao ? .05 : 0) + Gear.sum('crit') / 100); },
   block() { return Math.min(.5, Gear.sum('block') / 100); },
   healTime() { return Math.round(50 * (1 - Math.min(.6, this.attr('esp') * .02 + Gear.sum('heal') / 100))); },
-  atkCD() { return Math.max(8, 19 - this.attr('agi')); },
+  // recarga do golpe em quadros; x2 = metade da velocidade de ataque nas 3 classes (pedido do usuário)
+  atkCD() { return Math.max(8, 19 - this.attr('agi')) * 2; },
   fragMult() { return (1 + this.attr('frt') * .1) * (S.items.po ? 1.25 : 1) * (S.items.escama ? 1.15 : 1) * (1 + Gear.sum('frag') / 100); },
   xpMult() { return (1 + this.attr('sab') * .1) * (S.items.antena ? 1.1 : 1) * (1 + Gear.sum('xp') / 100); },
   soul() { return Math.round(11 * (1 + this.attr('esp') * .04 + Gear.sum('soul') / 100)); },

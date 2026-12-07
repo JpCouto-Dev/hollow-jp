@@ -73,7 +73,7 @@ const Cls = {
   tierNow() { const r = ROOMS[bestHunt()]; return (r && r.tier) || 1; },
   packCost() { const sp = this.supply(); return sp ? Math.max(10, Math.round(sp.base * Math.pow(1.7, this.tierNow() - 1))) : 0; },
   range() { return CLS === 'mago' ? 190 : 230; },
-  cdExtra() { return CLS === 'mago' ? 9 : CLS === 'arqueiro' ? 3 : 0; },
+  cdExtra() { return (CLS === 'mago' ? 9 : CLS === 'arqueiro' ? 3 : 0) * 2; }, // x2: ver Stats.atkCD
 
   canShoot() {
     if (!this.ranged()) return false;
