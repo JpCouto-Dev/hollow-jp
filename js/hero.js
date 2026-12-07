@@ -181,7 +181,8 @@ const Hero = {
     const F = this.anim(cls, shadow), t = p.anim || 0, P = this.POSE[cls] || this.POSE.andarilho;
     const pick = (a, i) => { const L = F[a] || F.idle; return L[((i % L.length) + L.length) % L.length]; };
     const pickOf = (a, list, i) => pick(a, list[((i % list.length) + list.length) % list.length]);
-    if (shadow) return pick('idle', Math.floor(t / 14));
+    // parado: quadro fixo (os quadros de "parado" da prancha mexem as pernas e parecem passos; pedido do usuário)
+    if (shadow) return pick('idle', 0);
     const air = !p.onGround, me = p === Game.player;
     // corrida: só quando anda de verdade no mapa (parado contra a parede = quadro parado)
     const run = !air && (me ? p._moving : Math.abs(p.vx) > .1);
@@ -205,7 +206,7 @@ const Hero = {
     if (p._land > 0) return pick(P.land[0], P.land[1]);
     // os passos acompanham a distância percorrida: uma linha da prancha = dois passos (~26 px)
     if (run) return pick('run', me ? Math.floor((p._runD || 0) / (26 / P.row)) : Math.floor(t / 4));
-    return pick('idle', Math.floor(t / 12));
+    return pick('idle', 0);
   },
 
   // escolhe o quadro certo para o estado do personagem
