@@ -266,11 +266,8 @@ const World = {
   isSolid(x, y) {
     const t = this.at(x, y);
     // portas viram parede quando a arena está trancada ou o bot está caçando
-    return t === '#' || (this.isDoor(t) && (this.locked || Bot.controlling() || this.sealed(t)));
+    return t === '#' || (this.isDoor(t) && (this.locked || Bot.controlling()));
   },
-  // barreira (pedido do usuário): no Difícil, a saída de cima da Clareira (1º mapa) fica fechada
-  // para o jogador não voltar ao nível Normal pela Copa
-  sealed(t) { return this.id === 'clareira' && t === '2' && typeof Game !== 'undefined' && Game.huntD() === 2; },
   isOneWay(x, y) { return this.at(x, y) === '='; },
   doorAt(b) {
     const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - .01) / T);
@@ -992,28 +989,6 @@ const Game = {
     }
   },
 
-  // barreira de energia vermelha sobre as portas fechadas (World.sealed)
-  drawSeals(c, cx, cy, f) {
-    for (const d in World.doors) {
-      if (!World.sealed(d)) continue;
-      const cells = World.doors[d], xs = cells.map(q => q.x), ys = cells.map(q => q.y);
-      const x0 = Math.min(...xs) * T - cx, x1 = (Math.max(...xs) + 1) * T - cx, y = (Math.max(...ys) + 1) * T - cy;
-      const a = .65 + .2 * Math.sin(f * .12);
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      const g = c.createLinearGradient(0, y - 10, 0, y + 4);
-      g.addColorStop(0, 'rgba(255,40,40,0)'); g.addColorStop(.75, 'rgba(255,50,50,' + (a * .5) + ')'); g.addColorStop(1, 'rgba(255,60,60,0)');
-      c.fillStyle = g; c.fillRect(x0, y - 10, x1 - x0, 14);
-      c.strokeStyle = 'rgba(255,90,80,' + a + ')'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
-      c.strokeStyle = 'rgba(255,230,220,' + a + ')'; c.lineWidth = .7;
-      c.beginPath();
-      for (let x = x0; x <= x1; x += 2) { const yy = y - 1.5 + Math.sin(x * .5 + f * .3) * 1.2; x === x0 ? c.moveTo(x, yy) : c.lineTo(x, yy); }
-      c.stroke();
-      c.restore();
-    }
-  },
-
   snapCam() { this.updateCam(true); },
   updateCam(snap) {
     const p = this.player;
@@ -1376,8 +1351,15 @@ const Game = {
       const d = World.doorAt(p);
       if (!d) p.doorLock = false;
       else if (!p.doorLock && !World.locked) {
-        const link = World.room.doors[d];
-        if (link) {
+        const link = World.room.doors[d], hd = this.huntD();
+        // Médio/Difícil (pedido do usuário): a saída de cima da Clareira (1ª fase) volta
+        // para a última fase da dificuldade anterior (Difícil -> último Médio, Médio -> último Normal)
+        if (World.id === 'clareira' && d === '2' && hd > 0) {
+          const last = HUNTS[HUNTS.length - 1];
+          p.doorLock = true;
+          Sfx.play('door');
+          this.transition(() => { S.hunt = last; S.huntD = hd - 1; this.enterRoom(last, { spawn: true }); });
+        } else if (link) {
           p.doorLock = true;
           Sfx.play('door');
           this.transition(() => this.enterRoom(link.to, { door: link.door }));
@@ -1439,7 +1421,6 @@ const Game = {
     const tk = World.tiles.k || 1;
     if (tk === 1) ctx.drawImage(World.tiles, -cx, -cy);
     else ctx.drawImage(World.tiles, cx * tk, cy * tk, VIEW_W * tk, VIEW_H * tk, 0, 0, VIEW_W, VIEW_H);
-    this.drawSeals(ctx, cx, cy, f);
 
     const p = this.player;
     for (const o of this.props) {
