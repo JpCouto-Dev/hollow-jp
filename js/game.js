@@ -1507,7 +1507,7 @@ const Game = {
     const layer = (img, fx, fy) => {
       const ox = -Math.round((cx * fx) % bg.LW) - (cx * fx < 0 ? bg.LW : 0);
       const oy = Math.max(VIEW_H - bg.LH, Math.min(0, Math.round(-cy * fy)));
-      if (img.img) { // faixa em alta resolução (Médio): metade normal, metade espelhada
+      if (img.img) { // faixa em alta resolução (Normal): metade normal, metade espelhada
         const W = bg.LW / 2;
         for (let x = ox, i = 0; x < VIEW_W; x += W, i++) {
           if (x + W <= 0) continue;
@@ -1521,7 +1521,8 @@ const Game = {
     layer(bg.far, .2, .1);
     ctx.fillStyle = 'rgba(120,200,160,.04)'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     if (bg.rays) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .75 + Math.sin(f * .012) * .25; layer(bg.rays, .3, .15); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
-    layer(bg.mid, .45, .2); if (bg.near) layer(bg.near, .7, .35);
+    if (bg.front) { layer(bg.mid, .35, .15); layer(bg.near, .55, .25); layer(bg.front, .75, .35); } // Médio: 4 planos
+    else { layer(bg.mid, .45, .2); if (bg.near) layer(bg.near, .7, .35); }
 
     // chão em meio-pixel (k = 2, js/refart.js) desenha só o pedaço da tela
     const tk = World.tiles.k || 1;
