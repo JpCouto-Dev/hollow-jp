@@ -23,8 +23,8 @@ const RefArt = {
     for (const [m, def] of Object.entries(REF_ART.mob)) for (const [a, list] of Object.entries(def.anim)) list.forEach((v, i) => add(`mob_${m}_${a}_${i}`, v.src));
     // fundo do pôr do sol (pedido do usuário): só nas hunts do nível Normal; carregado direto do arquivo
     jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.sliceBg(im, 'bgN_', { far: [0, 427], mid: [431, 878], near: [883, 1280] }); res(); }; im.onerror = res; im.src = 'img/fundo-normal.webp?v=1'; }));
-    // ruínas místicas (pedido do usuário, img/medio/): fundo das hunts do Médio em 4 camadas com parallax
-    for (const n of [1, 2, 3, 4]) jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.img['bgM_p' + n] = im; res(); }; im.onerror = res; im.src = `img/medio/plano${n}.png?v=1`; }));
+    // pôr do sol com castelo e pontes (pedido do usuário, img/medio/): fundo das hunts do Médio em 3 faixas com parallax
+    for (const n of [1, 2, 3]) jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.img['bgM_p' + n] = im; res(); }; im.onerror = res; im.src = `img/medio/por-do-sol-${n}.webp?v=1`; }));
     // enfeites de outono (pedido do usuário): também só nas hunts do Normal; cada item é recortado das pranchas
     for (const n of [1, 2]) jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.cutDeco(im, 'N', n); res(); }; im.onerror = res; im.src = `img/deco-normal-${n}.webp?v=1`; }));
     // enfeites e plataformas da caverna de runas (pedido do usuário): hunts do Médio
@@ -388,23 +388,24 @@ const RefArt = {
   tint(g, st, a) { // leve tom de cada área por cima, para cada lugar manter a sua cara
     g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = Scenery.rgba(st.mist, a); g.fillRect(0, 0, this.LW, this.LH); g.restore();
   },
-  // Médio: 4 planos da mesma cena, todos na mesma escala; cada um com a borda de cima sumindo na névoa
+  // Médio: 3 faixas em resolução cheia (3200 px = 800 px lógicos); cada uma guarda só a sua altura e é espelhada ao desenhar
   buildBgM(base) {
-    const I = this.img, sc = .6, W = Math.round(I.bgM_p1.width * sc), LW = W * 2, LH = this.LH;
-    const put = (im, bottom, fade) => {
-      const h = Math.round(im.height * sc), [c, g] = makeCanvas(LW, LH), y = LH - bottom - h;
-      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-      g.drawImage(im, 0, y, W, h); g.save(); g.translate(LW, 0); g.scale(-1, 1); g.drawImage(im, 0, y, W, h); g.restore();
-      if (fade) { g.save(); g.globalCompositeOperation = 'destination-out'; const gr = g.createLinearGradient(0, y, 0, y + fade); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, LW, y + fade); g.restore(); }
-      return [c, g, y, h];
+    const I = this.img, W = 800, LH = this.LH, K = RS;
+    const put = (im, y, sky) => {
+      const ih = im.height / 4, h = sky ? LH : ih, [c, g] = makeCanvas(W * K, Math.round(h * K));
+      g.scale(K, K); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      if (sky) { const gr = g.createLinearGradient(0, 0, 0, LH); for (const [p, col] of sky) gr.addColorStop(p, col); g.fillStyle = gr; g.fillRect(0, 0, W, LH); }
+      if (sky) { // a base da faixa some na névoa
+        const [t, tg] = makeCanvas(im.width, im.height); tg.drawImage(im, 0, 0); tg.globalCompositeOperation = 'destination-out';
+        const gr = tg.createLinearGradient(0, im.height - 110, 0, im.height); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)'); tg.fillStyle = gr; tg.fillRect(0, im.height - 110, im.width, 110);
+        im = t;
+      }
+      g.drawImage(im, 0, sky ? y : 0, W, ih);
+      return { img: c, y: sky ? 0 : y, h };
     };
-    // longe: caverna com o feixe de luz; embaixo continua na cor da névoa
-    const F = I.bgM_p1, fh = Math.round(F.height * sc), [far, gf] = makeCanvas(LW, LH), fogC = this.avg(F, F.height - 1);
-    gf.fillStyle = `rgb(${fogC.map(v => v * .7 | 0)})`; gf.fillRect(0, 0, LW, LH);
-    gf.imageSmoothingEnabled = true; gf.imageSmoothingQuality = 'high';
-    gf.drawImage(F, 0, 0, W, fh); gf.save(); gf.translate(LW, 0); gf.scale(-1, 1); gf.drawImage(F, 0, 0, W, fh); gf.restore();
-    const [mid] = put(I.bgM_p2, 70, 46), [near] = put(I.bgM_p3, 30, 50), [front] = put(I.bgM_p4, 0, 60);
-    return { far, mid, near, front, rays: null, LW, LH, style: base.style, key: 'M' };
+    const far = put(I.bgM_p1, 0, [[0, '#3b2f74'], [.2, '#7a4488'], [.36, '#d06a78'], [.46, '#f0a078'], [.58, '#7a5c90'], [1, '#1c1840']]);
+    const m = I.bgM_p2, n = I.bgM_p3;
+    return { far, mid: put(m, LH - 20 - m.height / 4), near: put(n, LH - n.height / 4), rays: null, LW: W * 2, LH, style: base.style, key: 'M' };
   },
   buildBg(theme, seed, id) {
     const base = Scenery.buildBg(theme, seed, id), st = base.style, key = this.bgKey(id), P = key ? 'bg' + key + '_' : 'bg_', I = this.img, tk = key ? .45 : 1;
