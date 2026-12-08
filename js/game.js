@@ -34,6 +34,17 @@ function defaultSave() {
     stats: { kills: 0, deaths: 0, damage: 0, hits: 0, time: 0, fragsEarned: 0, xpEarned: 0, rares: 0, goldEarned: 0 },
   };
 }
+// Mago novo: sem isso ele começa sem Essência e sem Fragmentos para a poção e não sai do Nv1 no AUTO (pedido do usuário)
+const MAGE_POTS = 20;
+function mageKit(o) {
+  o.essence = ESS_MAX;
+  o.potions = Object.assign({}, o.potions, { essencia: ((o.potions && o.potions.essencia) || 0) + MAGE_POTS });
+  // no AUTO já bebe e repõe a Poção de Essência; dá para mudar no Perfil
+  o.potAuto = Object.assign({ vida: 0 }, o.potAuto, { essencia: 30 });
+  o.potBuy = Object.assign({ vida: { on: false, qty: 10 } }, o.potBuy, { essencia: { on: true, qty: 10 } });
+  o.flags = Object.assign({}, o.flags, { mageKit: 1 });
+  return o;
+}
 let S = defaultSave();
 function writeSave() {
   S.lastSeen = Date.now();
@@ -78,6 +89,8 @@ function readSave(id = SLOT) {
         for (const el of Object.keys(RING_ELEMENTS)) R.list.push({ id: R.seq++, el, r: 3 });
         o.flags.giftLegendRings = 1;
       }
+      // Mago que já tinha ficado preso no começo recebe o kit inicial, uma única vez
+      if (sl && sl.cls === 'mago' && (o.level || 1) <= 3 && !o.flags.mageKit) mageKit(o);
       // presente pedido pelo usuário (2026-12-07): devolve o Salto Duplo ao Andarilho e ao Arqueiro, uma única vez
       if (sl && (sl.cls === 'andarilho' || sl.cls === 'arqueiro') && !o.flags.giftDouble) {
         o.abilities = Object.assign({ dash: false, double: false }, o.abilities, { double: true });
@@ -850,6 +863,7 @@ const Game = {
 
   newGame() {
     S = defaultSave();
+    if (CLS === 'mago') mageKit(S);
     Store.set('musgo_online', SLOT || '');
     ensureWeek();
     Session.reset();
