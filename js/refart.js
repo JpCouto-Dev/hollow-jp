@@ -177,6 +177,97 @@ const RefArt = {
   },
   GROUP: { forest: 'green', roots: 'green', canopy: 'green', swamp: 'green', lair: 'green', sky: 'green', ruins: 'stone', citadel: 'stone', cave: 'glow', crystal: 'glow', amber: 'glow', void: 'glow' },
   pick(table, r) { let s = 0; for (const v of Object.values(table)) s += v; r *= s; for (const [k, v] of Object.entries(table)) { r -= v; if (r <= 0) return k; } return Object.keys(table)[0]; },
+  // ---------- chão medieval das hunts do Normal (pedido do usuário: combinar com o fundo de castelo e pontes) ----------
+  // textura do penhasco (256x256, emenda em todos os lados): pedras arredondadas roxas, com a luz quente do pôr do sol em cima
+  cliff() {
+    if (this._cliff) return this._cliff;
+    const N = 128, CX = 10, CY = 8, pts = [];
+    for (let j = 0; j < CY; j++) for (let i = 0; i < CX; i++) pts.push([(i + .5 + (j % 2) * .4 + (hash(i, j, 801) - .5) * .6) * N / CX, (j + .5 + (hash(i, j, 802) - .5) * .5) * N / CY, hash(i, j, 803)]);
+    const PAL = [[40, 29, 76], [56, 43, 102], [76, 59, 128], [98, 77, 148], [138, 100, 156], [206, 128, 124]];
+    const [c, g] = makeCanvas(N, N), id = g.createImageData(N, N), wrap = v => v - N * Math.round(v / N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let d1 = 1e9, d2 = 1e9, P = null, px = 0, py = 0;
+      for (const p of pts) { const dx = wrap(x - p[0]), dy = wrap(y - p[1]), d = Math.hypot(dx, dy * .62); if (d < d1) { d2 = d1; d1 = d; P = p; px = dx; py = dy; } else if (d < d2) d2 = d; }
+      let col;
+      if (d2 - d1 < 1.5) col = [20, 14, 38];
+      else {
+        let v = 2 - py * .17 - px * .08 + (P[2] - .5) * .9 + (hash(x >> 1, y >> 1, 804) - .5) * .7;
+        if (d2 - d1 < 3.2 && py < -2) v += 1.3;
+        if (d2 - d1 < 3 && py > 2) v -= 1;
+        col = PAL[Math.max(0, Math.min(5, Math.round(v)))];
+        if (py < -3 && hash(x >> 2, y >> 1, 805) < .13) col = [74, 92, 52]; // manchinha de musgo
+      }
+      const k = (y * N + x) * 4; id.data[k] = col[0]; id.data[k + 1] = col[1]; id.data[k + 2] = col[2]; id.data[k + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+    const [o, og] = makeCanvas(N * 2, N * 2); og.imageSmoothingEnabled = false; og.drawImage(c, 0, 0, N * 2, N * 2);
+    return (this._cliff = o);
+  },
+  // hera nas laterais das pedras
+  ivy(g, X, Y, TT, dir, x, y, seed) {
+    if (hash(x, y >> 1, 930 + seed) > .6) return;
+    for (let i = 0; i < 9; i++) {
+      const r = hash(x * 7 + i, y, 931 + seed), q = hash(x, y * 5 + i, 932), off = Math.floor(q * 5) * 2 - 2, lx = dir > 0 ? X + off : X - off - 4, ly = Y + Math.floor(r * 15) * 2;
+      g.fillStyle = '#1c2a22'; g.fillRect(lx, ly + 2, 6, 2);
+      g.fillStyle = q < .12 ? '#d8742e' : q < .5 ? '#3c5a2e' : '#587834'; g.fillRect(lx, ly, 4, 4);
+      g.fillStyle = q < .12 ? '#f0a848' : '#8a9a40'; g.fillRect(lx, ly, 2, 2);
+    }
+  },
+  // moita: folhagem arredondada, verde ou de outono, clara em cima e escura embaixo
+  bush(g, cx, by, r, big) {
+    const C = r < .45 ? ['#16241f', '#2c4a2e', '#4c6e32', '#8a9a40'] : r < .8 ? ['#3a1420', '#86301f', '#cc5a26', '#f09a3a'] : ['#33200f', '#7a4e1a', '#c4862a', '#ecc050'];
+    const w = big ? 8 : 5, h = big ? 7 : 4;
+    const inside = (x, y) => { const k = (x / w) ** 2 + ((y - .5) / h) ** 2; return y >= 0 && k < .78 + hash(x + cx, y + by, 970) * .34; };
+    for (let y = -1; y <= h + 1; y++) for (let x = -w - 1; x <= w + 1; x++) {
+      if (inside(x, y)) { const v = y / h * 2.2 - x / w * .5 + hash(x + cx, y * 3 + by, 971) * 1.5; g.fillStyle = C[v > 2.2 ? 3 : v > 1.2 ? 2 : v > .5 ? 1 : 0]; }
+      else if (y >= 0 && (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1))) g.fillStyle = '#120c1c';
+      else continue;
+      g.fillRect(cx + x * 2, by - y * 2, 2, 2);
+    }
+  },
+  // topo do chão: grama caindo sobre a pedra e trechos de calçamento antigo
+  meadow(g, X, Y, x, y, seed, L0, R0, deco) {
+    const P = (c, px, py, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(px, py, w, h); };
+    const isPath = xx => Math.sin(xx * .62 + seed * 1.7) + Math.sin(xx * .23 + seed) * .6 > .75, path = isPath(x);
+    for (let i = L0 ? -1 : 0; i < (R0 ? 17 : 16); i++) {
+      const wx = x * 16 + i, px = X + i * 2, n = .5 + .28 * Math.sin(wx * .55 + y) + .22 * Math.sin(wx * 1.37 + seed), drop = Math.round((path ? 6 : 4) + n * 5 + (hash(wx, y, 940) < .25 ? 2 : 0));
+      P('rgba(10,6,24,.55)', px, Y + drop * 2, 2, 4);
+      for (let j = 0; j < drop; j++) P(j >= drop - 1 ? '#22382a' : j >= drop - 3 ? '#3a5830' : hash(wx, j, 941) < .3 ? '#6f8a38' : '#527034', px, Y + j * 2);
+      if (!path) {
+        P('#c2b850', px, Y); P(hash(wx, y, 942) < .5 ? '#93a342' : '#7a9238', px, Y + 2);
+        const bl = hash(wx, y, 943 + seed), h = bl < .3 ? 0 : bl < .75 ? 1 : bl < .93 ? 2 : 3;
+        P('#1a2420', px, Y - h * 2 - 1, 2, 1);
+        for (let j = 1; j <= h; j++) P(j === h ? '#b4b04a' : '#6f8a38', px, Y - j * 2);
+      }
+    }
+    if (path) { // lajes de pedra gastas
+      const cut = 8 + Math.floor(hash(x, y, 944 + seed) * 8) * 2;
+      P('#150e24', X, Y - 1, 32, 14);
+      for (const [a, b] of [[0, cut], [cut, 32]]) {
+        const w = b - a - 2, t = hash(x + a, y, 945), c = t < .5 ? ['#a0715f', '#7c5557', '#553c4e'] : ['#8e6a68', '#6e5060', '#4a3850'];
+        P(c[1], X + a, Y, w, 10); P('#e0a878', X + a + 2, Y, w - 4, 2); P(c[0], X + a, Y + 2, w, 2); P(c[2], X + a, Y + 8, w, 2);
+        P('#150e24', X + a + w - 2, Y + 8); P('#150e24', X + a, Y + 8);
+        if (t < .4 && w > 10) { P(c[2], X + a + 4, Y + 4, 4, 2); P(c[2], X + a + 8, Y + 6); }
+        if (hash(x + a, y, 946) < .4) { P('#6f8a38', X + a + w - 2, Y - 2, 4, 4); P('#b4b04a', X + a + w - 2, Y - 2); } // matinho na fresta
+      }
+    }
+    for (let i = Math.floor(hash(x, y, 913 + seed) * 3); i > 0; i--) { const lx = X + Math.floor(hash(x + i, y, 914) * 14) * 2; P(['#d8642a', '#e89a3a', '#b8402a', '#f0b850'][Math.floor(hash(x, y + i, 915) * 4)], lx, Y - 1 + (i % 2) * 4, 4, 2); } // folhas caídas
+    if (deco && !path && hash(x, y, 947 + seed) < .45) this.bush(g, X + 10 + Math.floor(hash(x, y, 948) * 6) * 2, Y, hash(x, y, 949 + seed), hash(x, y, 950 + seed) < .45);
+  },
+  // plataforma: ponte de madeira com corda e musgo
+  bridge(g, X, Y, x, y, seed, L0, R0) {
+    const P = (c, px, py, w, h) => { g.fillStyle = c; g.fillRect(px, py, w, h); };
+    P('#170d16', X, Y - 2, 32, 14);
+    for (let i = 0; i < 4; i++) { // tábuas
+      const a = X + i * 8, t = hash(x * 4 + i, y, 960 + seed), h = t < .3 ? 8 : 10, c = t < .5 ? ['#b0704a', '#7e4a38', '#55302e'] : ['#9c6044', '#6e4034', '#4a2a2c'];
+      P(c[1], a, Y, 6, h); P('#dc9a60', a, Y, 6, 2); P(c[0], a, Y + 2, 2, h - 4); P(c[2], a, Y + h - 2, 6, 2);
+      P('#2a1818', a + 2, Y + 4, 2, 2);
+    }
+    P('#4a2c2c', X, Y + 12, 32, 4); P('#8a5640', X, Y + 12, 32, 1); P('#170d16', X, Y + 16, 32, 2); // viga
+    if (hash(x, y, 961 + seed) < .5) { const mx = X + Math.floor(hash(x, y, 962) * 10) * 2, w = 8 + Math.floor(hash(x, y, 963) * 4) * 2; P('#3a5830', mx, Y + 2, w, 2); P('#7f9a3c', mx, Y - 2, w, 4); P('#b4b04a', mx + 2, Y - 2, w - 6, 2); P('#527034', mx + 2, Y + 4, 2, 6); P('#527034', mx + w - 4, Y + 4, 2, 4); }
+    const end = ex => { P('#170d16', ex - 1, Y - 2, 8, 24); P('#7e4a38', ex, Y - 1, 6, 21); P('#b0704a', ex, Y - 1, 2, 21); P('#c8a468', ex, Y + 6, 6, 2); P('#8a6a44', ex, Y + 8, 6, 2); };
+    if (L0) end(X + 1); if (R0) end(X + 25);
+  },
   buildTiles(room) {
     const K = 2, TT = T * K, W = room.w, H = room.h, st = Scenery.style(room.id), seed = room.seed, I = this.img;
     // só a sala atual guarda o chão em meio-pixel (ocupa 4x mais memória)
@@ -239,7 +330,7 @@ const RefArt = {
       }
       if (d >= 1) { g.fillStyle = `rgba(6,3,3,${[0, .2, .45, .7][d]})`; g.fillRect(X, Y, TT, TT); }
     };
-    // 1) por dentro: pedra com musgo (noite) ou areia/terra batida (Normal), escurecendo longe da borda
+    // 1) por dentro: pedra com musgo (noite) ou penhasco de pedra roxa (Normal), escurecendo longe da borda
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (shown(x, y)) {
       const X = x * TT, Y = y * TT;
       if (DK) {
@@ -253,30 +344,23 @@ const RefArt = {
         continue;
       }
       if (NK) {
-        // degradê suave: mais claro perto da superfície, terra escura no fundo
-        let top = y; while (top > 0 && shown(x, top - 1)) top--;
-        const base = (y - top) * TT, A = [168, 120, 63], B = [52, 34, 22];
-        // por baixo, rocha (como os penhascos do fundo); a areia cobre perto da superfície e vai sumindo com a profundidade
-        sub(I.tile_wall, (x % 2) * TT, (y % 2) * TT, TT, TT, X, Y);
-        g.fillStyle = 'rgba(70,38,22,.45)'; g.fillRect(X, Y, TT, TT);
-        let tMid = 0;
-        for (let py = 0; py < TT; py += 4) { const t = Math.min(1, (base + py) / (TT * 2.6)); tMid = t; g.fillStyle = `rgba(${A.map((v, j) => Math.round(v + (B[j] - v) * t)).join(',')},${(1 - t * .8).toFixed(2)})`; g.fillRect(X, Y + py, TT, 4); }
-        if (tMid > .95) { g.fillStyle = 'rgba(18,10,8,.35)'; g.fillRect(X, Y, TT, TT); }
-        // grãos e pedrinhas (só na parte de areia)
-        if (tMid < .7) for (let i = 0; i < 22; i++) {
-          const r1 = hash(x * 31 + i, y * 17, 900 + seed), r2 = hash(x * 13, y * 29 + i, 901 + seed), r3 = hash(x + i * 7, y + i * 3, 902);
-          g.fillStyle = r3 < .5 ? 'rgba(255,235,190,.22)' : 'rgba(40,22,10,.25)';
-          g.fillRect(X + Math.floor(r1 * 15) * 2, Y + Math.floor(r2 * 15) * 2, 2, 2);
-        }
-        if (hash(x, y, 903 + seed) < .35) { const px = X + 4 + Math.floor(hash(x, y, 904) * 22), py = Y + 6 + Math.floor(hash(x, y, 905) * 20); g.fillStyle = 'rgba(60,40,28,.55)'; g.fillRect(px, py, 6, 4); g.fillStyle = 'rgba(200,170,130,.5)'; g.fillRect(px, py, 4, 2); }
+        // penhasco de pedra roxa, como o do fundo; escurece longe da borda
+        sub(this.cliff(), (x % 8) * TT, (y % 8) * TT, TT, TT, X, Y);
+        const d = depth(x, y); if (d) { g.fillStyle = `rgba(12,8,28,${[0, .28, .52, .72][d]})`; g.fillRect(X, Y, TT, TT); }
       } else {
         sub(I.tile_wall, (x % 2) * TT, (y % 2) * TT, TT, TT, X, Y);
         const d = depth(x, y); if (d) { g.fillStyle = `rgba(6,5,12,${[0, .3, .55, .78][d]})`; g.fillRect(X, Y, TT, TT); }
       }
       if (NK) {
-        if (!shown(x - 1, y)) { g.fillStyle = '#2a1a10'; g.fillRect(X, Y, 2, TT); g.fillStyle = 'rgba(255,230,180,.15)'; g.fillRect(X + 2, Y, 1, TT); }
-        if (!shown(x + 1, y)) { g.fillStyle = '#2a1a10'; g.fillRect(X + TT - 2, Y, 2, TT); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X + TT - 5, Y, 3, TT); }
-        if (!shown(x, y + 1)) { g.fillStyle = '#2a1a10'; g.fillRect(X, Y + TT - 2, TT, 2); }
+        if (!shown(x - 1, y)) { g.fillStyle = '#120c22'; g.fillRect(X, Y, 2, TT); g.fillStyle = 'rgba(255,170,120,.3)'; g.fillRect(X + 2, Y, 2, TT); this.ivy(g, X, Y, TT, 1, x, y, seed); }
+        if (!shown(x + 1, y)) { g.fillStyle = '#120c22'; g.fillRect(X + TT - 2, Y, 2, TT); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X + TT - 6, Y, 4, TT); this.ivy(g, X + TT, Y, TT, -1, x, y, seed); }
+        if (!shown(x, y + 1)) {
+          g.fillStyle = '#120c22'; g.fillRect(X, Y + TT - 2, TT, 2);
+          if (hash(x, y, 920 + seed) < .5) { // cipó pendurado
+            const n = 3 + Math.floor(hash(x, y, 921) * 8), vx = X + 4 + Math.floor(hash(x, y, 922) * 11) * 2;
+            for (let j = 0; j < n; j++) { const ox = j % 4 === 2 ? 2 : 0; g.fillStyle = '#2f4a2c'; g.fillRect(vx + ox, Y + TT + j * 2, 2, 2); if (j % 2) { g.fillStyle = j > n - 3 ? '#8a9a3c' : '#56752f'; g.fillRect(vx + (j % 4 === 1 ? -2 : 4), Y + TT + j * 2, 2, 2); } }
+          }
+        }
         continue;
       }
       if (!solid(x - 1, y)) { g.fillStyle = '#0c0910'; g.fillRect(X, Y, 2, TT); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(X + 2, Y, 1, TT); }
@@ -290,7 +374,7 @@ const RefArt = {
         }
       }
     }
-    // 2) borda de cima: pedra com musgo da referência (noite) ou crosta de areia clara com folhas caídas (Normal)
+    // 2) borda de cima: pedra com musgo da referência (noite) ou grama com calçamento de pedra antiga (Normal)
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (shown(x, y) && air(x, y - 1)) {
       const X = x * TT, Y = y * TT;
       if (DK) {
@@ -302,15 +386,7 @@ const RefArt = {
         continue;
       }
       if (NK) {
-        g.fillStyle = '#2a1a10'; g.fillRect(X, Y - 2, TT, 2);                       // contorno
-        g.fillStyle = '#e8c088'; g.fillRect(X, Y, TT, 2);                           // brilho do topo
-        g.fillStyle = '#cf9d5e'; g.fillRect(X, Y + 2, TT, 4);
-        g.fillStyle = '#b5844b'; g.fillRect(X, Y + 6, TT, 2);
-        for (let i = 0; i < 6; i++) { const r = hash(x * 5 + i, y, 910 + seed); if (r < .55) continue; g.fillStyle = 'rgba(120,80,40,.45)'; g.fillRect(X + Math.floor(hash(x, i, 911) * 15) * 2, Y + 2 + Math.floor(hash(i, y, 912) * 3) * 2, 2, 2); }
-        // folhas de outono caídas por cima
-        const nl = Math.floor(hash(x, y, 913 + seed) * 4);
-        for (let i = 0; i < nl; i++) { const lx = X + Math.floor(hash(x + i, y, 914) * 14) * 2, col = ['#d8642a', '#e89a3a', '#b8402a', '#f0b850'][Math.floor(hash(x, y + i, 915) * 4)]; g.fillStyle = col; g.fillRect(lx, Y - 2 + (i % 2) * 2, 4, 2); g.fillStyle = 'rgba(60,20,10,.5)'; g.fillRect(lx, Y + (i % 2) * 2, 4, 1); }
-        if (hash(x, y, 916 + seed) < .3) { const gx = X + 4 + Math.floor(hash(x, y, 917) * 22); g.fillStyle = '#7a8a3a'; g.fillRect(gx, Y - 6, 2, 6); g.fillRect(gx + 3, Y - 4, 2, 4); g.fillStyle = '#a8b050'; g.fillRect(gx, Y - 6, 2, 2); } // tufinho de capim seco
+        this.meadow(g, X, Y, x, y, seed, !shown(x - 1, y), !shown(x + 1, y), at(x, y - 1) !== '^');
       } else {
         const th = I.tile_top.height;
         sub(I.tile_top, (x % 2) * TT, 0, TT, th, X, Y - 6);
@@ -324,6 +400,8 @@ const RefArt = {
         const P = I['deco' + DL + '_plank'], pw = P.width, L0 = at(x - 1, y) !== '=', R0 = at(x + 1, y) !== '=';
         const sx = L0 ? 0 : R0 ? pw - TT : Math.floor((pw - TT) / 2);
         sub(P, sx, 0, TT, P.height, X, Y - 3);
+      } else if (t === '=' && NK) {
+        this.bridge(g, X, Y, x, y, seed, at(x - 1, y) !== '=' && !shown(x - 1, y), at(x + 1, y) !== '=' && !shown(x + 1, y));
       } else if (t === '=') {
         const ph = I.tile_plank.height;
         sub(I.tile_plank, (x % 2) * TT, 0, TT, ph, X, Y - 3);
