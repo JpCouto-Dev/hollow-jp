@@ -931,6 +931,7 @@ const Game = {
     const def = World.room;
     if (!def.arena) S.visited[id] = true;
     if (HUNTS.includes(id)) { if (id !== S.hunt) S.huntD = 0; S.hunt = id; }
+    const keep = entry.keep ? this.spawners : null; // renascer no mesmo mapa: os bichos ficam como estavam
     this.enemies = []; this.projectiles = []; this.shots = []; this.pickups = []; this.props = []; this.spawners = []; this.boss = null;
     FX.clear();
     this.spawnPoint = null;
@@ -938,6 +939,8 @@ const Game = {
       const X = e.tx * T, Y = e.ty * T;
       switch (e.ch) {
         case 'c': case 'f': case 's': case 'v': case 'g': {
+          const old = keep && keep.find(o => o.ch === e.ch && o.tx === e.tx && o.ty === e.ty);
+          if (old) { this.spawners.push(old); if (old.e && !old.e.dead) this.enemies.push(old.e); break; }
           const sp = { ch: e.ch, tx: e.tx, ty: e.ty, e: null, timer: 0 };
           this.spawnEnemy(sp);
           this.spawners.push(sp);
@@ -1296,7 +1299,7 @@ const Game = {
       const p = this.player;
       p.reset(); S.essence = 0;
       if (HUNTS.includes(id)) { S.hunt = id; S.huntD = hd; }
-      this.enterRoom(id, { spawn: true });
+      this.enterRoom(id, { spawn: true, keep: World.id === id }); // os bichos continuam com a vida em que pararam (pedido do usuário)
       p.inv = 60;
     });
   },
