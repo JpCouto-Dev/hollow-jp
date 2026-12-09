@@ -238,6 +238,11 @@ const HeroSheet = {
     const t = p.anim || 0, air = !p.onGround, me = p === Game.player;
     const up = me && Input.held('up'), down = me && Input.held('down');
     const cyc = (L, sp) => L[Math.floor(t / sp) % L.length];
+    // Sacerdote: no pulo duplo, encolhido girando (prancha 3)
+    if (cls === 'sacerdote' && F.flip && air && !(p.atkT > 0) && p._djF !== undefined) {
+      const k = Math.floor((Game.frame - p._djF) / 4);
+      if (k >= 0 && k < F.flip.length) return F.flip[k];
+    }
     if (p.atkT > 0) {
       if (cls === 'sacerdote') return base(cls, p, shadow);
       if (p.atkDir === 'up') return air ? cyc(F.jumpUp, 4) : cyc(F.lookUp, 4);
@@ -477,6 +482,32 @@ HeroSheet.sacTurn = function (q, ang, lift, neckH) {
   const [c, g] = this.canvas(w, h), im = g.createImageData(w, h); new Uint32Array(im.data.buffer).set(out); g.putImageData(im, 0, 0);
   return { cv: c, ax: q.ax, ay: q.ay, w, h };
 };
+// prancha 3 do Sacerdote (enviada pelo usuário em 2026-12-09): img/herois/sacerdote3.webp, 1000x334, com
+// olhando para cima (chão), pulando olhando para cima, olhando para baixo (chão), pulo duplo (encolhido)
+// e pulando olhando para baixo. Substitui as cabeças inclinadas montadas no código (sacTurn).
+HeroSheet.SAC3 = {
+  lookUp: [[30, 6, 85, 90], [110, 7, 163, 89], [186, 10, 235, 89], [263, 11, 312, 89], [338, 12, 391, 88], [413, 11, 467, 87], [489, 9, 544, 87]],
+  jumpUp: [[24, 104, 101, 177], [111, 105, 170, 177], [187, 103, 253, 176], [265, 103, 334, 177], [338, 106, 407, 178], [413, 104, 479, 176], [491, 104, 560, 179]],
+  lookDown: [[17, 181, 86, 251], [99, 183, 167, 249], [176, 185, 239, 251], [254, 184, 317, 251], [333, 189, 396, 253], [411, 186, 469, 251]],
+  flip: [[487, 190, 552, 249], [575, 191, 640, 250], [656, 197, 723, 249], [740, 198, 801, 251], [827, 201, 886, 253]],
+  jumpDown: [[19, 258, 93, 330], [104, 259, 169, 331], [182, 263, 244, 332], [258, 263, 318, 331], [332, 263, 395, 332], [410, 264, 469, 331], [490, 262, 551, 331], [571, 265, 638, 330]],
+  up: [[655, 11, 724, 86]],
+};
+HeroSheet.loadSac3 = function (out) {
+  const im = new Image();
+  im.onload = () => {
+    try {
+      const W = im.width, H = im.height, [c, g] = this.canvas(W, H);
+      g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, W, H).data, C = this.SAC3, s = this.SAC.h / (C.lookUp[0][3] - C.lookUp[0][1]), add = {};
+      for (const a in C) add[a] = C[a].map(b => this.frame(d, W, b, s, false, false));
+      Object.assign(out, add);
+      const sh = Hero.cache['anim:sacerdote:s']; if (sh) Object.assign(sh, this.shadowOf(add));
+      if (typeof UI !== 'undefined') UI.dirty = true;
+    } catch (e) { console.warn('Sacerdote3', e); }
+  };
+  im.src = 'img/herois/sacerdote3.webp?v=1';
+};
 HeroSheet.loadSac = function () {
   const im = new Image();
   im.onload = () => {
@@ -501,6 +532,7 @@ HeroSheet.loadSac = function () {
       Hero.cache['anim:sacerdote'] = out;
       Hero.cache['anim:sacerdote:s'] = this.shadowOf(out);
       Hero.POSE.sacerdote = { up: ['up', 0], down: ['down', 0], land: ['land', 0], fall: [0, 1], rise: [0, 1], apex: [1], row: 7 };
+      this.loadSac3(out);
       // retratos que já foram desenhados vazios (tela de título, perfil)
       document.querySelectorAll('canvas[data-por="sacerdote"]').forEach(cv => Art.portrait(cv.getContext('2d'), cv.width, 'sacerdote'));
       if (CLS === 'sacerdote' && typeof UI !== 'undefined') { UI.drawPortraits(); UI.dirty = true; }

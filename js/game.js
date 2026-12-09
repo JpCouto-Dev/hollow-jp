@@ -501,6 +501,7 @@ class Player {
         this.coyote = 0; this.jumpBuf = 0;
       } else if (S.abilities.double && this.canDouble) {
         this.vy = -DJUMP; this.canDouble = false; this.jumpHeld = true; this.jumpBuf = 0;
+        this._djF = Game.frame; // quadro do pulo duplo (animação do Sacerdote encolhido)
         Sfx.play('djump');
         FX.burst(this.cx, this.y + this.h, 12, ['#a5e06a', '#6fb43a', '#ffffff'], { speed: 1.8, life: 22, angle: Math.PI / 2, spread: 2.4, grav: .02 });
       }
