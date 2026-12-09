@@ -30,7 +30,7 @@ const RefArt = {
     // enfeites e plataformas da caverna de runas (pedido do usuário): hunts do Médio
     jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.cutDeco(im, 'M', 1); res(); }; im.onerror = res; im.src = 'img/medio/atlas.png?v=1'; }));
     // caverna de lava com estátuas (pedido do usuário): fundo, enfeites e plataformas das hunts do Difícil
-    jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.sliceBg(im, 'bgD_', { far: [0, 425], mid: [433, 939], near: [947, 1280] }); res(); }; im.onerror = res; im.src = 'img/fundo-dificil.webp?v=1'; }));
+    for (const n of [1, 2, 3]) jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.img['bgD_p' + n] = im; res(); }; im.onerror = res; im.src = `img/dificil/lava-${n}.webp?v=1`; })); // fundo em 3 camadas
     jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.cutDeco(im, 'D', 1); res(); }; im.onerror = res; im.src = 'img/deco-dificil.webp?v=1'; }));
     Promise.all(jobs).then(() => { this.ready = true; this.refresh(); });
   },
@@ -156,7 +156,7 @@ const RefArt = {
     try {
       if (!HUNTS.includes(id)) return '';
       const d = id === S.hunt ? (S.huntD || 0) : 0;
-      return d === 0 && this.img.bgN_p1 && this.img.bgN_p2 && this.img.bgN_p3 ? 'N' : d === 1 && this.img.bgM_p1 && this.img.bgM_p2 && this.img.bgM_p3 ? 'M' : d === 2 && this.img.bgD_far ? 'D' : '';
+      return d === 0 && this.img.bgN_p1 && this.img.bgN_p2 && this.img.bgN_p3 ? 'N' : d === 1 && this.img.bgM_p1 && this.img.bgM_p2 && this.img.bgM_p3 ? 'M' : d === 2 && this.img.bgD_p1 && this.img.bgD_p2 && this.img.bgD_p3 ? 'D' : '';
     } catch (e) { return ''; }
   },
   // quando as imagens terminam de carregar, refaz o fundo e o chão da sala atual
@@ -311,6 +311,83 @@ const RefArt = {
     this.caveTop(g, X, Y, x, y, seed, false, false, false, lights);
     if (L0) { P('#0b0a1c', X, Y - 2, 2, 8); g.clearRect(X, Y - 2, 2, 2); } if (R0) { P('#0b0a1c', X + 30, Y - 2, 2, 8); g.clearRect(X + 30, Y - 2, 2, 2); }
   },
+  // ---------- caverna de lava das hunts do Difícil (pedido do usuário: combinar com o fundo) ----------
+  // basalto cinza-azulado em blocos, com rachaduras de lava (256x256, emenda em todos os lados)
+  lavaStone() {
+    if (this._lava) return this._lava;
+    const N = 128, CX = 9, CY = 9, pts = [], w2 = 2 * Math.PI / N;
+    for (let j = 0; j < CY; j++) for (let i = 0; i < CX; i++) pts.push([(i + .5 + (j % 2) * .5 + (hash(i, j, 851) - .5) * .7) * N / CX, (j + .5 + (hash(i, j, 852) - .5) * .7) * N / CY, hash(i, j, 853)]);
+    const PAL = [[19, 18, 25], [29, 29, 38], [40, 41, 53], [54, 56, 70], [76, 78, 94]];
+    const [c, g] = makeCanvas(N, N), id = g.createImageData(N, N), wrap = v => v - N * Math.round(v / N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let d1 = 1e9, d2 = 1e9, P = null, px = 0, py = 0;
+      for (const p of pts) { const dx = wrap(x - p[0]), dy = wrap(y - p[1]), d = Math.max(Math.abs(dx) * .95, Math.abs(dy) * .9) * .5 + Math.hypot(dx, dy) * .5; if (d < d1) { d2 = d1; d1 = d; P = p; px = dx; py = dy; } else if (d < d2) d2 = d; }
+      const gap = d2 - d1, heat = Math.abs(Math.sin(x * w2 * .5 + y * w2 * .5 + Math.sin(y * w2 * 2) * .5 + Math.sin(x * w2 * 3) * .3)) < .13 && hash(Math.floor(x / 16), Math.floor(y / 16), 855) < .75 ? 2 : 0; // por onde a lava passa
+      let col;
+      if (heat > 1.05 && gap < 1.7) col = gap < .7 ? (hash(x >> 1, y >> 1, 856) < .5 ? [255, 186, 84] : [255, 134, 44]) : [206, 66, 22];
+      else if (gap < 1.2) col = [10, 9, 14];
+      else {
+        let v = 1.7 - py * .15 - px * .07 + (P[2] - .5) * .9 + (hash(x >> 1, y >> 1, 854) - .5) * .8;
+        if (gap < 2.8 && py < -1) v += 1.2;
+        if (gap < 2.8 && py > 1) v -= 1;
+        col = PAL[Math.max(0, Math.min(4, Math.round(v)))];
+        if (heat > 1.05 && gap < 4) { const k = 1 - (gap - 1.7) / 2.3; col = [col[0] + 78 * k, col[1] + 16 * k, col[2] - 6 * k]; } // calor na beirada
+      }
+      const k = (y * N + x) * 4; id.data[k] = col[0]; id.data[k + 1] = col[1]; id.data[k + 2] = col[2]; id.data[k + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+    const [o, og] = makeCanvas(N * 2, N * 2); og.imageSmoothingEnabled = false; og.drawImage(c, 0, 0, N * 2, N * 2);
+    return (this._lava = o);
+  },
+  lavaSide(g, X, Y, dir, x, y, seed, lights) {
+    const P = (c, px, py, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(dir > 0 ? X + px : X - px - w, py, w, h); };
+    for (let i = 0; i < 16; i++) {
+      const wy = y * 16 + i, n = Math.sin(wy * .5 + x) + Math.sin(wy * .19 + seed) * .8, out = n > .7 ? 2 : n > -.4 ? 1 : 0, py = Y + i * 2;
+      P('#30313e', -out * 2, py, out * 2 + 2); P('#09080c', -out * 2 - 2, py); if (n > .2) P(Math.sin(wy * .06 + x) > .3 ? '#b8582c' : '#5c5e70', -out * 2, py);
+    }
+    if (hash(x, y >> 1, 861 + seed) < .16) { // fio de lava escorrendo na parede
+      const ox = 2 + Math.floor(hash(x, y >> 1, 862) * 3) * 2;
+      for (let i = 0; i < 16; i++) { const k = Math.sin((y * 16 + i) * .4) > .4 ? 2 : 0; P('#a83414', ox + k - 2, Y + i * 2, 6); P(hash(x, y * 16 + i, 863) < .4 ? '#ffc060' : '#ff8030', ox + k, Y + i * 2); }
+      lights.push({ x: X / 2 + dir * 3, y: Y / 2 + 8, r: 16, col: '#ff6a20' });
+    }
+  },
+  lavaUnder(g, X, Y, x, y, seed, lights) {
+    const P = (c, px, py, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(px, py, w, h); };
+    for (let i = 0; i < 16; i++) P('#09080c', X + i * 2, Y, 2, 2 + Math.round(1 + Math.sin((x * 16 + i) * .6 + y)) * 2);
+    for (let k = 0; k < 2; k++) {
+      const r = hash(x * 3 + k, y, 865 + seed); if (r > .65) continue;
+      const h = 4 + Math.floor(hash(x, y + k, 866) * 10), cx = X + 6 + k * 14 + Math.floor(r * 8) * 2, hot = r < .14;
+      for (let j = 0; j < h; j++) { const w = Math.max(1, Math.round((1 - j / h) * 3)); P('#09080c', cx - w * 2 - 2, Y + j * 2, w * 4 + 4); P('#262732', cx - w * 2, Y + j * 2, w * 4); P(hot ? '#e0602a' : '#4c4e60', cx - w * 2, Y + j * 2); }
+      if (hot) { P('#ffb050', cx - 2, Y + h * 2, 4, 4); lights.push({ x: cx / 2, y: (Y + h * 2) / 2, r: 12, col: '#ff7a2a' }); }
+    }
+  },
+  // topo: blocos de basalto com lava acesa nas frestas
+  lavaTop(g, X, Y, x, y, seed, L0, R0, lights) {
+    const P = (c, px, py, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(px, py, w, h); };
+    const heat = wx => Math.sin(wx * .09 + seed * 1.3) + Math.sin(wx * .23 + y + seed) * .7;
+    for (let i = L0 ? -1 : 0; i < (R0 ? 17 : 16); i++) {
+      const wx = x * 16 + i, px = X + i * 2, hot = heat(wx) > .35;
+      let q = ((wx % 64) + 64) % 64, k = 0, w = 0; for (; ;) { w = 5 + Math.floor(hash(k, Math.floor(wx / 64), 871 + seed) * 6); if (q < w) break; q -= w; k++; }
+      const gap = q === w - 1, edge = q === 0 || q === w - 2, low = gap ? 0 : edge ? 1 : 0, H = 10 + Math.floor(hash(k, Math.floor(wx / 64), 872) * 3) * 2;
+      P('#09080c', px, Y - 2 + low * 2, 2, H + 4);
+      if (gap) { if (hot) { P('#c8431a', px, Y + 2, 2, H); P('#ff9a3c', px, Y + 2, 2, 4); P('#ffd27a', px, Y + 4); } continue; }
+      P(hot ? '#c08468' : '#8a8c9e', px, Y + low * 2); P('#4e505f', px, Y + 2 + low * 2, 2, 4); P('#353642', px, Y + 6, 2, H - 8);
+      if (hash(wx, k, 873) < .18) P('#282933', px, Y + 4);
+      if (hot) { P('#d04c1c', px, Y + H - 2); P(hash(wx, y, 874) < .45 ? '#ffc060' : '#ff8430', px, Y + H); P('#8a2c14', px, Y + H + 2); if (hash(wx, y, 875) < .18) { const n = 1 + Math.floor(hash(wx, y, 876) * 4); P('#ff8430', px, Y + H + 2, 2, n * 2); P('#ffc060', px, Y + H + n * 2); } }
+    }
+    if (heat(x * 16 + 8) > .35 && x % 2 === 0) lights.push({ x: (X + 16) / 2, y: Y / 2 + 6, r: 18, col: '#ff6a20' });
+  },
+  lavaSlab(g, X, Y, x, y, seed, L0, R0, lights) {
+    const P = (c, px, py, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(px, py, w, h); };
+    for (let i = 0; i < 16; i++) {
+      const wx = x * 16 + i, e = L0 && R0 ? Math.min(i, 15 - i) : L0 ? i : R0 ? 15 - i : 9, h = Math.max(4, Math.min(10, 4 + e) + Math.round(Math.sin(wx * .55 + y) * 1.2));
+      P('#09080c', X + i * 2, Y - 2, 2, h * 2 + 4);
+      if (e < 1) continue;
+      g.drawImage(this.lavaStone(), (wx * 2) % 256, (y * 32) % 256, 2, h * 2, X + i * 2, Y, 2, h * 2);
+    }
+    this.lavaTop(g, X, Y, x, y, seed, false, false, lights);
+    if (L0) g.clearRect(X, Y - 2, 2, 2); if (R0) g.clearRect(X + 30, Y - 2, 2, 2);
+  },
   // hera nas laterais das pedras
   ivy(g, X, Y, TT, dir, x, y, seed) {
     if (hash(x, y >> 1, 930 + seed) > .6) return;
@@ -407,48 +484,17 @@ const RefArt = {
       }
     }
     const shown = (x, y) => solid(x, y) && !(x >= 0 && y >= 0 && x < W && y < H && hid[y * W + x]);
-    // hunts do Difícil (pedido do usuário): chão no estilo da laje das plataformas, pedra por cima e lava por baixo
-    const DK = DL === 'D' && !!I.decoD_plank, MK = BK === 'M'; // Médio: caverna igual à do fundo
-    const lavaRock = (x, y, X, Y) => {
-      const d = depth(x, y);
-      g.fillStyle = '#140c0d'; g.fillRect(X, Y, TT, TT);                           // fresta escura entre as pedras
-      // pedras de basalto irregulares (tamanhos sorteados por bloco)
-      const cut = 8 + Math.floor(hash(x, y, 950 + seed) * 4) * 4, cutB = 8 + Math.floor(hash(x, y, 951 + seed) * 4) * 4;
-      const rocks = [[0, 0, cut, 16], [cut, 0, TT - cut, 16], [0, 16, cutB, 16], [cutB, 16, TT - cutB, 16]];
-      for (let i = 0; i < 4; i++) {
-        const [rx, ry, rw, rh] = rocks[i], tone = hash(x * 4 + i, y, 952 + seed);
-        const px = X + rx + 1, py = Y + ry + 1, w = rw - 2, h = rh - 2;
-        if (w < 4) continue;
-        g.fillStyle = tone < .33 ? '#2e2528' : tone < .66 ? '#372d2f' : '#292124'; g.fillRect(px, py, w, h);
-        g.fillStyle = 'rgba(255,235,220,.08)'; g.fillRect(px + 2, py, w - 4, 2);       // luz de cima
-        g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(px, py + h - 2, w, 2);             // sombra de baixo
-        g.fillStyle = '#140c0d'; g.fillRect(px, py, 2, 2); g.fillRect(px + w - 2, py, 2, 2); // cantos redondos
-        if (hash(x * 4 + i, y, 953) < .35) { g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(px + 2 + Math.floor(hash(x, i, 954) * (w - 6)), py + 4, 2, 2); } // pontinho de brilho
-      }
-      // veios de lava: mais perto da superfície, mais lava
-      if (d <= 1 && hash(x, y, 955 + seed) < (d === 0 ? .75 : .35)) {
-        let vx = X + 4 + Math.floor(hash(x, y, 956) * 12) * 2;
-        const glow = d === 0 ? ['#ff8a2a', '#ffd070'] : ['#b8400f', '#ff7a2a'];
-        for (let vy = Y; vy < Y + TT; vy += 2) {
-          g.fillStyle = glow[0]; g.fillRect(vx, vy, 2, 2);
-          if (hash(vx, vy, 957) < .25) { g.fillStyle = glow[1]; g.fillRect(vx, vy, 2, 2); }
-          const r = hash(vx, vy, 958); vx += r < .3 ? -2 : r > .7 ? 2 : 0; vx = Math.max(X + 2, Math.min(X + TT - 4, vx));
-        }
-        if (d === 0 && hash(x, y, 959) < .4) lights.push({ x: (vx + 1) / K, y: (Y + TT / 2) / K, r: 12, col: '#ff6a20' });
-      }
-      if (d >= 1) { g.fillStyle = `rgba(6,3,3,${[0, .2, .45, .7][d]})`; g.fillRect(X, Y, TT, TT); }
-    };
+    // hunts do Difícil: basalto com lava, igual ao fundo
+    const DK = BK === 'D', MK = BK === 'M'; // Médio: caverna igual à do fundo
     // 1) por dentro: pedra com musgo (noite) ou penhasco de pedra roxa (Normal), escurecendo longe da borda
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (shown(x, y)) {
       const X = x * TT, Y = y * TT;
       if (DK) {
-        lavaRock(x, y, X, Y);
-        if (!shown(x - 1, y)) { g.fillStyle = '#120a0a'; g.fillRect(X, Y, 2, TT); }
-        if (!shown(x + 1, y)) { g.fillStyle = '#120a0a'; g.fillRect(X + TT - 2, Y, 2, TT); }
-        if (!shown(x, y + 1)) { // por baixo: crosta escura e lava pingando
-          g.fillStyle = '#120a0a'; g.fillRect(X, Y + TT - 2, TT, 2);
-          if (hash(x, y, 960 + seed) < .5) { const len = 3 + Math.floor(hash(x, y, 961) * 10), rx = X + 4 + Math.floor(hash(x, y, 962) * 24); for (let j = 0; j < len; j++) { g.fillStyle = j > len - 3 ? '#ffd070' : '#ff7a2a'; g.fillRect(rx, Y + TT + j, 2, 1); } if (len > 8) lights.push({ x: (rx + 1) / K, y: (Y + TT + len) / K, r: 12, col: '#ff7a2a' }); }
-        }
+        sub(this.lavaStone(), (x % 8) * TT, (y % 8) * TT, TT, TT, X, Y);
+        const d = depth(x, y); if (d) { g.fillStyle = `rgba(8,7,11,${[0, .32, .6, .8][d]})`; g.fillRect(X, Y, TT, TT); }
+        if (!solid(x - 1, y)) this.lavaSide(g, X, Y, 1, x, y, seed, lights);
+        if (!solid(x + 1, y)) this.lavaSide(g, X + TT, Y, -1, x, y, seed, lights);
+        if (!solid(x, y + 1)) this.lavaUnder(g, X, Y + TT - 2, x, y, seed, lights);
         continue;
       }
       if (MK) {
@@ -494,11 +540,7 @@ const RefArt = {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (shown(x, y) && air(x, y - 1)) {
       const X = x * TT, Y = y * TT;
       if (DK) {
-        // a mesma laje das plataformas: ponta esquerda, meio e ponta direita
-        const P = I.decoD_plank, pw = P.width, top = (xx) => shown(xx, y) && air(xx, y - 1);
-        const L0 = !top(x - 1), R0 = !top(x + 1), sx = L0 ? 0 : R0 ? pw - TT : Math.floor((pw - TT) / 2);
-        sub(P, sx, 0, TT, P.height, X, Y - 3);
-        if (hash(x, y, 970 + seed) < .3) lights.push({ x: (X + TT / 2) / K, y: (Y + P.height - 6) / K, r: 16, col: '#ff6a20' });
+        this.lavaTop(g, X, Y, x, y, seed, !solid(x - 1, y), !solid(x + 1, y), lights);
         continue;
       }
       if (MK) {
@@ -517,6 +559,8 @@ const RefArt = {
       const t = at(x, y), X = x * TT, Y = y * TT;
       if (t === '=' && MK) {
         this.caveSlab(g, X, Y, x, y, seed, at(x - 1, y) !== '=' && !solid(x - 1, y), at(x + 1, y) !== '=' && !solid(x + 1, y), lights);
+      } else if (t === '=' && DK) {
+        this.lavaSlab(g, X, Y, x, y, seed, at(x - 1, y) !== '=' && !solid(x - 1, y), at(x + 1, y) !== '=' && !solid(x + 1, y), lights);
       } else if (t === '=' && DL && DL !== 'N' && I['deco' + DL + '_plank']) {
         // tábua com musgo (Médio) ou laje de lava (Difícil): ponta esquerda, meio e ponta direita da mesma peça
         const P = I['deco' + DL + '_plank'], pw = P.width, L0 = at(x - 1, y) !== '=', R0 = at(x + 1, y) !== '=';
@@ -588,15 +632,16 @@ const RefArt = {
   tint(g, st, a) { // leve tom de cada área por cima, para cada lugar manter a sua cara
     g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = Scenery.rgba(st.mist, a); g.fillRect(0, 0, this.LW, this.LH); g.restore();
   },
-  // Médio: 3 camadas do mesmo tamanho (2576x976), em resolução cheia; espelhadas ao desenhar, como no Normal
-  buildBgM(base) {
-    const I = this.img, LH = this.LH, K = RS, W = Math.round(I.bgM_p1.width * LH / I.bgM_p1.height);
+  // Médio e Difícil: 3 camadas do mesmo tamanho (2576x976), em resolução cheia; espelhadas ao desenhar, como no Normal
+  buildBgM(base, L) {
+    const p1 = this.img[`bg${L}_p1`], p2 = this.img[`bg${L}_p2`], p3 = this.img[`bg${L}_p3`], LH = this.LH, K = RS, W = Math.round(p1.width * LH / p1.height);
     const put = (im, cut = 0) => { // cut: parte de cima vazia, que não precisa ser guardada (a frente desce 12 px para esconder a borda de baixo)
       const [c, g] = makeCanvas(W * K, (LH - cut) * K); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       g.drawImage(im, 0, -cut * K, W * K, LH * K);
+      if (L === 'D') { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6; g.drawImage(im, 0, -cut * K, W * K, LH * K); } // cena escura: um pouco mais de luz
       return { img: c, y: cut, h: LH - cut };
     };
-    return { far: put(I.bgM_p1), mid: put(I.bgM_p2), near: { ...put(I.bgM_p3, 140), y: 152 }, rays: null, LW: W * 2, LH, style: base.style, key: 'M' };
+    return { far: put(p1), mid: put(p2), near: { ...put(p3, 140), y: 152 }, rays: null, LW: W * 2, LH, style: base.style, key: L };
   },
   // Normal: 3 faixas em resolução cheia (3200 px = 800 px lógicos); cada uma guarda só a sua altura e é espelhada ao desenhar
   buildBgN(base) {
@@ -619,7 +664,7 @@ const RefArt = {
   },
   buildBg(theme, seed, id) {
     const base = Scenery.buildBg(theme, seed, id), st = base.style, key = this.bgKey(id), P = key ? 'bg' + key + '_' : 'bg_', I = this.img, tk = key ? .45 : 1;
-    if (key === 'M') return this.buildBgM(base);
+    if (key === 'M' || key === 'D') return this.buildBgM(base, key);
     if (key === 'N') return this.buildBgN(base);
     const LW = this.LW, LH = this.LH, [far, gf] = makeCanvas(LW, LH), [mid, gm] = makeCanvas(LW, LH), [near, gn] = makeCanvas(LW, LH);
     // longe: céu com lua e castelo; embaixo continua na cor da névoa
