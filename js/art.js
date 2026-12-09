@@ -1426,7 +1426,7 @@ Object.assign(Art, {
     c.scale(.5, .5);
     const ox = -Q.ax, oy = 28 - (Q.ay + 1);
     // linha fina (1 meio-pixel) + halo bem leve; pulsa do vermelho para o branco
-    const ring = (im, alpha, d, n) => { c.globalAlpha = alpha; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; c.drawImage(im, ox + Math.cos(a) * d, oy + Math.sin(a) * d); } };
+    const ring = (im, alpha, d, n) => { c.globalAlpha = alpha; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; Hero.blit(c, im, ox + Math.cos(a) * d, oy + Math.sin(a) * d); } };
     ring(R, (.25 + .1 * pul) * (1 - pul), 1.6 + .6 * pul, 8);
     ring(Wh, (.25 + .1 * pul) * pul, 1.6 + .6 * pul, 8);
     ring(R, 1 - pul, 1, 8);

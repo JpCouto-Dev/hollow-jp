@@ -607,7 +607,7 @@ const UI = {
       html = `<span class="${low ? 'warn' : ''}" title="${sp.desc}">${sp.icon} ${sp.name} <b>${fmt(S.ammo)}</b></span><span class="grow"></span>
         <button class="sbtn" data-shop>🛒 Loja</button>`;
       if (low) html += `<small class="warn">Sem ${sp.name.toLowerCase()}: golpe 5x mais fraco</small>`;
-      else if (CLS === 'mago' && S.essence < SPELL_ESS) html += '<small class="warn">Sem Essência: golpe 5x mais fraco</small>';
+      else if (Cls.caster() && S.essence < SPELL_ESS) html += '<small class="warn">Sem Essência: golpe 5x mais fraco</small>';
     }
     if (this._res !== html) { this._res = html; $('pf-res').innerHTML = html; $('pf-res').style.display = html ? '' : 'none'; }
   },

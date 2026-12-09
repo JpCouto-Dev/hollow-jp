@@ -115,7 +115,7 @@ const Ambience = {
   },
 
   // ---------- luz colorida ----------
-  HERO_LIGHT: { andarilho: '#b8c8ff', mago: '#9a8aff', arqueiro: '#c0ffa0' },
+  HERO_LIGHT: { andarilho: '#b8c8ff', mago: '#9a8aff', arqueiro: '#c0ffa0', sacerdote: '#ffe6a0' },
   sources(game, cx, cy, f) {
     const L = [], p = game.player;
     L.push([p.cx - cx, p.cy - cy, 60, this.HERO_LIGHT[CLS] || '#ffffff', .07]);

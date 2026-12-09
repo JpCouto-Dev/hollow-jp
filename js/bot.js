@@ -19,7 +19,7 @@ const Bot = {
 
   controlling() { return S.auto && this.manualT <= 0 && Game.mode === 'play'; },
 
-  onRoom() { this.homeT = 0; this.highT = 0; this.hroute = null; this.kiteT = 0; this.hopDir = 0; this.route = null; this.openDoor = null; this.walkT = 0; this.ignore.clear(); this.stuck = 0; this.chaseT = 0; this.jumpT = 0; this.flushRate(true); },
+  onRoom() { this.homeT = 0; this.highT = 0; this.hroute = null; this.kiteT = 0; this.hopDir = 0; this.kiteDir = 0; this.hopCD = 0; this.route = null; this.openDoor = null; this.walkT = 0; this.ignore.clear(); this.stuck = 0; this.chaseT = 0; this.jumpT = 0; this.flushRate(true); },
 
   // mede ganhos reais por hora em cada área (usado nos ganhos offline)
   track(frags, xp) {
@@ -132,6 +132,7 @@ const Bot = {
     const dx = tgt.x - p.cx, dy = tgt.y - p.cy;
     let dir = Math.abs(dx) > 4 ? Math.sign(dx) : 0;
 
+    this.kiting = false;
     let rm = kind === 'enemy' && Cls.ranged() && Cls.canShoot() ? this.rangedMove(p, tgt.e, dx, dy, H, jump) : null;
     if (rm !== null) dir = rm;
     else if (kind === 'enemy') {
@@ -450,6 +451,7 @@ const Bot = {
     // bicho perto (a partir de um só): recua para manter distância e segue atirando
     // a cada recarga, em vez de deixar encostar (pedido do usuário)
     const kite = this.kite(p, H, jump);
+    this.kiting = kite !== null && kite !== 0;
     if (kite !== null) return kite;
     if (this.attackIfPossible(p, [e], H)) return 0;
     if (lined) return 0; // em linha: espera a recarga parado
@@ -459,9 +461,10 @@ const Bot = {
     return null;
   },
 
-  kiteT: 0, hopDir: 0,
+  kiteT: 0, hopDir: 0, holdT: 0, kiteDir: 0, hopCD: 0, stayT: 0,
   KITE_NEAR: 70, KITE_FAR: 105, // começa a recuar com um bicho a menos de NEAR px e só para quando todos passam de FAR
   kite(p, H, jump) {
+    if (this.hopCD > 0) this.hopCD--;
     // pulando por cima do grupo: mantém a direção até pousar
     if (this.hopDir) {
       if (!p.onGround || this.jumpT > 0) {
@@ -477,11 +480,14 @@ const Bot = {
     if (this.kiteT <= 0) return null;
     this.kiteT--;
     const close = foes.filter(m => Math.abs(m.cx - p.cx) < this.KITE_FAR);
-    if (!close.length) { this.kiteT = 0; return null; } // já abriu distância: volta a atirar parado
+    if (!close.length) { this.kiteT = 0; this.kiteDir = 0; return null; } // já abriu distância: volta a atirar parado
     // recarga pronta: atira no mais próximo em linha (vira para ele só neste quadro)
     if (p.atkCD === 0 && Cls.canShoot() && this.attackIfPossible(p, close, H)) return 0;
     const avg = close.reduce((t, m) => t + m.cx, 0) / close.length;
     let away = Math.sign(p.cx - avg) || -p.facing;
+    // distância até o bicho mais perto de cada lado (inclusive os que ainda vêm chegando)
+    const side = d => { let b = Infinity; for (const m of foes) { const k = (m.cx - p.cx) * d; if (k > 0) b = Math.min(b, k - m.w / 2); } return b; };
+    const hold = () => (p.atkCD === 0 && Cls.canShoot() && this.attackIfPossible(p, foes, H)) ? 0 : 0;
     const foot = Math.floor((p.y + p.h - 1) / T);
     const blocked = d => {
       for (const k of [10, 24]) {
@@ -490,8 +496,35 @@ const Bot = {
       }
       return false;
     };
-    // encurralado (parede, buraco ou espinho atrás): pula por cima deles para o outro lado
-    if (blocked(away)) { if (!p.onGround || blocked(-away)) return away; away = -away; jump(20); this.hopDir = away; if (S.abilities.double) this.hopDbl = true; }
+    // bichos dos dois lados: mantém o lado que já escolheu enquanto ele estiver livre
+    // (senão a média troca a cada quadro e o boneco fica chacoalhando no lugar)
+    if (this.kiteDir && this.kiteDir !== away && side(this.kiteDir) >= 44 && !blocked(this.kiteDir)) away = this.kiteDir;
+    // tem bicho logo no caminho da fuga: foge para o outro lado se lá houver mais espaço; senão fica e atira
+    let squeezed = false;
+    if (side(away) < 44) {
+      if (side(-away) > Math.max(44, side(away))) away = -away;
+      else squeezed = true; // não anda para dentro do bicho de trás
+    }
+    this.kiteDir = away;
+    // encurralado (parede, buraco, espinho, degrau alto ou bicho dos dois lados): fica e atira. Só pula por cima
+    // se der para pousar longe de todos e não tiver pulado há pouco (sem ficar pulando de um lado para o outro)
+    const drop = d => { const ax = Math.floor((p.cx + d * 14) / T); return !World.isSolid(ax, foot + 1) && !World.isOneWay(ax, foot + 1) && !World.isSolid(ax, foot + 2) && !World.isOneWay(ax, foot + 2); };
+    const wallBack = blocked(away) || drop(away);
+    if (squeezed || wallBack) {
+      // sem alvo na mira para segurar a posição: deixa a lógica normal levar até o bicho
+      const stay = () => { if (hold() === 0 && (p.atkT > 0 || Cls.target(p, foes))) { this.stayT = 0; return 0; } if (++this.stayT < 90) return 0; this.stayT = 0; this.kiteT = 0; return null; };
+      if (!p.onGround || this.hopCD > 0) return stay();
+      // pula por cima do bicho que está mais perto (parede atrás: o da frente; espremido: o de trás)
+      const hop = wallBack ? -away : away;
+      if (blocked(hop)) return stay();
+      // o pulo (com o duplo) vai longe: confere o lugar de pouso de verdade, longe de todos os bichos
+      const dbl = !!S.abilities.double, reach = dbl ? 112 : 64, land = p.cx + hop * reach;
+      const near = Game.enemies.filter(m => !m.dead && !m.untargetable && Math.abs(m.cy - p.cy) < 60);
+      const crowd = near.some(m => Math.abs(m.cx - land) < 32 + m.w / 2);
+      const lx = Math.floor(land / T);
+      if (crowd || World.isSolid(lx, foot) || this.pitAt(lx, foot + 1)) return stay();
+      away = hop; jump(20); this.hopDir = away; this.hopCD = 150; this.hopDbl = dbl;
+    }
     return away;
   },
 
@@ -510,7 +543,7 @@ const Bot = {
       // inimigo um degrau abaixo (centro ~16 px mais baixo) também conta: desce em vez de pular o vão
       const targetBelow = dy > (kind === 'enemy' ? 12 : 20) && !this.pitAt(ahead, foot + 1);
       const targetAbove = dy < -28 && Math.abs(dx) < 60 && kind !== 'enemy';
-      if (wall || spikes || (gap && !targetBelow) || targetAbove) jump(20);
+      if (wall || spikes || (gap && !targetBelow && !this.kiting) || targetAbove) jump(20);
     } else {
       // no ar perto de espinhos: se a queda já é segura, não faz nada;
       // senão usa o pulo duplo; o dash só se ele garantir a travessia

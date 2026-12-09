@@ -9,6 +9,8 @@ const CLASSES = {
   andarilho: { name: 'Andarilho', icon: '🗡️', tag: 'Corpo a corpo', desc: 'Golpes rápidos de agulha, de perto. Não gasta nada para atacar.' },
   arqueiro: { name: 'Arqueiro', icon: '🏹', tag: 'Distância · flechas', desc: 'Atira flechas de longe, mirando sozinho. As flechas são compradas na Loja.' },
   mago: { name: 'Mago', icon: '🔮', tag: 'Magia · cargas e Essência', desc: 'Orbes que perseguem o alvo e explodem em área. Cada magia gasta uma carga (da Loja) e Essência.' },
+  // por enquanto joga como o Mago (magia de luz); mais para frente vira o curandeiro do grupo
+  sacerdote: { name: 'Sacerdote', icon: '✨', tag: 'Luz · cargas e Essência', desc: 'Esferas de luz que perseguem o alvo e explodem em área. Cada magia gasta uma carga (da Loja) e Essência.' },
 };
 // ---------- personagens do jogador (até 10, qualquer classe, cada um com nome e save próprio) ----------
 // SLOT = id do personagem em jogo; CLS = a classe dele. Os 3 saves antigos (um por classe) viram os
@@ -56,6 +58,7 @@ function saveKey(id = SLOT) { return id ? Slots.key(id) : null; }
 const SUPPLIES = {
   arqueiro: { name: 'Flechas', one: 'flecha', icon: '🏹', desc: 'Cada disparo gasta 1 flecha.', base: 14 },
   mago: { name: 'Cargas de magia', one: 'carga', icon: '🔮', desc: 'Cada magia gasta 1 carga e 8 de Essência.', base: 22 },
+  sacerdote: { name: 'Cargas de luz', one: 'carga', icon: '✨', desc: 'Cada magia gasta 1 carga e 8 de Essência.', base: 22 },
 };
 const ARROW_PACK = 50;        // unidades por pacote
 const ARROW_START = 100;      // suprimento inicial
@@ -67,18 +70,20 @@ const FALLBACK_MULT = .2;     // sem suprimentos: golpe de perto 5x mais fraco
 
 const Cls = {
   ranged() { return CLS !== 'andarilho'; },
+  // classes que lançam magia (orbe + Essência): Mago e Sacerdote
+  caster(c = CLS) { return c === 'mago' || c === 'sacerdote'; },
   def() { return CLASSES[CLS]; },
   supply() { return SUPPLIES[CLS]; },
   // preços acompanham o tier da melhor área liberada
   tierNow() { const r = ROOMS[bestHunt()]; return (r && r.tier) || 1; },
   packCost() { const sp = this.supply(); return sp ? Math.max(10, Math.round(sp.base * Math.pow(1.7, this.tierNow() - 1))) : 0; },
-  range() { return CLS === 'mago' ? 190 : 230; },
-  cdExtra() { return (CLS === 'mago' ? 9 : CLS === 'arqueiro' ? 3 : 0) * 2; }, // x2: ver Stats.atkCD
+  range() { return this.caster() ? 190 : 230; },
+  cdExtra() { return (this.caster() ? 9 : CLS === 'arqueiro' ? 3 : 0) * 2; }, // x2: ver Stats.atkCD
 
   canShoot() {
     if (!this.ranged()) return false;
     if (S.ammo <= 0 && !this.autoAmmo()) return false;
-    if (CLS === 'mago') {
+    if (this.caster()) {
       return S.essence >= SPELL_ESS;
     }
     return true;
@@ -114,7 +119,7 @@ const Cls = {
   // já há tiros no ar que bastam para matar este inimigo? (não gasta outro tiro nele)
   doomed(e) {
     if (e.isBoss || e.hp === undefined) return false;
-    const per = Stats.dmg() * (CLS === 'mago' ? ORB_MULT : ARROW_MULT) * .9;
+    const per = Stats.dmg() * (this.caster() ? ORB_MULT : ARROW_MULT) * .9;
     let dmg = 0; for (const s of Game.shots) if (!s.dead && s.target === e) dmg += per;
     return dmg > 0 && dmg >= e.hp;
   },
@@ -139,7 +144,7 @@ const Cls = {
   },
   // dispara (chamado pelo Player no início do ataque)
   fire(p) {
-    const kind = CLS === 'mago' ? 'orb' : 'arrow';
+    const kind = this.caster() ? 'orb' : 'arrow';
     const spd = kind === 'orb' ? 4.5 : 7;
     let vx, vy, tgt = null;
     const x0 = p.cx, y0 = p.cy - 2;
@@ -218,7 +223,7 @@ class Shot {
     }
     // orbe: explode em área (só explode de verdade se acertar alguém ou parede)
     if (typeof Powers !== 'undefined' && Powers.ready) Powers.boom(this.x, this.y);
-    FX.burst(this.x, this.y, e ? 22 : 10, Rings.equipped() ? [...RING_ELEMENTS[Rings.equipped().el].colors, '#ffffff'] : ['#7ec8ff', '#dff4ff', '#4a8cff', '#ffffff'], { speed: e ? 2.6 : 1.4, life: 26, grav: 0, glow: true });
+    FX.burst(this.x, this.y, e ? 22 : 10, Rings.equipped() ? [...RING_ELEMENTS[Rings.equipped().el].colors, '#ffffff'] : CLS === 'sacerdote' ? ['#ffd870', '#fff4c8', '#ffb030', '#ffffff'] : ['#7ec8ff', '#dff4ff', '#4a8cff', '#ffffff'], { speed: e ? 2.6 : 1.4, life: 26, grav: 0, glow: true });
     let first = true;
     for (const en of Game.enemies) {
       if (en.dead || en.untargetable) continue;

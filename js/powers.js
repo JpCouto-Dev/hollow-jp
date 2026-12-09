@@ -38,6 +38,8 @@ const Powers = {
   },
   // sem anel: cores de antes (branco com brilho azul claro)
   NONE: [[40, 90, 220], [126, 200, 255], [223, 244, 255], [255, 255, 255]],
+  // Sacerdote sem anel: luz dourada
+  LUZ: [[150, 90, 20], [255, 196, 70], [255, 238, 170], [255, 255, 255]],
 
   load() {
     const im = new Image();
@@ -49,6 +51,8 @@ const Powers = {
       // sem anel: formas do fogo recoloridas pelo brilho
       this.img.none = {};
       for (const t in this.img.fogo) this.img.none[t] = this.img.fogo[t].map(c => this.recolor(c, this.NONE));
+      this.img.luz = {};
+      for (const t in this.img.fogo) this.img.luz[t] = this.img.fogo[t].map(c => this.recolor(c, this.LUZ));
       this.ready = true;
     };
     im.src = 'img/poderes/poderes.webp?v=1';
@@ -72,7 +76,7 @@ const Powers = {
   },
   // peça do anel equipado (ou a versão sem anel)
   pick(t) {
-    const r = typeof Rings !== 'undefined' && Rings.equipped(), set = r ? this.img[r.el] : this.img.none;
+    const r = typeof Rings !== 'undefined' && Rings.equipped(), set = r ? this.img[r.el] : CLS === 'sacerdote' ? this.img.luz : this.img.none;
     const k = r ? r.r : 1;
     return set && set[t] ? { im: set[t][k], k, el: r ? r.el : 'none' } : null;
   },
@@ -103,6 +107,21 @@ const Powers = {
 
   // ---------- flecha e orbe ----------
   shot(c, s, X, Y, f) {
+    // Sacerdote: bolinha com a cruz (com anel, fica na cor do elemento e ganha o brilho dele por trás)
+    const SO = s.kind !== 'arrow' && CLS === 'sacerdote' && Hero.cache['anim:sacerdote'] && Hero.cache['anim:sacerdote']._fx.orb;
+    if (SO) {
+      const r = typeof Rings !== 'undefined' && Rings.equipped(), h = (12 + (r ? r.r * .7 : 0)) * (1 + Math.sin(f * .45) * .05);
+      c.save(); c.translate(X, Y); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      if (r) {
+        const col = RING_ELEMENTS[r.el].colors, gr = c.createRadialGradient(0, 0, 0, 0, 0, h * .85);
+        gr.addColorStop(0, col[1] + 'aa'); gr.addColorStop(1, col[0] + '00');
+        c.globalCompositeOperation = r.el === 'sombrio' ? 'source-over' : 'lighter'; c.fillStyle = gr; c.beginPath(); c.arc(0, 0, h * .85, 0, Math.PI * 2); c.fill();
+        c.globalCompositeOperation = 'source-over';
+      }
+      c.drawImage(r ? HeroSheet.sacOrbOf(r.el) || SO : SO, -h / 2, -h / 2, h, h);
+      c.restore();
+      return true;
+    }
     const arrow = s.kind === 'arrow', P = this.pick(arrow ? 'a' : 'm'); if (!P) return false;
     c.save(); c.translate(X, Y);
     c.globalCompositeOperation = P.el === 'sombrio' ? 'source-over' : 'lighter';

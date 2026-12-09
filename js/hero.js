@@ -224,6 +224,23 @@ const Hero = {
   },
 };
 
+const HERO_ZOOM = 1.2; // tamanho dos heróis na tela (1 = original)
+const HERO_LIFT = Math.round((HERO_ZOOM - 1) * 26); // nome e barra de vida sobem junto com a cabeça
+// quadro ampliado 3x sem misturar pixels: reduzido com suavização até o tamanho final,
+// os pixels ficam do mesmo tamanho (sem a escada torta de uma escala quebrada)
+Hero.zoom = 1; Hero._hi = new WeakMap();
+Hero.hi = cv => {
+  let h = Hero._hi.get(cv);
+  if (!h) { h = document.createElement('canvas'); h.width = cv.width * 3; h.height = cv.height * 3; const g = h.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(cv, 0, 0, h.width, h.height); Hero._hi.set(cv, h); }
+  return h;
+};
+Hero.blit = (c, cv, x, y) => {
+  if (Hero.zoom === 1) return c.drawImage(cv, x, y);
+  const sm = c.imageSmoothingEnabled, q = c.imageSmoothingQuality; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(Hero.hi(cv), x, y, cv.width, cv.height);
+  c.imageSmoothingEnabled = sm; c.imageSmoothingQuality = q;
+};
+
 Object.assign(Art, {
   player(c, p, X, Y, o = {}) {
     const shadow = !!o.shadow, cls = shadow ? 'andarilho' : (o.cls || CLS);
@@ -237,7 +254,14 @@ Object.assign(Art, {
       p._airT = p.onGround ? 0 : (p._airT || 0) + 1;
       p._wasAir = !p.onGround;
       const dx = Math.abs(p.x - (p._px === undefined ? p.x : p._px)); p._px = p.x;
-      p._moving = p.onGround && dx > .05 && dx < 40;
+      // passinhos curtos (o bot se ajeitando) não alternam parado/corrida a cada quadro (as pernas
+      // "trepidavam"): só passa a correr depois de andar alguns quadros seguidos e só para depois de
+      // alguns quadros parado
+      const step = p.onGround && dx > .05 && dx < 40;
+      p._movT = Math.max(0, Math.min(8, (p._movT || 0) + (step ? 2 : -1)));
+      if (!p.onGround || dx >= 40) p._moving = false;
+      else if (p._movT >= 4) p._moving = true;
+      else if (p._movT === 0) p._moving = false;
       if (p._moving) p._runD = (p._runD || 0) + dx; else if (p.onGround) p._runD = 0;
       if (p._land > 0) { const k = p._land / 6; sx = 1 + .08 * k; sy = 1 - .08 * k; }
       else if (!p.onGround && p.vy < -2.5) { sx = .96; sy = 1.04; }
@@ -250,11 +274,11 @@ Object.assign(Art, {
       if (p.facing < 0) c.scale(-1, 1);
       c.scale(.5, .5);
       const ox = -Q.ax, oy = 28 - (Q.ay + 1);
-      if (p.dashT) { c.globalAlpha *= .3; c.drawImage(Q.cv, ox - 14, oy); c.globalAlpha /= .3; }
-      c.drawImage(Q.cv, ox, oy);
+      if (p.dashT) { c.globalAlpha *= .3; Hero.blit(c, Q.cv, ox - 14, oy); c.globalAlpha /= .3; }
+      Hero.blit(c, Q.cv, ox, oy);
       c.restore();
       // Mago: brilho da magia saindo do cajado no começo do ataque (efeito da prancha, sem anel)
-      if (!shadow && cls === 'mago' && p.atkRanged && p.atkT > 5 && !Rings.equipped()) {
+      if (!shadow && (cls === 'mago' || cls === 'sacerdote') && p.atkRanged && p.atkT > 5 && !Rings.equipped()) {
         const B = Hero.anim(cls, false)._fx.blast;
         if (B) {
           const ang = p.atkDir === 'up' ? -Math.PI / 2 : p.atkDir === 'down' ? Math.PI / 2 : (p.facing > 0 ? 0 : Math.PI);
@@ -273,8 +297,8 @@ Object.assign(Art, {
     c.scale(.5, .5);
     if (sx !== 1) { c.translate(0, 28); c.scale(sx, sy); c.translate(0, -28); }
     const ox = -S.ax, oy = 28 - (S.ay + 1);
-    if (p.dashT) { c.globalAlpha *= .35; c.drawImage(F, ox - 16, oy); c.globalAlpha /= .35; }
-    c.drawImage(F, ox, oy);
+    if (p.dashT) { c.globalAlpha *= .35; Hero.blit(c, F, ox - 16, oy); c.globalAlpha /= .35; }
+    Hero.blit(c, F, ox, oy);
     if (cls === 'andarilho' && !shadow && melee) {
       const i = Math.min(5, Math.floor((1 - p.atkT / 12) * 6));
       const bx = Hero.blade.x + [-2, 2, 5, 4.5, 3, 1][i] + 2, by = 28 + Hero.blade.y + (p.atkDir === 'up' ? -3 : p.atkDir === 'down' ? 3 : 0);

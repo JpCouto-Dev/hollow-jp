@@ -390,6 +390,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .t-classes { display: grid; grid-template-columns: repeat(3, 170px); gap: 10px; margin: 10px auto 0; justify-content: center; }
 /* lista de personagens (até 10) */
 #t-classes { grid-template-columns: repeat(5, 118px); gap: 8px; max-height: 330px; overflow-y: auto; padding: 4px; }
+#t-pick { grid-template-columns: repeat(4, 150px); }
 #t-classes .t-cls { padding: 8px 6px; }
 #t-classes .t-cls canvas { width: 56px; height: 56px; }
 #t-classes .t-cls b { font-size: 13px; max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -414,7 +415,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 .t-cls small { font-size: 11px; color: var(--muted); line-height: 1.35; min-height: 44px; }
 .t-cls .t-save { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #2a2116; color: var(--txt); }
 .t-cls.sel .t-save { background: #3a2c14; color: var(--gold-hi); }
-@media (max-width: 640px) { .t-classes { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .t-classes, #t-pick { grid-template-columns: 1fr; } }
 
 /* munição / custo de magia no Perfil */
 .cls-res { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 12px; }

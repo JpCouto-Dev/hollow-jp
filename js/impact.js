@@ -12,7 +12,7 @@
 const Impact = {
   list: [], MAX: 70,
   add(o) { if (this.list.length < this.MAX) this.list.push(Object.assign({ t: 0 }, o)); },
-  HERO: { andarilho: '#9ad8ff', mago: '#b89aff', arqueiro: '#c8f0a0' },
+  HERO: { andarilho: '#9ad8ff', mago: '#b89aff', arqueiro: '#c8f0a0', sacerdote: '#ffe08a' },
 
   update() {
     for (const o of this.list) o.t++;

@@ -159,7 +159,7 @@ const HeroSheet = {
   },
 
   // recorta um quadro: tira o brilho azul (golpes), fica com o boneco (maior mancha) e reduz
-  frame(d, W, [x0, y0, x1, y1], s, fx) {
+  frame(d, W, [x0, y0, x1, y1], s, fx, all) {
     const w = x1 - x0, h = y1 - y0, on = new Uint8Array(w * h), px = (x, y) => ((y0 + y) * W + x0 + x) * 4;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = px(x, y); if (d[i + 3] < 128) continue;
@@ -190,7 +190,7 @@ const HeroSheet = {
       const ya = Math.floor(y / s), yb = Math.min(h, Math.max(ya + 1, Math.floor((y + 1) / s)));
       const xa = Math.floor(x / s), xb = Math.min(w, Math.max(xa + 1, Math.floor((x + 1) / s)));
       for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) {
-        tot++; const p = yy * w + xx; if (lab[p] !== best) continue;
+        tot++; const p = yy * w + xx; if (all ? !on[p] : lab[p] !== best) continue;
         const i = px(xx, yy); r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
       }
       if (!tot || n / tot < .45) continue;
@@ -239,6 +239,7 @@ const HeroSheet = {
     const up = me && Input.held('up'), down = me && Input.held('down');
     const cyc = (L, sp) => L[Math.floor(t / sp) % L.length];
     if (p.atkT > 0) {
+      if (cls === 'sacerdote') return base(cls, p, shadow);
       if (p.atkDir === 'up') return air ? cyc(F.jumpUp, 4) : cyc(F.lookUp, 4);
       if (p.atkDir === 'down') return cyc(F.jumpDown, 4);
       return base(cls, p, shadow);
@@ -258,6 +259,256 @@ const HeroSheet = {
   };
 })();
 HeroSheet.load();
+// ---------- Sacerdote (prancha img/herois/sacerdote.webp, 960x600, já com fundo transparente) ----------
+// Enquanto a prancha não carrega, fica um quadro vazio (nada de boneco errado aparecendo)
+if (!HERO_ANIM.sacerdote) HERO_ANIM.sacerdote = { pal: { a: '#000000' }, anims: { idle: [{ ax: 0, ay: 0, rows: ['.'] }] }, fx: {} };
+// prancha 2 (teste pedido pelo usuário em 2026-12-09): img/herois/sacerdote2.webp, 1015x245, recortada da
+// prancha com os 4 heróis; as faíscas douradas dos ataques já saíram da imagem. Embaixo à esquerda fica o
+// círculo com a cruz da prancha antiga (projétil). Para voltar à anterior: backup em backup-sacerdote-v1.
+HeroSheet.SAC = {
+  h: 50,
+  idle: [[20, 13, 74, 82], [79, 13, 133, 83], [138, 14, 193, 85], [198, 14, 252, 86], [255, 14, 312, 86], [317, 16, 375, 86], [378, 17, 435, 88]],
+  run: [[11, 99, 67, 165], [73, 100, 130, 165], [136, 101, 192, 165], [194, 103, 249, 167], [255, 103, 310, 165], [314, 103, 366, 168], [373, 104, 428, 167]],
+  atk0: [[443, 16, 513, 89], [517, 16, 574, 85], [581, 12, 650, 85]],
+  atk1: [[435, 106, 506, 173], [512, 103, 580, 166], [585, 104, 649, 166]],
+  atk2: [[723, 15, 780, 86], [786, 12, 858, 86]],
+  jump: [[862, 21, 916, 90], [863, 113, 918, 175]],
+  fall: [[863, 113, 918, 175], [788, 106, 852, 173]],
+  land: [[20, 13, 74, 82]],
+  up: [[920, 22, 1000, 110]],
+  down: [[863, 113, 918, 175]],
+};
+// quadros soltos na prancha (livro longe da mão): ficam com todos os pedaços, não só a maior mancha
+HeroSheet.SAC_ALL = {};
+// círculo de luz (brilho da magia saindo do livro / projétil sem a prancha de poderes)
+HeroSheet.SAC_FX = { blast: [0, 185, 51, 243] };
+// projétil do Sacerdote (pedido do usuário): o círculo de luz com a cruz da prancha, reduzido a uma
+// bolinha do tamanho do orbe do Mago. A cruz é reforçada para continuar legível bem pequena.
+HeroSheet.sacOrb = function (src) {
+  const N = 48, [c, g] = this.canvas(N, N), m = N / 2;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  // brilho dourado em volta
+  const gl = g.createRadialGradient(m, m, 0, m, m, m);
+  gl.addColorStop(0, 'rgba(255,240,190,.55)'); gl.addColorStop(.6, 'rgba(255,200,90,.28)'); gl.addColorStop(1, 'rgba(255,170,40,0)');
+  g.fillStyle = gl; g.fillRect(0, 0, N, N);
+  // o desenho da prancha (moldura com os raios), um pouco menor que o brilho
+  const k = 38 / Math.max(src.width, src.height), w = src.width * k, h = src.height * k;
+  g.drawImage(src, m - w / 2, m - h / 2, w, h);
+  // miolo claro e a cruz grossa por cima
+  g.fillStyle = '#fff8e4'; g.beginPath(); g.arc(m, m, 11, 0, Math.PI * 2); g.fill();
+  const cross = (wd, col) => { g.fillStyle = col; g.fillRect(m - wd / 2, m - 10 - (wd - 4) / 2, wd, 19 + (wd - 4)); g.fillRect(m - 7 - (wd - 4) / 2, m - 4 - wd / 2, 14 + (wd - 4), wd); };
+  cross(8, '#ffe9a8'); cross(4, '#2a1a0c');
+  return c;
+};
+// Passos do Sacerdote (pedido do usuário, na ideia da corrida do Mago): cada quadro da corrida fica com o
+// corpo da prancha (túnica, capa e livro balançando) e ganha pernas novas. As duas botinhas são a bota do
+// quadro parado; uma vai à frente apoiada enquanto a outra volta erguida, e o corpo sobe 1 px quando
+// as pernas se cruzam. A bota de trás fica um pouco mais escura.
+HeroSheet.sacLegs = function (frames, idle) {
+  const data = q => q.cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, q.w, q.h).data;
+  // barra da túnica: de baixo para cima, a 1ª linha com um trecho contínuo largo
+  const hemOf = (d, w, h) => {
+    for (let y = h - 1; y >= 0; y--) { let run = 0, best = 0; for (let x = 0; x < w; x++) { if (d[(y * w + x) * 4 + 3]) best = Math.max(best, ++run); else run = 0; } if (best >= Math.max(10, w * .4)) return y; }
+    return h - 5;
+  };
+  // bota: a maior mancha abaixo da túnica no quadro parado
+  const I = data(idle), ih = hemOf(I, idle.w, idle.h), cl = [];
+  for (let y = ih + 1; y < idle.h; y++) for (let x = 0; x < idle.w; x++) {
+    if (!I[(y * idle.w + x) * 4 + 3]) continue;
+    const c = cl.find(c => c.some(q => Math.abs(q[0] - x) <= 1 && Math.abs(q[1] - y) <= 1)); if (c) c.push([x, y]); else cl.push([[x, y]]);
+  }
+  if (!cl.length) return frames;
+  const big = cl.sort((a, b) => b.length - a.length)[0];
+  const bx0 = Math.min(...big.map(p => p[0])), by0 = Math.min(...big.map(p => p[1])), BW = Math.max(...big.map(p => p[0])) - bx0 + 1, BH = Math.max(...big.map(p => p[1])) - by0 + 1;
+  const [boot, bg] = this.canvas(BW, BH), bd = bg.createImageData(BW, BH);
+  let leg = [0, 0, 0], ln = 0;
+  for (const [x, y] of big) {
+    const s = (y * idle.w + x) * 4, o = ((y - by0) * BW + x - bx0) * 4;
+    for (let k = 0; k < 4; k++) bd.data[o + k] = I[s + k];
+    if (I[s] + I[s + 1] + I[s + 2] < 240) { leg[0] += I[s]; leg[1] += I[s + 1]; leg[2] += I[s + 2]; ln++; }
+  }
+  bg.putImageData(bd, 0, 0);
+  leg = ln ? leg.map(v => Math.round(v / ln)) : [60, 40, 28];
+  const [dark, dg] = this.canvas(BW, BH); dg.drawImage(boot, 0, 0); dg.globalCompositeOperation = 'source-atop'; dg.fillStyle = 'rgba(10,6,4,.35)'; dg.fillRect(0, 0, BW, BH);
+  // passo largo, pé que volta para a frente sobe bem (dá para ver), pernas 2 px mais compridas e
+  // contorno escuro em volta de cada perna/bota para destacar do chão
+  const N = frames.length, S = 7.5, LIFT = 4, gap = Math.max(BH, idle.h - 1 - ih) + 2, M = 6;
+  const outline = (cv, col) => {
+    const w = cv.width, h = cv.height, g = cv.getContext('2d', { willReadFrequently: true }), id = g.getImageData(0, 0, w, h), d = id.data, add = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3]) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < h && d[(ny * w + nx) * 4 + 3] > 100) { add.push((y * w + x) * 4); break; } }
+    }
+    for (const i of add) { d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; }
+    g.putImageData(id, 0, 0);
+    return cv;
+  };
+  return frames.map((q, i) => {
+    const d = data(q), hem = hemOf(d, q.w, q.h);
+    let hx0 = q.w, hx1 = 0; for (let x = 0; x < q.w; x++) if (d[(hem * q.w + x) * 4 + 3]) { hx0 = Math.min(hx0, x); hx1 = Math.max(hx1, x); }
+    const hip = Math.round((hx0 + hx1) / 2) + 1, ph = i / N * Math.PI * 2, bob = Math.round(Math.abs(Math.sin(ph)) * 1.6);
+    const W = q.w + M * 2, H = hem + 1 + gap + 1, [c, g] = this.canvas(W, H);
+    // cada perna numa camada própria (contorno não invade a outra)
+    const foot = (p, img, back) => {
+      const [lc, lg] = this.canvas(W, H);
+      // indo para a frente = no ar; indo para trás = apoiado no chão
+      const fx = Math.cos(p), lift = Math.max(0, -Math.sin(p)) * LIFT;
+      const x = M + hip + Math.round(S * fx) - Math.round(BW / 2) - (back ? 2 : 0), y = Math.round(H - 1 - BH - lift);
+      const top = hem - bob, lx = x + Math.round(BW / 2) - 1;
+      lg.fillStyle = 'rgb(' + leg.map(v => Math.round(v * (back ? .62 : 1))).join(',') + ')';
+      // perna inclinada da túnica até a bota
+      const hx = M + hip - (back ? 2 : 0) - 1, n = Math.max(1, y - top + 1);
+      for (let k = 0; k <= n; k++) lg.fillRect(Math.round(hx + (lx - hx) * k / n), top + k, back ? 2 : 3, 1);
+      lg.drawImage(img, x, y);
+      return outline(lc, back ? [14, 9, 6] : [20, 12, 8]);
+    };
+    g.drawImage(foot(ph + Math.PI, dark, true), 0, 0);
+    g.drawImage(q.cv, 0, 0, q.w, hem + 1, M, H - gap - 1 - (hem + 1) - bob, q.w, hem + 1);
+    g.drawImage(foot(ph, boot, false), 0, 0);
+    return { cv: c, ax: q.ax + M, ay: H - 1, w: W, h: H };
+  });
+};
+HeroSheet.SAC_NECK = .4; HeroSheet.SAC_PIVOT = .45; // altura do pescoço e centro da cabeça (fração do quadro parado)
+// cabeça inclinada: a parte de cima (cabeça e capuz) gira em volta do pescoço; o corpo fica parado
+HeroSheet.sacTilt = function (im, [x0, y0, x1, y1], ang) {
+  const w = x1 - x0, h = y1 - y0, P = 10, [c, g] = this.canvas(w + P * 2, h + P * 2), n = Math.round(h * (this.SAC_NECK || .46)), px = w * (this.SAC_PIVOT || .55);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(im, x0, y0 + n, w, h - n, P, P + n, w, h - n);
+  g.drawImage(im, x0, y0 + n - 5, w, 5, P, P + n - 5, w, 5); // pescoço, tapa a fresta do giro
+  g.save(); g.translate(P + px, P + n); g.rotate(ang); g.drawImage(im, x0, y0, w, n, -px, -n, w, n); g.restore();
+  return c;
+};
+// olhar para cima (dir -1) / para baixo (dir 1) sem girar nada (girar deformava os olhos): no quadro
+// final, a cabeça inteira sobe/desce 1 px, o cabelo vai 1 px para trás/frente e os olhos sobem/descem
+// 1 px dentro do rosto. Cada pedaço anda inteiro, então nenhum pixel do rosto se deforma.
+HeroSheet.SAC_HEAD = { neck: .42, hair: .25, face: [.26, .4], faceX: [.42, .84] };
+HeroSheet.sacLook = function (q, dir) {
+  const { w, h } = q, H = this.SAC_HEAD, src = q.cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const W = w + 2, HH = h + 2, [c, g] = this.canvas(W, HH), img = g.createImageData(W, HH), o = img.data;
+  const n = Math.round(h * H.neck), hair = Math.round(h * H.hair), fy0 = Math.round(h * H.face[0]), fy1 = Math.round(h * H.face[1]), fx0 = Math.round(w * H.faceX[0]), fx1 = Math.round(w * H.faceX[1]);
+  const put = (x, y, sx, sy) => { if (sx < 0 || sy < 0 || sx >= w || sy >= h) return; const i = (sy * w + sx) * 4; if (!src[i + 3]) return; const k = ((y + 1) * W + x + 1) * 4; o[k] = src[i]; o[k + 1] = src[i + 1]; o[k + 2] = src[i + 2]; o[k + 3] = src[i + 3]; };
+  // corpo (do pescoço para baixo) parado; a linha do pescoço fica embaixo para tapar a fresta
+  for (let y = n - 1; y < h; y++) for (let x = 0; x < w; x++) put(x, y, x, y);
+  // cabeça: sobe (dir -1) ou desce (dir 1) 1 px; cabelo vai para trás (-1) ou para a frente (+1)
+  for (let y = 0; y < n; y++) for (let x = -1; x <= w; x++) {
+    const ty = y + dir, inHair = y < hair, inFace = y >= fy0 && y <= fy1 && x >= fx0 && x <= fx1;
+    // dentro do rosto os olhos andam 1 px a mais na mesma direção (lê a linha vizinha)
+    const sy = inFace ? Math.min(fy1, Math.max(fy0, y - dir)) : y, sx = inHair ? x - dir : x;
+    put(x, ty, sx, sy);
+  }
+  g.putImageData(img, 0, 0);
+  // 1 px de margem em volta; os pés ficam no mesmo lugar
+  return { cv: c, ax: q.ax + 1, ay: q.ay + 1, w: W, h: HH };
+};
+// bolinha com a cruz na cor do anel equipado (pedido do usuário): o brilho de cada pixel vira o degradê
+// do elemento (escuro, cor, claro, brilho), o mesmo da bolinha do cajado do Mago. Fica guardada por elemento.
+HeroSheet.sacOrbOf = function (el) {
+  const A = Hero.cache['anim:sacerdote'], base = A && A._fx.orb, P = StaffOrb.PAL[el];
+  if (!base || !P) return base;
+  const C = A._fx.orbEl || (A._fx.orbEl = {});
+  if (C[el]) return C[el];
+  const rgb = P.map(StaffOrb.rgb), [c, g] = this.canvas(base.width, base.height);
+  g.drawImage(base, 0, 0);
+  const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const l = Math.min(1, (d[i] * .4 + d[i + 1] * .45 + d[i + 2] * .15) / 255 * .8) * 3, k = Math.min(2, Math.floor(l)), f = l - k, a = rgb[k], z = rgb[k + 1];
+    d[i] = a[0] + (z[0] - a[0]) * f; d[i + 1] = a[1] + (z[1] - a[1]) * f; d[i + 2] = a[2] + (z[2] - a[2]) * f;
+  }
+  g.putImageData(id, 0, 0);
+  return (C[el] = c);
+};
+// olhar para cima/baixo mais natural (pedido do usuário): a cabeça inteira gira em volta do pescoço
+// (ang > 0 = para trás, olhando para cima) e, olhando para cima, sobe um pouco mostrando o pescoço.
+// O giro é o do RotSprite: amplia 8x com Scale2x (mantém as linhas do pixel art), gira pegando o pixel
+// mais próximo e volta pegando o centro de cada bloco; assim os olhos não borram.
+HeroSheet.SAC_NECKPT = [.62, .42]; // pescoço (fração da largura/altura do quadro parado)
+HeroSheet.sacTurn = function (q, ang, lift, neckH) {
+  const { w, h } = q, src = q.cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data, U = new Uint32Array(src.buffer.slice(0));
+  const n = Math.round(h * this.SAC_NECKPT[1]), px = Math.round(w * this.SAC_NECKPT[0]);
+  let W = w, H = n, A = U.slice(0, w * n);
+  const s2 = (A, W, H) => {
+    const B = new Uint32Array(W * H * 4), g = (x, y) => A[Math.min(H - 1, Math.max(0, y)) * W + Math.min(W - 1, Math.max(0, x))];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const P = g(x, y), a = g(x, y - 1), b = g(x + 1, y), c = g(x - 1, y), d = g(x, y + 1), o = y * 2 * W * 2 + x * 2;
+      B[o] = c === a && c !== d && a !== b ? a : P; B[o + 1] = a === b && a !== c && b !== d ? b : P;
+      B[o + W * 2] = d === c && d !== b && c !== a ? c : P; B[o + W * 2 + 1] = b === d && b !== a && d !== c ? d : P;
+    }
+    return B;
+  };
+  for (let k = 0; k < 3; k++) { A = s2(A, W, H); W *= 2; H *= 2; }
+  const out = new Uint32Array(w * h), co = Math.cos(ang), si = Math.sin(ang);
+  for (let y = n; y < h; y++) for (let x = 0; x < w; x++) out[y * w + x] = U[y * w + x];
+  if (neckH) {
+    // cor da pele (a mais comum no rosto) e do contorno (o pixel mais escuro da cabeça)
+    const cnt = {}; let dk = 0, dl = 1e9;
+    for (let y = 0; y < n; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4; if (src[i + 3] < 200) continue;
+      const l = src[i] + src[i + 1] + src[i + 2]; if (l < dl) { dl = l; dk = U[y * w + x]; }
+      if (y > n * .55 && src[i] > 150 && src[i + 1] > 110 && src[i] > src[i + 2] + 40) cnt[U[y * w + x]] = (cnt[U[y * w + x]] || 0) + 1;
+    }
+    const sk = +(Object.entries(cnt).sort((a, b) => b[1] - a[1])[0] || [dk])[0];
+    var neck = () => { for (let y = n - neckH; y <= n; y++) for (let x = px - 2; x <= px + 1; x++) if (!(out[y * w + x] >>> 24)) out[y * w + x] = x === px - 2 || x === px + 1 ? dk : sk; };
+  }
+  for (let y = 0; y < n + 2; y++) for (let x = 0; x < w; x++) {
+    const cx = x + .5 - px, cy = y + .5 + lift - n, X = Math.floor((co * cx + si * cy + px) * 8), Y = Math.floor((-si * cx + co * cy + n) * 8);
+    if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+    const v = A[Y * W + X]; if ((v >>> 24) > 100) out[y * w + x] = v;
+  }
+  // rosto (olhos) não gira: vai inteiro para onde o giro leva o centro dele, então não deforma
+  {
+    const H2 = this.SAC_HEAD, fy0 = Math.round(h * H2.face[0]), fy1 = Math.round(h * H2.face[1]), fx0 = Math.round(w * H2.faceX[0]), fx1 = Math.round(w * H2.faceX[1]);
+    const sx = (fx0 + fx1 + 1) / 2 - px, sy = (fy0 + fy1 + 1) / 2 - n;
+    const dx = Math.round(co * sx - si * sy + px - (fx0 + fx1 + 1) / 2), dy = Math.round(si * sx + co * sy + n - lift - (fy0 + fy1 + 1) / 2);
+    for (let y = fy0; y <= fy1; y++) for (let x = fx0; x <= fx1; x++) {
+      const v = U[y * w + x], X = x + dx, Y = y + dy;
+      if ((v >>> 24) > 100 && X >= 0 && Y >= 0 && X < w && Y < n) out[Y * w + X] = v;
+    }
+  }
+  // pescoço só na fresta entre o queixo e a gola (não pinta por cima do rosto)
+  if (neckH) neck();
+  // pixel solto (sem vizinho) na beirada da cabeça sai
+  const op = i => (out[i] >>> 24) > 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (!op(i)) continue; let nb = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && op(yy * w + xx)) nb++; }
+    if (nb <= 1) out[i] = 0;
+  }
+  const [c, g] = this.canvas(w, h), im = g.createImageData(w, h); new Uint32Array(im.data.buffer).set(out); g.putImageData(im, 0, 0);
+  return { cv: c, ax: q.ax, ay: q.ay, w, h };
+};
+HeroSheet.loadSac = function () {
+  const im = new Image();
+  im.onload = () => {
+    try {
+      const W = im.width, H = im.height, [c, g] = this.canvas(W, H);
+      g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, W, H).data, C = this.SAC, s = C.h / (C.idle[0][3] - C.idle[0][1]), out = {};
+      for (const a in C) if (a !== 'h') out[a] = C[a].map(b => this.frame(d, W, b, s, false, !!this.SAC_ALL[a]));
+      // corrida: as botinhas da prancha quase não mudam entre os quadros (parecia deslizar); refaz os passos
+      // (a prancha 2 já tem as pernas andando na corrida; sacLegs fica para a prancha antiga)
+      // olhar para cima/baixo (como o Mago, segurando cima/baixo parado): para cima = cabeça do quadro
+      // parado inclinada para trás; para baixo = a mesma cabeça inclinada para a frente.
+      // No ar: subindo usa o pulo, caindo usa a queda.
+      // (sacTilt girava a cabeça e deformava os olhos; agora sacLook move os pedaços inteiros)
+      const tf = (b, a) => { const tc = this.sacTilt(im, b, a), td = tc.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, tc.width, tc.height).data; return this.frame(td, tc.width, [0, 0, tc.width, tc.height], s, false, true); };
+      out.lookUp = [this.sacTurn(out.idle[0], .2, 1, 3)];
+      out.lookDown = [this.sacTurn(out.idle[0], -.22, 0, 0)];
+      out.jumpUp = out.jump; out.jumpDown = out.fall;
+      out._fx = {};
+      for (const n in this.SAC_FX) { const [x0, y0, x1, y1] = this.SAC_FX[n], [fc, fg] = this.canvas(x1 - x0, y1 - y0); fg.drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0); out._fx[n] = fc; }
+      out._fx.orb = this.sacOrb(out._fx.blast);
+      Hero.cache['anim:sacerdote'] = out;
+      Hero.cache['anim:sacerdote:s'] = this.shadowOf(out);
+      Hero.POSE.sacerdote = { up: ['up', 0], down: ['down', 0], land: ['land', 0], fall: [0, 1], rise: [0, 1], apex: [1], row: 7 };
+      // retratos que já foram desenhados vazios (tela de título, perfil)
+      document.querySelectorAll('canvas[data-por="sacerdote"]').forEach(cv => Art.portrait(cv.getContext('2d'), cv.width, 'sacerdote'));
+      if (CLS === 'sacerdote' && typeof UI !== 'undefined') { UI.drawPortraits(); UI.dirty = true; }
+    } catch (e) { console.warn('Sacerdote', e); }
+  };
+  im.src = 'img/herois/sacerdote2.webp?v=1';
+};
+HeroSheet.loadSac();
 // Mago (pedido do usuário): a bolinha do cajado fica na cor do anel equipado
 // (fogo, elétrico, gelo, sombrio). Cada quadro recolorido fica guardado.
 const StaffOrb = {

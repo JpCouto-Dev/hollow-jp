@@ -90,7 +90,7 @@ function readSave(id = SLOT) {
         o.flags.giftLegendRings = 1;
       }
       // Mago que já tinha ficado preso no começo recebe o kit inicial, uma única vez
-      if (sl && sl.cls === 'mago' && (o.level || 1) <= 3 && !o.flags.mageKit) mageKit(o);
+      if (sl && Cls.caster(sl.cls) && (o.level || 1) <= 3 && !o.flags.mageKit) mageKit(o);
       // presente pedido pelo usuário (2026-12-07): devolve o Salto Duplo ao Andarilho e ao Arqueiro, uma única vez
       if (sl && (sl.cls === 'andarilho' || sl.cls === 'arqueiro') && !o.flags.giftDouble) {
         o.abilities = Object.assign({ dash: false, double: false }, o.abilities, { double: true });
@@ -294,6 +294,7 @@ const World = {
     this._bgDef = def;
     this.tiles = def._tiles; this.bg = def._bg;
     this.locked = false;
+    this.lvLock = {}; for (const d in this.doors) this.lvLock[d] = this.doorNeed(d);
   },
   at(x, y) { return (x < 0 || y < 0 || x >= this.w || y >= this.h) ? '#' : this.grid[y][x]; },
   isDoor(t) { return t >= '1' && t <= '9'; },
@@ -301,13 +302,22 @@ const World = {
     const t = this.at(x, y);
     // portas viram parede quando a arena está trancada ou o bot está caçando
     // (menos a porta da rota quando o AUTO está indo a pé para o próximo mapa)
-    return t === '#' || (this.isDoor(t) && (this.locked || (Bot.controlling() && t !== Bot.openDoor)));
+    return t === '#' || (this.isDoor(t) && (this.locked || !!this.lvLock[t] || (Bot.controlling() && t !== Bot.openDoor)));
   },
+  // passagem para uma área de nível maior que o do herói: porta de madeira (ou alçapão no buraco)
+  // trancada até ele chegar no nível pedido (pedido do usuário). Devolve o nível que falta, ou 0.
+  doorNeed(t) {
+    const L = this.room && this.room.doors && this.room.doors[t];
+    if (!L || !ROOMS[L.to]) return 0;
+    const lv = HUNTS.includes(L.to) ? huntLevel(L.to, Game.huntD()) : (ROOMS[L.to].level || 1);
+    return S.level < lv ? lv : 0;
+  },
+  lvLock: {},
   isOneWay(x, y) { return this.at(x, y) === '='; },
   // boca dos buracos que levam a outra sala (ex.: Trilha -> Abismo): no AUTO vira chão invisível,
   // para o empurrão de golpes/tiros não derrubar o personagem lá dentro (pedido do usuário).
   // Só abre quando o AUTO está indo a pé para o próximo mapa por esse buraco.
-  pitLid(x, y) { const d = this.lids && this.lids.get(y * this.w + x); return !!d && Bot.controlling() && Bot.openDoor !== d; },
+  pitLid(x, y) { const d = this.lids && this.lids.get(y * this.w + x); return !!d && (!!this.lvLock[d] || Bot.controlling() && Bot.openDoor !== d); },
   doorAt(b) {
     const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - .01) / T);
     const y0 = Math.floor(b.y / T), y1 = Math.floor((b.y + b.h - .01) / T);
@@ -863,7 +873,7 @@ const Game = {
 
   newGame() {
     S = defaultSave();
-    if (CLS === 'mago') mageKit(S);
+    if (Cls.caster()) mageKit(S);
     Store.set('musgo_online', SLOT || '');
     ensureWeek();
     Session.reset();
@@ -1155,7 +1165,8 @@ const Game = {
     if (di) { S.bossKillsD = S.bossKillsD || {}; S.bossKillsD[bossKey(b.kind, di)] = (S.bossKillsD[bossKey(b.kind, di)] || 0) + 1; }
     World.locked = false;
     UI.bossBar(false);
-    this.hitstop = 25; this.shake = 25;
+    // chefe morto: só uma tremidinha leve de ~1 s que vai sumindo (pedido do usuário)
+    this.hitstop = 10; this.shake = 6; this.shakeDecay = .94;
     { const rc = ringDeathColors(); FX.burst(b.cx, b.cy, 70, rc || b.colors, { speed: 4, life: 60, glow: !!rc }); }
     Sfx.play('relic');
     const firstKill = !S.bossKills[b.kind];
@@ -1352,7 +1363,7 @@ const Game = {
       if (this.fade.phase === 'out') return;
     }
     if (this.hitstop > 0) { this.hitstop--; return; }
-    if (this.shake > 0) { this.shake *= .85; if (this.shake < .3) this.shake = 0; }
+    if (this.shake > 0) { this.shake *= this.shakeDecay || .85; if (this.shake < .3) { this.shake = 0; this.shakeDecay = 0; } }
     if (this.flash > 0) this.flash = Math.max(0, this.flash - .08);
 
     Bot.think();
@@ -1444,11 +1455,21 @@ const Game = {
       if (--this.arena.endT <= 0) this.leaveArena('De volta à caçada!');
     }
 
+    // portas trancadas por nível: abrem sozinhas quando o herói alcança o nível
+    for (const d in World.doors) {
+      const need = World.doorNeed(d);
+      if (World.lvLock[d] && !need) {
+        const c = World.doors[d], x = (Math.min(...c.map(q => q.x)) + Math.max(...c.map(q => q.x)) + 1) * T / 2, y = (Math.min(...c.map(q => q.y)) + Math.max(...c.map(q => q.y)) + 1) * T / 2;
+        Sfx.play('door'); FX.burst(x, y, 24, ['#a0703a', '#e0b070', '#ffd86a'], { speed: 2.4, life: 34 });
+        UI.toast('🔓 Passagem liberada: ' + ROOMS[World.room.doors[d].to].name, 'gold');
+      }
+      World.lvLock[d] = need;
+    }
     // portas
     if (p.state === 'normal') {
       const d = World.doorAt(p);
       if (!d) p.doorLock = false;
-      else if (!p.doorLock && !World.locked) {
+      else if (!p.doorLock && !World.locked && !World.lvLock[d]) {
         const link = World.room.doors[d], hd = this.huntD();
         // Médio/Difícil (pedido do usuário): passar por qualquer porta entre áreas de caça
         // mantém a dificuldade (Difícil -> Difícil, Médio -> Médio); nunca volta ao Normal
@@ -1469,6 +1490,38 @@ const Game = {
     this.updateCam(false);
   },
 
+  // porta de madeira trancada (saída do lado) ou alçapão de madeira (buraco no chão), com cadeado e o nível pedido
+  drawLockedDoor(c, d, cx, cy, f) {
+    const cells = World.doors[d], need = World.lvLock[d];
+    let lid = null; for (const [k, v] of World.lids) if (v === d) (lid = lid || []).push(k);
+    const wood = ['#3a2412', '#5a3a1c', '#7a5028', '#9a6a36'], iron = '#2a2a30', ironHi = '#6a6a74';
+    let tx, ty, lx, ly;
+    if (lid) {
+      // alçapão: tábuas deitadas sobre a boca do buraco
+      const xs = lid.map(k => k % World.w), y = Math.floor(lid[0] / World.w);
+      const X = Math.min(...xs) * T - cx - 2, W = (Math.max(...xs) - Math.min(...xs) + 1) * T + 4, Y = y * T - cy;
+      c.fillStyle = '#1a1008'; c.fillRect(X, Y - 1, W, 7);
+      for (let i = 0, n = Math.ceil(W / 6); i < n; i++) { const px = X + i * 6, pw = Math.min(6, X + W - px); c.fillStyle = wood[1 + (i % 3)]; c.fillRect(px, Y, pw - 1, 5); c.fillStyle = wood[0]; c.fillRect(px, Y + 4, pw - 1, 1); }
+      c.fillStyle = iron; c.fillRect(X + 3, Y + 1, W - 6, 1.5); c.fillStyle = ironHi; c.fillRect(X + 3, Y + 1, W - 6, .5);
+      for (const rx of [X + 4, X + W - 5]) { c.fillStyle = ironHi; c.fillRect(rx, Y + 1, 1, 1); }
+      lx = X + W / 2; ly = Y + 2; tx = lx; ty = Y - 6;
+    } else {
+      // porta: ocupa a abertura toda, com tábuas em pé, duas faixas de ferro e um arco por cima
+      const xs = cells.map(q => q.x), ys = cells.map(q => q.y);
+      const X = Math.min(...xs) * T - cx, W = (Math.max(...xs) - Math.min(...xs) + 1) * T, Y = Math.min(...ys) * T - cy, H = (Math.max(...ys) - Math.min(...ys) + 1) * T;
+      c.fillStyle = '#1a1008'; c.fillRect(X - 1, Y - 1, W + 2, H + 1);
+      for (let i = 0, n = Math.max(2, Math.round(W / 5)); i < n; i++) { const px = X + i * W / n, pw = W / n; c.fillStyle = wood[1 + (i % 3)]; c.fillRect(px, Y, pw - .7, H); c.fillStyle = wood[0]; c.fillRect(px + pw - .7, Y, .7, H); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(px + pw * .4, Y + 3, .5, H - 6); }
+      for (const by of [Y + H * .22, Y + H * .72]) { c.fillStyle = iron; c.fillRect(X, by, W, 2); c.fillStyle = ironHi; c.fillRect(X, by, W, .5); for (let rx = X + 1.5; rx < X + W - 1; rx += 4) { c.fillStyle = ironHi; c.fillRect(rx, by + .7, 1, 1); } }
+      lx = X + W / 2; ly = Y + H * .47; tx = lx; ty = Y - 4;
+    }
+    // cadeado dourado balançando de leve
+    const sw = Math.sin(f * .06) * .6;
+    c.save(); c.translate(lx, ly); c.rotate(sw * .08);
+    c.strokeStyle = '#8a7a50'; c.lineWidth = 1; c.beginPath(); c.arc(0, -1, 2, Math.PI, 0); c.stroke();
+    c.fillStyle = '#c99a2e'; c.fillRect(-2.5, -1, 5, 4); c.fillStyle = '#ffd86a'; c.fillRect(-2.5, -1, 5, 1); c.fillStyle = '#3a2406'; c.fillRect(-.5, .5, 1, 1.5);
+    c.restore();
+    this.drawName('Nv ' + need, tx, ty);
+  },
   drawName(t, x, y) {
     ctx.save(); ctx.font = '600 5px "Trebuchet MS", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     const X = Math.round(x), Y = Math.round(y);
@@ -1529,6 +1582,7 @@ const Game = {
     if (tk === 1) ctx.drawImage(World.tiles, -cx, -cy);
     else ctx.drawImage(World.tiles, cx * tk, cy * tk, VIEW_W * tk, VIEW_H * tk, 0, 0, VIEW_W, VIEW_H);
     if (World.spikes.length) this.drawPoison(ctx, cx, cy, f);
+    for (const d in World.lvLock) if (World.lvLock[d]) this.drawLockedDoor(ctx, d, cx, cy, f);
 
     const p = this.player;
     for (const o of this.props) {
@@ -1569,6 +1623,8 @@ const Game = {
     if (p.state !== 'dead' || p.deadT > 60) {
       const blink = p.inv > 0 && Math.floor(p.inv / 4) % 2 === 0;
       if (p.state === 'hazard') ctx.globalAlpha = Math.abs(p.hazT - 15) / 15;
+      // heróis e auras 20% maiores (pedido do usuário): cresce a partir do pé; a caixa de colisão não muda
+      ctx.save(); ctx.translate(pX + p.w / 2, pY + p.h); ctx.scale(HERO_ZOOM, HERO_ZOOM); ctx.translate(-(pX + p.w / 2), -(pY + p.h)); Hero.zoom = HERO_ZOOM;
       if (Transform.active() && p.state !== 'dead') Art.aura(ctx, p, pX, pY, f);
       if (!blink) Art.player(ctx, p, pX, pY);
       // Dourada: metade da frente da espiral e as estrelinhas, por cima do boneco
@@ -1578,10 +1634,11 @@ const Game = {
       if (!SH && Transform.active() && p.state !== 'dead' && !(S.transformLv || 0)) Art.goldAura(ctx, p, pX, pY, f, true);
       if (!SH && Transform.active() && p.state !== 'dead' && S.transformLv === 1) Art.blueAura(ctx, p, pX, pY, f, true); // Azul: faíscas por cima
       if (!SH && Transform.active() && p.state !== 'dead' && S.transformLv === 3) Art.kaiokenAura(ctx, p, pX, pY, f, true); // Kaioken: redemoinho e vermelho por cima
+      ctx.restore(); Hero.zoom = 1;
       ctx.globalAlpha = 1;
       // nome que o jogador deu ao personagem, pequenininho em cima da cabeça
-      const nm = Slots.get(); if (nm && p.state !== 'dead') this.drawName(nm.name, pX + p.w / 2, pY - 10);
-      if (p.state !== 'dead') this.drawHpBar(pX + p.w / 2, pY - 8, p.hp / Stats.maxHp()); // vida embaixo do nome
+      const nm = Slots.get(); if (nm && p.state !== 'dead') this.drawName(nm.name, pX + p.w / 2, pY - 10 - HERO_LIFT);
+      if (p.state !== 'dead') this.drawHpBar(pX + p.w / 2, pY - 8 - HERO_LIFT, p.hp / Stats.maxHp()); // vida embaixo do nome
       if (p.state === 'rest') { ctx.fillStyle = '#f2d08a'; ctx.font = 'bold 8px monospace'; ctx.fillText('z', pX + 10 + Math.sin(f * .05) * 2, pY - 4 - (f % 60) / 10); }
     }
     for (const sh of this.shots) sh.draw(ctx, sh.x - cx, sh.y - cy, f);
