@@ -203,6 +203,114 @@ const RefArt = {
     const [o, og] = makeCanvas(N * 2, N * 2); og.imageSmoothingEnabled = false; og.drawImage(c, 0, 0, N * 2, N * 2);
     return (this._cliff = o);
   },
+  // ---------- caverna das hunts do Médio (pedido do usuário: combinar com o fundo da caverna) ----------
+  // pedra arredondada azul-noite com trechos roxos e trechos quentes, iluminados pelo pôr do sol (256x256, emenda em todos os lados)
+  caveRock() {
+    if (this._cave) return this._cave;
+    const N = 128, CX = 9, CY = 12, pts = [], w2 = 2 * Math.PI / N;
+    for (let j = 0; j < CY; j++) for (let i = 0; i < CX; i++) pts.push([(i + .5 + (j % 2) * .5 + (hash(i, j, 811) - .5) * .7) * N / CX, (j + .5 + (hash(i, j, 812) - .5) * .6) * N / CY, hash(i, j, 813)]);
+    const COLD = [[18, 20, 46], [28, 34, 68], [40, 50, 90], [56, 70, 114], [84, 100, 144]];
+    const VIO = [[26, 18, 50], [42, 29, 76], [60, 42, 102], [80, 58, 126], [112, 84, 156]];
+    const WARM = [[34, 19, 38], [58, 35, 54], [86, 53, 66], [118, 74, 74], [166, 106, 86]];
+    const [c, g] = makeCanvas(N, N), id = g.createImageData(N, N), wrap = v => v - N * Math.round(v / N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let d1 = 1e9, d2 = 1e9, P = null, px = 0, py = 0;
+      for (const p of pts) { const dx = wrap(x - p[0]), dy = wrap(y - p[1]), d = Math.hypot(dx * .72, dy); if (d < d1) { d2 = d1; d1 = d; P = p; px = dx; py = dy; } else if (d < d2) d2 = d; }
+      let col;
+      if (d2 - d1 < 1.3) col = [11, 10, 28];
+      else {
+        const z = Math.sin(P[0] * w2 + 1) + Math.sin(P[1] * w2 * 2 + P[0] * w2) * .7 + (P[2] - .5) * .5, PAL = z > .95 ? WARM : z > -.1 ? VIO : COLD;
+        let v = 1.7 - py * .17 - px * .06 + (P[2] - .5) * .8 + (hash(x >> 1, y >> 1, 814) - .5) * .9;
+        if (d2 - d1 < 2.8 && py < -1) v += 1.2;
+        if (d2 - d1 < 2.8 && py > 1) v -= 1;
+        col = PAL[Math.max(0, Math.min(4, Math.round(v)))];
+        if (py < -1 && hash(x >> 2, y >> 1, 815) < .1) col = [52, 70, 40];
+      }
+      const k = (y * N + x) * 4; id.data[k] = col[0]; id.data[k + 1] = col[1]; id.data[k + 2] = col[2]; id.data[k + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+    const [o, og] = makeCanvas(N * 2, N * 2); og.imageSmoothingEnabled = false; og.drawImage(c, 0, 0, N * 2, N * 2);
+    return (this._cave = o);
+  },
+  // parede da caverna: contorno irregular, com pedras saindo e musgo
+  caveSide(g, X, Y, dir, x, y, seed) {
+    const P = (c, px, py, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(dir > 0 ? X + px : X - px - w, py, w, h); };
+    for (let i = 0; i < 16; i++) {
+      const wy = y * 16 + i, n = Math.sin(wy * .42 + x) + Math.sin(wy * .17 + seed) * .8, out = n > .7 ? 2 : n > -.4 ? 1 : 0, py = Y + i * 2; // meio-pixels para fora
+      P('#34406e', -out * 2, py, out * 2 + 2); P('#0b0a1c', -out * 2 - 2, py); if (n > .2) P('#5a6ea0', -out * 2, py);
+    }
+    if (hash(x, y >> 1, 821 + seed) < .5) for (let i = 0; i < 10; i++) {
+      const q = hash(x, y * 5 + i, 823), ox = Math.floor(q * 6) * 2 - 6, py = Y + Math.floor(hash(x * 7 + i, y, 822 + seed) * 15) * 2;
+      P('#1a2420', ox, py + 2, 6, 4); P(q < .5 ? '#3c4a26' : '#56642c', ox, py, 6, 4); P('#8a9440', ox + 2, py, 2, 2);
+    }
+  },
+  // teto da caverna: estalactites e musgo pingando
+  caveUnder(g, X, Y, x, y, seed) {
+    const P = (c, px, py, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(px, py, w, h); };
+    for (let i = 0; i < 16; i++) P('#0b0a1c', X + i * 2, Y, 2, 2 + Math.round(1 + Math.sin((x * 16 + i) * .6 + y)) * 2);
+    for (let k = 0; k < 2; k++) {
+      const r = hash(x * 3 + k, y, 825 + seed); if (r > .6) continue;
+      const h = 4 + Math.floor(hash(x, y + k, 826) * 8), cx = X + 6 + k * 14 + Math.floor(r * 8) * 2;
+      for (let j = 0; j < h; j++) { const w = Math.max(1, Math.round((1 - j / h) * 3)); P('#0b0a1c', cx - w * 2 - 2, Y + j * 2, w * 4 + 4); P('#2a3258', cx - w * 2, Y + j * 2, w * 4); P('#4a5a8c', cx - w * 2, Y + j * 2); }
+    }
+    if (hash(x, y, 827 + seed) < .45) { // musgo
+      const a = Math.floor(hash(x, y, 828) * 8), w = 5 + Math.floor(hash(x, y, 829) * 6);
+      for (let i = a; i < Math.min(16, a + w); i++) { const n = Math.round(Math.sin((i - a + .5) / Math.min(w, 16 - a) * Math.PI) * 2 + hash(x * 16 + i, y, 830) * 3.5) - 1; for (let j = -2; j < n; j++) P(j === -2 ? '#5f6e30' : j === n - 1 ? '#263220' : '#465628', X + i * 2, Y + j * 2); }
+    }
+  },
+  // cristal azul que brilha
+  caveCrystal(g, cx, by, r) {
+    for (const [dx, h, w] of r < .5 ? [[-6, 5, 2], [6, 6, 2], [0, 9, 3]] : [[-4, 6, 2], [4, 4, 2]]) for (let j = 0; j < h; j++) {
+      const ww = j >= h - 2 ? 1 : w, lean = Math.round(dx / 6 * j / 3) * 2, x = cx + dx + lean;
+      g.fillStyle = '#0c2238'; g.fillRect(x - 2, by - j * 2 - 2, ww * 2 + 4, 2);
+      g.fillStyle = j > h * .6 ? '#8ff4f0' : j > h * .3 ? '#42c4d4' : '#23809c'; g.fillRect(x, by - j * 2 - 2, ww * 2, 2);
+      g.fillStyle = '#d4fffa'; if (j % 3 !== 0) g.fillRect(x, by - j * 2 - 2, 2, 2);
+    }
+  },
+  // cogumelo claro da caverna
+  caveShroom(g, cx, by, r) {
+    const P = (c, px, py, w, h) => { g.fillStyle = c; g.fillRect(px, py, w, h); }, h = 4 + Math.floor(r * 3) * 2;
+    P('#151428', cx - 4, by - h, 8, h); P('#8c94c4', cx - 2, by - h, 4, h); P('#c4ccec', cx - 2, by - h, 2, h);
+    [[8, 0], [8, 1], [6, 2], [4, 3]].forEach(([w, j]) => { const y = by - h - j * 2; P('#151428', cx - w - 2, y, w * 2 + 4, 2); P(j === 0 ? '#3c5298' : j === 1 ? '#5a80c8' : '#8cbcec', cx - w, y, w * 2, 2); });
+    P('#151428', cx - 4, by - h - 8, 8, 2); P('#dff6ff', cx - 4, by - h - 4, 2, 2); P('#dff6ff', cx + 2, by - h - 2, 2, 2);
+  },
+  // topo do chão da caverna: pedras gastas com musgo caindo, cristais e cogumelos
+  caveTop(g, X, Y, x, y, seed, L0, R0, deco, lights) {
+    const P = (c, px, py, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(px, py, w, h); };
+    const moss = wx => Math.sin(wx * .105 + seed * 2.1) + Math.sin(wx * .26 + y * 3 + seed) * .7;
+    for (let i = L0 ? -1 : 0; i < (R0 ? 17 : 16); i++) {
+      const wx = x * 16 + i, px = X + i * 2, m = moss(wx), b = Math.sin(wx * .7) + Math.sin(wx * .31 + 2) * .8, warm = Math.sin(wx * .045 + seed) > .25;
+      const st = warm ? ['#b4806c', '#744c5e', '#48304e'] : ['#8492c4', '#4a5688', '#2c345c'];
+      // pedrinhas arredondadas, cada uma com sua largura
+      let q = ((wx % 64) + 64) % 64, k = 0, w = 0; for (; ;) { w = 5 + Math.floor(hash(k, (wx - ((wx % 64) + 64) % 64) / 64, 831 + seed) * 5); if (q < w) break; q -= w; k++; }
+      const edge = q === 0 || q === w - 1, gap = q === w - 1, low = edge ? 1 : 0;
+      P('#0b0a1c', px, Y - 2 + low * 2, 2, 14);
+      if (!gap) { P(st[0], px, Y + low * 2); P(st[1], px, Y + 2 + low * 2, 2, 4); P(st[2], px, Y + 6, 2, b > 0 ? 4 : 2); if (hash(wx, k, 832) < .2) P(st[2], px, Y + 4); }
+      if (m > -.55) {
+        const n = 1 + Math.round((m + .55) * 1.9 + hash(wx, y, 833) * 4), up = hash(wx, y, 834) < .4 ? 1 : 0;
+        P('rgba(6,5,20,.5)', px, Y + n * 2, 2, 4);
+        if (up) { P('#1a2420', px, Y - 4); P('#8a9440', px, Y - 2); }
+        for (let j = 0; j < n; j++) P(j === 0 ? '#b0b04c' : j === 1 ? '#7c8a38' : j >= n - 1 ? '#223020' : hash(wx, j, 835) < .35 ? '#5f6e30' : '#465628', px, Y + j * 2);
+      }
+    }
+    if (!deco) return;
+    const r = hash(x, y, 836 + seed), cx = X + 10 + Math.floor(hash(x, y, 837) * 6) * 2;
+    if (r < .1) { this.caveCrystal(g, cx, Y, hash(x, y, 838)); lights.push({ x: cx / 2, y: Y / 2 - 5, r: 18, col: '#4ae0f0' }); }
+    else if (r < .24) { this.caveShroom(g, cx, Y, hash(x, y, 839)); if (hash(x, y, 840) < .5) this.caveShroom(g, cx + 10, Y, .1); lights.push({ x: cx / 2, y: Y / 2 - 5, r: 11, col: '#90c0ff' }); }
+  },
+  // plataforma da caverna: laje de pedra com musgo pingando
+  caveSlab(g, X, Y, x, y, seed, L0, R0, lights) {
+    const P = (c, px, py, w = 2, h = 2) => { g.fillStyle = c; g.fillRect(px, py, w, h); };
+    for (let i = 0; i < 16; i++) {
+      const wx = x * 16 + i, e = L0 && R0 ? Math.min(i, 15 - i) : L0 ? i : R0 ? 15 - i : 9, h = Math.max(3, Math.min(9, 4 + e) + Math.round(Math.sin(wx * .55 + y) * 1.2));
+      P('#0b0a1c', X + i * 2, Y - 2, 2, h * 2 + 4);
+      if (e < 1) continue;
+      g.drawImage(this.caveRock(), (wx * 2) % 256, (y * 32) % 256, 2, h * 2, X + i * 2, Y, 2, h * 2);
+      P('rgba(8,6,22,.4)', X + i * 2, Y + h * 2 - 4, 2, 4);
+    }
+    this.caveTop(g, X, Y, x, y, seed, false, false, false, lights);
+    if (L0) { P('#0b0a1c', X, Y - 2, 2, 8); g.clearRect(X, Y - 2, 2, 2); } if (R0) { P('#0b0a1c', X + 30, Y - 2, 2, 8); g.clearRect(X + 30, Y - 2, 2, 2); }
+  },
   // hera nas laterais das pedras
   ivy(g, X, Y, TT, dir, x, y, seed) {
     if (hash(x, y >> 1, 930 + seed) > .6) return;
@@ -300,7 +408,7 @@ const RefArt = {
     }
     const shown = (x, y) => solid(x, y) && !(x >= 0 && y >= 0 && x < W && y < H && hid[y * W + x]);
     // hunts do Difícil (pedido do usuário): chão no estilo da laje das plataformas, pedra por cima e lava por baixo
-    const DK = DL === 'D' && !!I.decoD_plank;
+    const DK = DL === 'D' && !!I.decoD_plank, MK = BK === 'M'; // Médio: caverna igual à do fundo
     const lavaRock = (x, y, X, Y) => {
       const d = depth(x, y);
       g.fillStyle = '#140c0d'; g.fillRect(X, Y, TT, TT);                           // fresta escura entre as pedras
@@ -341,6 +449,14 @@ const RefArt = {
           g.fillStyle = '#120a0a'; g.fillRect(X, Y + TT - 2, TT, 2);
           if (hash(x, y, 960 + seed) < .5) { const len = 3 + Math.floor(hash(x, y, 961) * 10), rx = X + 4 + Math.floor(hash(x, y, 962) * 24); for (let j = 0; j < len; j++) { g.fillStyle = j > len - 3 ? '#ffd070' : '#ff7a2a'; g.fillRect(rx, Y + TT + j, 2, 1); } if (len > 8) lights.push({ x: (rx + 1) / K, y: (Y + TT + len) / K, r: 12, col: '#ff7a2a' }); }
         }
+        continue;
+      }
+      if (MK) {
+        sub(this.caveRock(), (x % 8) * TT, (y % 8) * TT, TT, TT, X, Y);
+        const d = depth(x, y); if (d) { g.fillStyle = `rgba(9,8,24,${[0, .3, .56, .78][d]})`; g.fillRect(X, Y, TT, TT); }
+        if (!solid(x - 1, y)) this.caveSide(g, X, Y, 1, x, y, seed);
+        if (!solid(x + 1, y)) this.caveSide(g, X + TT, Y, -1, x, y, seed);
+        if (!solid(x, y + 1)) this.caveUnder(g, X, Y + TT - 2, x, y, seed);
         continue;
       }
       if (NK) {
@@ -385,6 +501,10 @@ const RefArt = {
         if (hash(x, y, 970 + seed) < .3) lights.push({ x: (X + TT / 2) / K, y: (Y + P.height - 6) / K, r: 16, col: '#ff6a20' });
         continue;
       }
+      if (MK) {
+        this.caveTop(g, X, Y, x, y, seed, !solid(x - 1, y), !solid(x + 1, y), at(x, y - 1) !== '^', lights);
+        continue;
+      }
       if (NK) {
         this.meadow(g, X, Y, x, y, seed, !shown(x - 1, y), !shown(x + 1, y), at(x, y - 1) !== '^');
       } else {
@@ -395,7 +515,9 @@ const RefArt = {
     // 3) plataformas de madeira e espinhos (no Normal, estacas de madeira)
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = at(x, y), X = x * TT, Y = y * TT;
-      if (t === '=' && DL && DL !== 'N' && I['deco' + DL + '_plank']) {
+      if (t === '=' && MK) {
+        this.caveSlab(g, X, Y, x, y, seed, at(x - 1, y) !== '=' && !solid(x - 1, y), at(x + 1, y) !== '=' && !solid(x + 1, y), lights);
+      } else if (t === '=' && DL && DL !== 'N' && I['deco' + DL + '_plank']) {
         // tábua com musgo (Médio) ou laje de lava (Difícil): ponta esquerda, meio e ponta direita da mesma peça
         const P = I['deco' + DL + '_plank'], pw = P.width, L0 = at(x - 1, y) !== '=', R0 = at(x + 1, y) !== '=';
         const sx = L0 ? 0 : R0 ? pw - TT : Math.floor((pw - TT) / 2);
