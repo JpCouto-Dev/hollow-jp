@@ -30,7 +30,7 @@ const RefArt = {
     // enfeites e plataformas da caverna de runas (pedido do usuário): hunts do Médio
     jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.cutDeco(im, 'M', 1); res(); }; im.onerror = res; im.src = 'img/medio/atlas.png?v=1'; }));
     // caverna de lava com estátuas (pedido do usuário): fundo, enfeites e plataformas das hunts do Difícil
-    for (const n of [1, 2, 3]) jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.img['bgD_p' + n] = im; res(); }; im.onerror = res; im.src = `img/dificil/lava-${n}.webp?v=1`; })); // fundo em 3 camadas
+    for (const n of [1, 2, 3]) jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.img['bgD_p' + n] = im; res(); }; im.onerror = res; im.src = n === 2 ? 'img/dificil/estatuas.webp?v=1' : `img/dificil/lava-${n}.webp?v=1`; })); // fundo em 3 camadas
     jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { this.cutDeco(im, 'D', 1); res(); }; im.onerror = res; im.src = 'img/deco-dificil.webp?v=1'; }));
     Promise.all(jobs).then(() => { this.ready = true; this.refresh(); });
   },
@@ -638,7 +638,7 @@ const RefArt = {
     const put = (im, cut = 0) => { // cut: parte de cima vazia, que não precisa ser guardada (a frente desce 12 px para esconder a borda de baixo)
       const [c, g] = makeCanvas(W * K, (LH - cut) * K); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
       g.drawImage(im, 0, -cut * K, W * K, LH * K);
-      if (L === 'D') { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6; g.drawImage(im, 0, -cut * K, W * K, LH * K); } // cena escura: um pouco mais de luz
+      if (L === 'D' && im !== p2) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6; g.drawImage(im, 0, -cut * K, W * K, LH * K); } // cena escura: um pouco mais de luz
       return { img: c, y: cut, h: LH - cut };
     };
     return { far: put(p1), mid: put(p2), near: { ...put(p3, 140), y: 152 }, rays: null, LW: W * 2, LH, style: base.style, key: L };
@@ -663,9 +663,13 @@ const RefArt = {
     return { far, mid: put(m, LH - 20 - m.height / 4), near: put(n, LH - n.height / 4), rays: null, LW: W * 2, LH, style: base.style, key: 'N' };
   },
   buildBg(theme, seed, id) {
+    const hk = this.bgKey(id);
+    if (hk) { // hunts: o mesmo fundo serve para todas as salas da dificuldade; guarda pronto para não remontar a cada mapa
+      const style = Scenery.style(id), tag = hk + RS;
+      if (this._bgTag !== tag) { this._bgc = null; this._bgc = hk === 'N' ? this.buildBgN({ style }) : this.buildBgM({ style }, hk); this._bgTag = tag; }
+      return { ...this._bgc, style };
+    }
     const base = Scenery.buildBg(theme, seed, id), st = base.style, key = this.bgKey(id), P = key ? 'bg' + key + '_' : 'bg_', I = this.img, tk = key ? .45 : 1;
-    if (key === 'M' || key === 'D') return this.buildBgM(base, key);
-    if (key === 'N') return this.buildBgN(base);
     const LW = this.LW, LH = this.LH, [far, gf] = makeCanvas(LW, LH), [mid, gm] = makeCanvas(LW, LH), [near, gn] = makeCanvas(LW, LH);
     // longe: céu com lua e castelo; embaixo continua na cor da névoa
     const F = I[P + 'far'], fogC = this.avg(F, F.height - 1), skyC = this.avg(F, 0);
