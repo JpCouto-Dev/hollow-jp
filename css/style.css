@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 /* setinha ao lado do Perfil: recolhe/abre os outros botões da barra */
 .nav-fold { width: 20px; align-self: stretch; display: grid; place-items: center; font-size: 12px; color: var(--gold-hi); border: 1px solid transparent; border-radius: 6px; }
 .nav-fold:hover { background: #2a2116; border-color: #5a4220; }
-#navbar.folded > :not(.nav-avatar):not(.nav-fold) { display: none; }
+#navbar.folded > :not(.nav-col):not(.nav-fold) { display: none; }
 #navbar.folded .nav-avatar { margin-right: 0; }
 .badge { position: absolute; top: -2px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--gold); color: #1a1208; font-style: normal; font-size: 10px; font-weight: 800; line-height: 16px; }
 
@@ -247,8 +247,28 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 /* DEV/TESTE: botão de nível (remover depois) */
 .nav-dev { border-color: #8a3a3a !important; }
 .nav-dev small { color: #e07a6a; }
-#nav-gear[hidden] { display: none; }
-#nav-gear button { color: var(--rc); border-color: var(--rc); }
+/* painel ADMIN (js/admin.js, só no jogo local) */
+.nav-col { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
+.nav-admin { height: 17px; margin-right: 4px; border-radius: 4px; border: 1px solid #8a3a3a; background: linear-gradient(#3a1616, #220c0c); color: #ff9a8a; font: 800 9px/1 inherit; letter-spacing: 1px; cursor: pointer; }
+.nav-admin:hover, .nav-admin.on { background: #6a2424; color: #ffe0d8; border-color: #e07a6a; }
+#navbar.folded .nav-admin { margin-right: 0; }
+#p-admin { width: 300px; }
+#p-admin .pb { max-height: calc(100dvh - 200px); overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+#p-admin fieldset { border: 1px solid #4a3a22; border-radius: 6px; padding: 4px 8px 8px; margin: 0 0 8px; min-width: 0; }
+#p-admin legend { color: var(--gold-hi); font-weight: 700; font-size: 11px; padding: 0 5px; letter-spacing: .5px; }
+#p-admin .ad-row { display: flex; gap: 6px; align-items: center; margin-top: 5px; }
+#p-admin .ad-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin-top: 3px; }
+#p-admin label { font-size: 11px; color: var(--muted); }
+#p-admin .ad-grid select, #p-admin .ad-grid input { display: block; width: 100%; margin-top: 2px; }
+#p-admin select, #p-admin input { background: #1a140c; color: var(--txt); border: 1px solid #4a3a22; border-radius: 4px; font-size: 12px; padding: 3px 4px; box-sizing: border-box; }
+#p-admin #ad-lv { width: 60px; }
+#p-admin .ad-btn { flex: 1; padding: 6px 4px; border-radius: 5px; border: 1px solid #5a4220; background: #241b10; color: var(--gold-hi); font-size: 11.5px; font-weight: 700; cursor: pointer; }
+#p-admin .ad-btn:hover { border-color: var(--gold); background: #33261a; }
+#p-admin .ad-btn.gold { background: linear-gradient(#f2d08a, #c9a24a); color: #2a1c06; border-color: #f2d08a; }
+#p-admin .nav-speed { flex: 1; height: auto; padding: 0; margin: 0; border: 0; background: none; }
+#p-admin .nav-speed small { display: none; }
+#p-admin .nav-speed div { width: 100%; gap: 6px; }
+#p-admin .nav-speed button { flex: 1; height: 26px; font-size: 12px; }
 .nav-speed button.on { color: #2a1c06; background: linear-gradient(#f2d08a, #c9a24a); border-color: #f2d08a; box-shadow: 0 0 8px #f2d08a66; }
 
 .bar.xp > div { background: linear-gradient(90deg, #3a8a2a, #9ae86a); box-shadow: 0 0 8px #9ae86a66; }

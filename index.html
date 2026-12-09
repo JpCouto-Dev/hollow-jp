@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hollow JP · v0.2 idle</title>
-  <link rel="stylesheet" href="css/style.css?v=23">
+  <link rel="stylesheet" href="css/style.css?v=25">
   <link rel="stylesheet" href="css/skin.css?v=2">
 </head>
 <body>
@@ -27,7 +27,7 @@
 
       <!-- barra de navegação superior -->
       <nav id="navbar">
-        <button class="nav-avatar" data-panel="p-perfil" title="Perfil"><canvas id="nav-portrait" width="40" height="40"></canvas><em id="nav-lv" class="badge lv">1</em><span>Perfil</span></button>
+        <div class="nav-col"><button class="nav-avatar" data-panel="p-perfil" title="Perfil"><canvas id="nav-portrait" width="40" height="40"></canvas><em id="nav-lv" class="badge lv">1</em><span>Perfil</span></button></div>
         <button class="nav-fold" id="nav-fold" title="Recolher os botões">◀</button>
         <button class="nav-auto" id="nav-auto" title="Modo automático (T)"><i>⟳</i><span>AUTO</span><small id="nav-auto-sub">Ligado</small></button>
         <div class="nav-speed" id="nav-speed" title="Velocidade do jogo">
@@ -38,11 +38,6 @@
         <div class="nav-speed nav-dev" id="nav-dev" title="TESTE: subir de nível na hora">
           <small>TESTE · NÍVEL</small>
           <div><button data-lv="1">+1</button><button data-lv="5">+5</button><button data-lv="10">+10</button></div>
-        </div>
-        <!-- DEV/TESTE: veste um conjunto completo da raridade escolhida; só aparece no jogo local (remover depois) -->
-        <div class="nav-speed nav-dev" id="nav-gear" title="TESTE: vestir arma, armadura, escudo e capa" hidden>
-          <small>TESTE · EQUIPAR</small>
-          <div></div>
         </div>
         <button class="nav-btn" data-panel="p-hunts" title="Áreas de caça"><i>🌲</i><span>Hunts</span></button>
         <button class="nav-btn" data-panel="p-bosses" title="Chefes semanais"><i>💀</i><span>Bosses</span></button>
@@ -284,7 +279,7 @@
   <script src="js/hero-anim.js?v=17"></script>
   <script src="js/hero.js?v=18"></script>
   <script src="js/hero-sheet.js?v=3"></script>
-  <script src="js/ui.js?v=30"></script>
+  <script src="js/ui.js?v=31"></script>
   <script src="js/game.js?v=73"></script>
   <script src="js/bosses.js?v=10"></script>
   <script src="js/quests.js?v=11"></script>
@@ -297,5 +292,6 @@
   <script src="js/impact.js?v=4"></script>
   <script src="js/icons.js?v=3"></script>
   <script src="js/mobile.js?v=4"></script>
+  <script src="js/admin.js?v=1"></script>
 </body>
 </html>
