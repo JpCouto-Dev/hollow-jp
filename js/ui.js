@@ -144,6 +144,12 @@ const UI = {
     $('nav-speed').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (b) { setSpeed(+b.dataset.speed); b.blur(); } });
     // DEV/TESTE: sobe de nível na hora (remover depois)
     $('nav-dev').addEventListener('click', e => { const b = e.target.closest('[data-lv]'); if (!b) return; b.blur(); const n = +b.dataset.lv; S.level += n; S.xp = 0; S.huntPinned = false; Game.player.hp = Stats.maxHp(); Sfx.play('level'); this.toast(`TESTE: Nível ${S.level}!`, 'gold'); writeSave(); this.dirty = true; this.full = true; });
+    // DEV/TESTE: conjunto completo (arma, armadura, escudo e capa) no nível máximo de item; só no jogo local (remover depois)
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+      const box = $('nav-gear'); box.hidden = false;
+      box.querySelector('div').innerHTML = RARITIES.map((r, i) => `<button data-r="${i}" style="--rc:${r.color}" title="TESTE: vestir tudo ${r.name}">${r.name[0]}</button>`).join('');
+      box.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b || Game.mode !== 'play') return; b.blur(); this.testGear(+b.dataset.r); });
+    }
     $('tb-menu').addEventListener('click', () => { if (Game.mode === 'play') this.togglePause(true); else if (Game.mode === 'pause') this.togglePause(false); });
     $('tb-mute').textContent = Sfx.muted ? '🔇' : '🔊';
     $('tb-mute').addEventListener('click', () => {
@@ -329,6 +335,18 @@ const UI = {
   },
   visible(id) { return !$(id).classList.contains('hidden'); },
 
+  // DEV/TESTE: troca os 4 equipamentos; os de verdade vão para a mochila, os de teste anteriores somem
+  testGear(r) {
+    const g = Gear.ensure();
+    for (const slot of Object.keys(GEAR_SLOTS)) {
+      const old = g.equip[slot]; if (old && old.test) g.equip[slot] = null;
+      const it = Gear.make(13, r, slot); it.test = true; Gear.equip(it, false);
+    }
+    g.bag = g.bag.filter(it => !it.test);
+    Game.player.hp = Stats.maxHp();
+    Sfx.play('relic'); this.toast(`TESTE: conjunto ${RARITIES[r].name} equipado!`, 'gold', RARITIES[r].color);
+    writeSave(); this.dirty = true; this.full = true;
+  },
   toggleAuto() {
     S.auto = !S.auto;
     Bot.manualT = 0;

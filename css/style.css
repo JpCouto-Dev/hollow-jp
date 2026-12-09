@@ -247,6 +247,8 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 /* DEV/TESTE: botão de nível (remover depois) */
 .nav-dev { border-color: #8a3a3a !important; }
 .nav-dev small { color: #e07a6a; }
+#nav-gear[hidden] { display: none; }
+#nav-gear button { color: var(--rc); border-color: var(--rc); }
 .nav-speed button.on { color: #2a1c06; background: linear-gradient(#f2d08a, #c9a24a); border-color: #f2d08a; box-shadow: 0 0 8px #f2d08a66; }
 
 .bar.xp > div { background: linear-gradient(90deg, #3a8a2a, #9ae86a); box-shadow: 0 0 8px #9ae86a66; }

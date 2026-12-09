@@ -124,7 +124,8 @@ const Bot = {
 
     // perseguição longa demais = ignora esse alvo por um tempo
     if (kind === 'enemy') {
-      if (this.chaseId !== tgt.e) { this.chaseId = tgt.e; this.chaseT = 0; }
+      if (this.chaseId !== tgt.e || tgt.e.hp < this.chaseHp) { this.chaseId = tgt.e; this.chaseT = 0; } // está tirando vida dele: não desiste
+      this.chaseHp = tgt.e.hp;
       if (++this.chaseT > 60 * 12 && !tgt.e.isBoss) { this.ignore.set(tgt.e, now + 60 * 10); this.chaseT = 0; }
     }
 
@@ -446,8 +447,8 @@ const Bot = {
       if (this.attackIfPossible(p, Game.enemies.filter(m => !m.dead), H)) return 0;
       return dir;
     }
-    // cercado (2 ou mais bichos colados): recua para abrir distância e segue atirando
-    // a cada recarga, em vez de ficar no meio deles (pedido do usuário)
+    // bicho perto (a partir de um só): recua para manter distância e segue atirando
+    // a cada recarga, em vez de deixar encostar (pedido do usuário)
     const kite = this.kite(p, H, jump);
     if (kite !== null) return kite;
     if (this.attackIfPossible(p, [e], H)) return 0;
@@ -459,6 +460,7 @@ const Bot = {
   },
 
   kiteT: 0, hopDir: 0,
+  KITE_NEAR: 70, KITE_FAR: 105, // começa a recuar com um bicho a menos de NEAR px e só para quando todos passam de FAR
   kite(p, H, jump) {
     // pulando por cima do grupo: mantém a direção até pousar
     if (this.hopDir) {
@@ -470,10 +472,11 @@ const Bot = {
       this.hopDir = 0;
     }
     const foes = Game.enemies.filter(m => !m.dead && !m.untargetable && !m.isBoss && Math.abs(m.cy - p.cy) < 30);
-    if (foes.filter(m => Math.abs(m.cx - p.cx) < 40).length >= 2) this.kiteT = 120; // 2 ou mais bichos colados
+    // um bicho que dá para acertar chegando perto, ou qualquer um quase encostando
+    if (foes.some(m => { const d = Math.abs(m.cx - p.cx); return d < 32 || (d < this.KITE_NEAR && Cls.target(p, [m])); })) this.kiteT = 120;
     if (this.kiteT <= 0) return null;
     this.kiteT--;
-    const close = foes.filter(m => Math.abs(m.cx - p.cx) < 60);
+    const close = foes.filter(m => Math.abs(m.cx - p.cx) < this.KITE_FAR);
     if (!close.length) { this.kiteT = 0; return null; } // já abriu distância: volta a atirar parado
     // recarga pronta: atira no mais próximo em linha (vira para ele só neste quadro)
     if (p.atkCD === 0 && Cls.canShoot() && this.attackIfPossible(p, close, H)) return 0;
