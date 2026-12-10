@@ -32,9 +32,9 @@ const controlsHTML = () => `
   <div>${keyKbd('map')} ${keyKbd('bag')} ${keyKbd('pause')}</div><span>Mapa · Mochila · Pausa</span>
   <div class="ctl-tip">Troque as teclas em <b>Menu › Controles</b></div>`;
 
-// tamanho inicial de alguns painéis (1 = normal); o Inventário começa em 70% (pedido do usuário em 2026-12-10:
-// foi a 50%, 35% e 52,5%; subiu para 70% para as letras ficarem legíveis)
-const DEFAULT_SCALE = { 'p-inv': .7 };
+// tamanho inicial de alguns painéis (1 = normal); o Inventário começa em 80% (pedido do usuário em 2026-12-10:
+// foi a 50%, 35%, 52,5% e 70%; subiu para 80% para as letras ficarem maiores)
+const DEFAULT_SCALE = { 'p-inv': .8 };
 const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis', 'p-inv'];
 
 // ---------- poções da Loja (ainda sem efeito; só aparecem na lista) ----------

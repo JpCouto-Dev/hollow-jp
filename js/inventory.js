@@ -3,13 +3,13 @@
 //  Inventário (pedido do usuário em 2026-12-09, a partir de uma imagem de referência):
 //  uma mochila só, sem limite, com tudo o que o jogador tem: Fragmentos, Fragmentos
 //  Dourados, Eco perdido, habilidades, relíquias, poções, flechas/cargas, anéis e
-//  equipamentos. Abas, busca, ordenação, páginas de 20 itens e o detalhe do item
+//  equipamentos. Abas, busca, ordenação, páginas de 16 itens e o detalhe do item
 //  com o gráfico de atributos. Substitui a Mochila antiga e a lista do painel
 //  Equipamento. Algumas partes da imagem ainda não existem no jogo (o espaço da
 //  Bota, por exemplo) e aparecem só no visual, para serem ligadas depois.
 // ============================================================
 
-const INV_PER = 20;
+const INV_PER = 16; // 4 x 4 (era 20; tirada uma linha em 2026-12-10)
 const INV_TABS = [['all', 'Todos'], ['cons', 'Consumíveis'], ['equip', 'Equipamentos'], ['mat', 'Materiais'], ['fav', 'Favoritos']];
 const INV_SORTS = [['nota', 'Nota'], ['rar', 'Raridade'], ['nome', 'Nome'], ['qtd', 'Quantidade']];
 // os 6 eixos do gráfico (atributos que os equipamentos dão)
