@@ -32,9 +32,9 @@ const controlsHTML = () => `
   <div>${keyKbd('map')} ${keyKbd('bag')} ${keyKbd('pause')}</div><span>Mapa · Mochila · Pausa</span>
   <div class="ctl-tip">Troque as teclas em <b>Menu › Controles</b></div>`;
 
-// tamanho inicial de alguns painéis (1 = normal); o Inventário começa em 52,5% (pedido do usuário em 2026-12-10:
-// 50% menor, depois mais 30% menor, depois 50% maior que isso)
-const DEFAULT_SCALE = { 'p-inv': .525 };
+// tamanho inicial de alguns painéis (1 = normal); o Inventário começa em 70% (pedido do usuário em 2026-12-10:
+// foi a 50%, 35% e 52,5%; subiu para 70% para as letras ficarem legíveis)
+const DEFAULT_SCALE = { 'p-inv': .7 };
 const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis', 'p-inv'];
 
 // ---------- poções da Loja (ainda sem efeito; só aparecem na lista) ----------
@@ -389,6 +389,22 @@ const UI = {
     p.classList.toggle('shrunk', !!(sc && sc < 1 && p.id !== 'p-mapa'));
     p.classList.toggle('locked', !!L.locked);
     this.syncLock(p);
+    if (p.id === 'p-inv') this.placeInv(p);
+  },
+  // Inventário: sempre abre dentro da tela do jogo, no canto superior esquerdo (pedido do usuário em 2026-12-10);
+  // o tamanho é o escolhido pelo jogador (ou o inicial), limitado para caber na largura da tela do jogo;
+  // se for mais alto que a tela do jogo, rola por dentro. Fica por cima da barra de habilidades, do chat e do nome da área
+  placeInv(p) {
+    const L = this.layout[p.id] || {}, cs = getComputedStyle(document.documentElement);
+    const gw = parseFloat(cs.getPropertyValue('--gw')) || 0, gh = parseFloat(cs.getPropertyValue('--gh')) || 0;
+    let sc = L.scale || DEFAULT_SCALE[p.id] || 1;
+    if (gw) sc = Math.min(sc, (gw - 16) / (p.offsetWidth || 900));
+    p.style.right = p.style.bottom = 'auto'; p.style.transform = 'none'; p.style.translate = 'none';
+    p.style.left = 'calc(var(--gx, 0px) + 8px)'; p.style.top = 'calc(var(--gy, 0px) + 8px)';
+    p.style.transformOrigin = 'top left'; p.style.scale = +sc.toFixed(3);
+    p.style.maxHeight = gh ? Math.floor((gh - 16) / sc) + 'px' : '';
+    p.style.zIndex = 20;
+    p.classList.toggle('shrunk', sc < 1);
   },
   syncLock(p) {
     const b = p.querySelector('[data-act="lock"]');
@@ -402,7 +418,7 @@ const UI = {
     const p = $(id);
     const hide = !p.classList.contains('hidden');
     p.classList.toggle('hidden', hide);
-    if (!hide) { p.style.zIndex = 12 + (++this._z || 0) % 5; }
+    if (!hide) { p.style.zIndex = 12 + (++this._z || 0) % 5; if (id === 'p-inv') this.placeInv(p); }
     this.saveLayout(p, { hidden: hide });
     this.updateNav();
     this.dirty = true; this.full = true;

@@ -146,7 +146,7 @@
       </section>
 
       <!-- INVENTÁRIO (substitui a Mochila; js/inventory.js) -->
-      <section class="panel inv" id="p-inv" data-pos="left:50%;top:40px;transform:translateX(-50%)">
+      <section class="panel inv" id="p-inv" data-pos="left:calc(var(--gx, 0px) + 8px);top:calc(var(--gy, 0px) + 8px)">
         <div class="ph"><span class="pico">🎒</span><div class="ptitle">Inventário</div><span id="inv-sub" class="inv-sub"></span>
           <div class="pbtns"><button data-act="lock">🔓</button><button data-act="min">▭</button><button data-act="close">✕</button></div></div>
         <div class="pb">
@@ -328,7 +328,7 @@
   <script src="js/hero-anim.js?v=17"></script>
   <script src="js/hero.js?v=22"></script>
   <script src="js/hero-sheet.js?v=19"></script>
-  <script src="js/ui.js?v=52"></script>
+  <script src="js/ui.js?v=54"></script>
   <script src="js/game.js?v=89"></script>
   <script src="js/intro.js?v=7"></script>
   <script src="js/bosses.js?v=10"></script>
