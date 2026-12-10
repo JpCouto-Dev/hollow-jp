@@ -1823,8 +1823,11 @@ function resize() {
     const top = 96, bot = 20, aw = st.width - side * 2 - 20, ah = st.height - top - bot;
     // +15% (pedido do usuário): cresce sobre a medida base, sem deixar as colunas laterais menores que 285px
     const base = Math.min(aw, ah * 1.95);
-    const fw = Math.round(Math.min(st.width - 285 * 2, base * 1.15)), fh = Math.round(Math.min(ah, fw / 1.75));
-    const sideW = Math.floor((st.width - fw) / 2) - 10;
+    // tamanho escolhido pelo jogador no cantinho da tela (UI.gameScale); 1 = padrão
+    const gs = typeof UI !== 'undefined' && UI.gameScale ? UI.gameScale() : 1;
+    const fw0 = Math.min(st.width - 285 * 2, base * 1.15) * gs;
+    const fw = Math.round(Math.min(st.width - 20, fw0)), fh = Math.round(Math.min(st.height - top - 8, ah * Math.max(1, gs), fw / 1.75));
+    const sideW = Math.max(250, Math.floor((st.width - fw) / 2) - 10);
     const fx = Math.round((st.width - fw) / 2), fy = Math.round(top + Math.max(0, (ah - fh) * .45));
     Object.assign(canvas.style, { left: fx + 'px', top: fy + 'px', width: fw + 'px', height: fh + 'px', right: 'auto', bottom: 'auto' });
     RT.setProperty('--fx', fx + 'px'); RT.setProperty('--fy', fy + 'px'); RT.setProperty('--fw', fw + 'px'); RT.setProperty('--fh', fh + 'px');

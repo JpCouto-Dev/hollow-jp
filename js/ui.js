@@ -117,6 +117,7 @@ const UI = {
 
     try { this.layout = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}'); } catch (e) { this.layout = {}; }
     document.querySelectorAll('.panel').forEach(p => this.setupPanel(p));
+    this.setupGameResize();
 
     document.querySelectorAll('#navbar [data-panel]').forEach(b => b.addEventListener('click', () => { this.togglePanel(b.dataset.panel); Sfx.play('ui'); }));
     // setinha ao lado do Perfil (pedido do usuário): recolhe/abre os outros botões; começa recolhida e lembra a escolha
@@ -166,7 +167,7 @@ const UI = {
       const m = b.dataset.m;
       if (m === 'resume') this.togglePause(false);
       if (m === 'keys') this.showKeys(true);
-      if (m === 'layout') { Store.del(LAYOUT_KEY); this.layout = {}; document.querySelectorAll('.panel').forEach(p => this.applyLayout(p)); this.updateNav(); }
+      if (m === 'layout') { Store.del(LAYOUT_KEY); this.layout = {}; document.querySelectorAll('.panel').forEach(p => this.applyLayout(p)); this.updateNav(); resize(); }
       if (m === 'switch') { writeSave(); Store.set('musgo_online', ''); this.togglePause(false); Game.mode = 'title'; this.showTitle(); } // quem sai para trocar fica parado
       if (m === 'newgame' && this.sure('newgame', 'O progresso salvo será apagado.')) { this.togglePause(false); Game.newGame(); }
     }));
@@ -282,15 +283,67 @@ const UI = {
   },
 
   // ---------- painéis ----------
+  // ---- tamanho das janelas (ideia do Henrique, 2026-12-10): cantinho embaixo à direita, segura e arrasta.
+  // A janela inteira aumenta ou diminui junto (escala), então nada fica espremido nem cortado.
+  // Duplo clique no cantinho volta ao tamanho normal.
+  anchorTopLeft(p) {
+    const stage = $('stage').getBoundingClientRect(), r = p.getBoundingClientRect();
+    p.style.right = p.style.bottom = 'auto'; p.style.transform = 'none'; p.style.transformOrigin = 'top left';
+    p.style.left = (r.left - stage.left) + 'px'; p.style.top = (r.top - stage.top) + 'px';
+  },
+  setupResize(p) {
+    if (p.id === 'p-mapa') return; // o mapa acompanha a tela do jogo
+    const h = document.createElement('div');
+    h.className = 'rz'; h.title = 'Arraste para aumentar ou diminuir · duplo clique volta ao normal';
+    p.appendChild(h);
+    h.addEventListener('pointerdown', e => {
+      if (p.classList.contains('locked')) return;
+      e.preventDefault(); e.stopPropagation();
+      this.anchorTopLeft(p);
+      const s0 = parseFloat(p.style.scale) || 1, r = p.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+      p.classList.add('dragging'); h.setPointerCapture(e.pointerId);
+      const mv = ev => {
+        // usa o lado que mais andou, proporcional ao tamanho atual
+        const kx = (ev.clientX - x0) / r.width, ky = (ev.clientY - y0) / r.height, k = 1 + (Math.abs(kx) > Math.abs(ky) ? kx : ky);
+        p.style.scale = Math.max(.6, Math.min(2.2, s0 * k)).toFixed(3);
+      };
+      const up = () => {
+        h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+        p.classList.remove('dragging');
+        this.saveLayout(p, { pos: `left:${p.style.left};top:${p.style.top}`, scale: +p.style.scale || 1 });
+      };
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+    h.addEventListener('dblclick', e => { e.stopPropagation(); p.style.scale = ''; this.saveLayout(p, { scale: 1 }); });
+  },
+  // cantinho da tela do jogo (moldura): arrasta para aumentar ou diminuir o jogo
+  setupGameResize() {
+    const h = document.createElement('div');
+    h.id = 'game-rz'; h.title = 'Arraste para aumentar ou diminuir a tela do jogo · duplo clique volta ao normal';
+    $('stage').appendChild(h);
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault(); h.setPointerCapture(e.pointerId);
+      const r = canvas.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, s0 = this.gameScale();
+      const mv = ev => {
+        // a tela fica no meio: cresce para os dois lados, por isso o movimento conta em dobro
+        const kx = 2 * (ev.clientX - x0) / r.width, ky = 2 * (ev.clientY - y0) / r.height, k = 1 + (Math.abs(kx) > Math.abs(ky) ? kx : ky);
+        this.layout._game = { s: Math.max(.5, Math.min(2.5, s0 * k)) }; resize();
+      };
+      const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); Store.set(LAYOUT_KEY, JSON.stringify(this.layout)); };
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+    });
+    h.addEventListener('dblclick', () => { delete this.layout._game; Store.set(LAYOUT_KEY, JSON.stringify(this.layout)); resize(); });
+  },
+  gameScale() { return (this.layout && this.layout._game && this.layout._game.s) || 1; },
   setupPanel(p) {
     this.applyLayout(p);
+    this.setupResize(p);
     const head = p.querySelector('.ph');
     head.addEventListener('mousedown', e => {
       if (e.target.closest('button') || p.classList.contains('locked') || p.id === 'p-mapa') return; // o mapa cobre a tela do jogo: não arrasta
       const stage = $('stage').getBoundingClientRect(), r = p.getBoundingClientRect();
       const ox = e.clientX - r.left, oy = e.clientY - r.top;
-      p.style.right = p.style.bottom = 'auto'; p.style.transform = 'none';
-      p.style.left = (r.left - stage.left) + 'px'; p.style.top = (r.top - stage.top) + 'px';
+      this.anchorTopLeft(p);
       p.classList.add('dragging');
       const mv = ev => {
         const x = Math.max(0, Math.min(stage.width - r.width, ev.clientX - stage.left - ox));
@@ -322,6 +375,7 @@ const UI = {
     // o Mapa não fica mais aberto como painel: sempre começa fechado (abre por Tab, M ou o botão da barra)
     p.classList.toggle('hidden', p.id === 'p-mapa' ? true : (L.hidden ?? DEFAULT_HIDDEN.includes(p.id)));
     p.classList.toggle('min', !!L.min);
+    if (L.scale && L.scale !== 1 && p.id !== 'p-mapa') { p.style.scale = L.scale; p.style.transformOrigin = 'top left'; }
     p.classList.toggle('locked', !!L.locked);
     this.syncLock(p);
   },
