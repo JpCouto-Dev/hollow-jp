@@ -32,6 +32,8 @@ const controlsHTML = () => `
   <div>${keyKbd('map')} ${keyKbd('bag')} ${keyKbd('pause')}</div><span>Mapa · Mochila · Pausa</span>
   <div class="ctl-tip">Troque as teclas em <b>Menu › Controles</b></div>`;
 
+// tamanho inicial de alguns painéis (1 = normal); o Inventário começa 50% menor (pedido do usuário em 2026-12-10)
+const DEFAULT_SCALE = { 'p-inv': .5 };
 const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis', 'p-inv'];
 
 // ---------- poções da Loja (ainda sem efeito; só aparecem na lista) ----------
@@ -288,7 +290,7 @@ const UI = {
   // Duplo clique no cantinho volta ao tamanho normal.
   anchorTopLeft(p) {
     const stage = $('stage').getBoundingClientRect(), r = p.getBoundingClientRect();
-    p.style.right = p.style.bottom = 'auto'; p.style.transform = 'none'; p.style.transformOrigin = 'top left';
+    p.style.right = p.style.bottom = 'auto'; p.style.transform = 'none'; p.style.translate = 'none'; p.style.transformOrigin = 'top left';
     p.style.left = (r.left - stage.left) + 'px'; p.style.top = (r.top - stage.top) + 'px';
   },
   setupResize(p) {
@@ -305,7 +307,7 @@ const UI = {
       const mv = ev => {
         // usa o lado que mais andou, proporcional ao tamanho atual
         const kx = (ev.clientX - x0) / r.width, ky = (ev.clientY - y0) / r.height, k = 1 + (Math.abs(kx) > Math.abs(ky) ? kx : ky);
-        p.style.scale = Math.max(.6, Math.min(2.2, s0 * k)).toFixed(3);
+        p.style.scale = Math.max(Math.min(.6, (DEFAULT_SCALE[p.id] || 1) * .8), Math.min(2.2, s0 * k)).toFixed(3);
       };
       const up = () => {
         h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
@@ -314,7 +316,7 @@ const UI = {
       };
       h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
     });
-    h.addEventListener('dblclick', e => { e.stopPropagation(); p.style.scale = ''; this.saveLayout(p, { scale: 1 }); });
+    h.addEventListener('dblclick', e => { e.stopPropagation(); const d = DEFAULT_SCALE[p.id] || 1; p.style.scale = d === 1 ? '' : d; this.saveLayout(p, { scale: d }); });
   },
   // cantinho da tela do jogo (moldura): arrasta para aumentar ou diminuir o jogo
   setupGameResize() {
@@ -375,7 +377,13 @@ const UI = {
     // o Mapa não fica mais aberto como painel: sempre começa fechado (abre por Tab, M ou o botão da barra)
     p.classList.toggle('hidden', p.id === 'p-mapa' ? true : (L.hidden ?? DEFAULT_HIDDEN.includes(p.id)));
     p.classList.toggle('min', !!L.min);
-    if (L.scale && L.scale !== 1 && p.id !== 'p-mapa') { p.style.scale = L.scale; p.style.transformOrigin = 'top left'; }
+    const sc = L.scale || DEFAULT_SCALE[p.id];
+    // no lugar padrão (centralizado com translateX) diminui a partir do meio de cima; arrastado, do canto
+    if (sc && sc !== 1 && p.id !== 'p-mapa') {
+      p.style.scale = sc; p.style.transformOrigin = L.pos ? 'top left' : 'top center';
+      // centralizado com translateX(-50%): o "scale" encolheria esse deslocamento junto; usa a propriedade translate, que vem antes
+      if (/translateX\(-50%\)/.test(p.style.transform)) { p.style.transform = 'none'; p.style.translate = '-50% 0'; }
+    }
     p.classList.toggle('locked', !!L.locked);
     this.syncLock(p);
   },
