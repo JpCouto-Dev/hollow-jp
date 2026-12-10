@@ -1723,11 +1723,14 @@ function resize() {
   if (framed) {
     const side = Math.round(Math.max(300, Math.min(360, st.width * .19)));
     const top = 96, bot = 20, aw = st.width - side * 2 - 20, ah = st.height - top - bot;
-    const fw = Math.round(Math.min(aw, ah * 1.95)), fh = Math.round(Math.min(ah, fw / 1.75));
+    // +15% (pedido do usuário): cresce sobre a medida base, sem deixar as colunas laterais menores que 285px
+    const base = Math.min(aw, ah * 1.95);
+    const fw = Math.round(Math.min(st.width - 285 * 2, base * 1.15)), fh = Math.round(Math.min(ah, fw / 1.75));
+    const sideW = Math.floor((st.width - fw) / 2) - 10;
     const fx = Math.round((st.width - fw) / 2), fy = Math.round(top + Math.max(0, (ah - fh) * .45));
     Object.assign(canvas.style, { left: fx + 'px', top: fy + 'px', width: fw + 'px', height: fh + 'px', right: 'auto', bottom: 'auto' });
     RT.setProperty('--fx', fx + 'px'); RT.setProperty('--fy', fy + 'px'); RT.setProperty('--fw', fw + 'px'); RT.setProperty('--fh', fh + 'px');
-    RT.setProperty('--fb', (st.height - fy - fh) + 'px'); RT.setProperty('--side', side + 'px');
+    RT.setProperty('--fb', (st.height - fy - fh) + 'px'); RT.setProperty('--side', sideW + 'px');
   } else {
     Object.assign(canvas.style, { left: '', top: '', width: '', right: '' });
     canvas.style.height = tall ? gh + 'px' : '';

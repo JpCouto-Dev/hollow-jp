@@ -899,3 +899,5 @@ body.framed #toasts { top: calc(var(--fy) + 46px); }
 body.framed #p-perfil { width: calc(var(--side) - 20px); }
 body.framed #p-mapa, body.framed #p-registro { width: calc(var(--side) - 20px); min-width: 0; }
 body.framed #p-mapa #minimap { width: 100%; height: auto; aspect-ratio: 2; }
+body.framed #p-registro .ptitle { font-size: 12.5px; letter-spacing: 1px; }
+body.framed #p-registro .ptimer { white-space: nowrap; font-size: 11px; }
