@@ -289,7 +289,7 @@ const UI = {
     this.applyLayout(p);
     const head = p.querySelector('.ph');
     head.addEventListener('mousedown', e => {
-      if (e.target.closest('button') || p.classList.contains('locked')) return;
+      if (e.target.closest('button') || p.classList.contains('locked') || p.id === 'p-mapa') return; // o mapa cobre a tela do jogo: não arrasta
       const stage = $('stage').getBoundingClientRect(), r = p.getBoundingClientRect();
       const ox = e.clientX - r.left, oy = e.clientY - r.top;
       p.style.right = p.style.bottom = 'auto'; p.style.transform = 'none';
@@ -319,7 +319,8 @@ const UI = {
   applyLayout(p) {
     const L = this.layout[p.id] || {};
     p.style.cssText = L.pos || p.dataset.pos;
-    p.classList.toggle('hidden', L.hidden ?? DEFAULT_HIDDEN.includes(p.id));
+    // o Mapa não fica mais aberto como painel: sempre começa fechado (abre por Tab, M ou o botão da barra)
+    p.classList.toggle('hidden', p.id === 'p-mapa' ? true : (L.hidden ?? DEFAULT_HIDDEN.includes(p.id)));
     p.classList.toggle('min', !!L.min);
     p.classList.toggle('locked', !!L.locked);
     this.syncLock(p);
@@ -497,6 +498,9 @@ const UI = {
   renderMap() {
     if (!this.visible('p-mapa') || !World.room) return;
     const cv = $('minimap'), c = cv.getContext('2d');
+    // mapa em tela cheia sobre o jogo: a resolução do canvas acompanha o tamanho da janela
+    const cw = Math.max(100, cv.clientWidth | 0), ch = Math.max(60, cv.clientHeight | 0);
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
     c.clearRect(0, 0, cv.width, cv.height);
     let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
     for (const r of Object.values(ROOMS)) {
@@ -504,36 +508,39 @@ const UI = {
       minx = Math.min(minx, r.world.x); miny = Math.min(miny, r.world.y);
       maxx = Math.max(maxx, r.world.x + r.map[0].length); maxy = Math.max(maxy, r.world.y + r.map.length);
     }
-    const pad = 8;
+    const pad = 34;
     const sc = Math.min((cv.width - pad * 2) / (maxx - minx), (cv.height - pad * 2) / (maxy - miny));
     const ox = pad + ((cv.width - pad * 2) - (maxx - minx) * sc) / 2, oy = pad + ((cv.height - pad * 2) - (maxy - miny) * sc) / 2;
     const X = wx => ox + (wx - minx) * sc, Y = wy => oy + (wy - miny) * sc;
+    let label = null;
     for (const [id, r] of Object.entries(ROOMS)) {
       if (!S.visited[id] || !r.world) continue;
       const cur = id === World.id;
       const w = r.map[0].length, h = r.map.length;
-      c.fillStyle = cur ? '#5a4a2a' : '#3a2e1c';
+      c.fillStyle = cur ? 'rgba(110,88,48,.9)' : 'rgba(58,46,28,.85)';
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         if (r.map[y][x] !== '#') c.fillRect(X(r.world.x + x), Y(r.world.y + y), Math.ceil(sc), Math.ceil(sc));
       }
-      c.strokeStyle = cur ? '#f2d08a' : '#7a5a2a'; c.lineWidth = 1;
+      c.strokeStyle = cur ? '#f2d08a' : '#7a5a2a'; c.lineWidth = cur ? 2 : 1;
       c.strokeRect(Math.round(X(r.world.x)) + .5, Math.round(Y(r.world.y)) + .5, Math.round(w * sc), Math.round(h * sc));
       // (bancos tirados dos mapas: o mapa não marca mais o ponto amarelo)
-      if (cur) {
-        c.fillStyle = '#d9b26a'; c.font = 'bold 10px Segoe UI'; c.textAlign = 'center';
-        c.fillText(r.name, X(r.world.x + w / 2), Y(r.world.y) - 2 < 10 ? Y(r.world.y + h) + 11 : Y(r.world.y) - 3);
-      }
+      if (cur) label = () => {
+        c.fillStyle = '#f2d08a'; c.font = 'bold 15px Georgia'; c.textAlign = 'center'; c.shadowColor = '#000'; c.shadowBlur = 4;
+        const tw = c.measureText(r.name).width / 2 + 4, tx = Math.max(tw, Math.min(cv.width - tw, X(r.world.x + w / 2)));
+        c.fillText(r.name, tx, Y(r.world.y) - 6 < 16 ? Y(r.world.y + h) + 18 : Y(r.world.y) - 6); c.shadowBlur = 0;
+      };
     }
+    if (label) label(); // nome da área por cima de todas as salas
     if (S.echo && ROOMS[S.echo.room] && ROOMS[S.echo.room].world && S.visited[S.echo.room]) {
       const r = ROOMS[S.echo.room];
-      c.fillStyle = '#8a6ad8'; c.beginPath(); c.arc(X(r.world.x + S.echo.x / T), Y(r.world.y + S.echo.y / T), 3, 0, 7); c.fill();
+      c.fillStyle = '#8a6ad8'; c.beginPath(); c.arc(X(r.world.x + S.echo.x / T), Y(r.world.y + S.echo.y / T), Math.max(4, sc * .6), 0, 7); c.fill();
     }
     const r = World.room, p = Game.player;
     if (r.world) {
       c.fillStyle = Math.floor(this.tick / 20) % 2 ? '#ffffff' : '#bfe8ff';
-      c.beginPath(); c.arc(X(r.world.x + p.cx / T), Y(r.world.y + p.cy / T), 2.5, 0, 7); c.fill();
+      c.shadowColor = '#bfe8ff'; c.shadowBlur = 8; c.beginPath(); c.arc(X(r.world.x + p.cx / T), Y(r.world.y + p.cy / T), Math.max(4, sc * .6), 0, 7); c.fill(); c.shadowBlur = 0;
     } else {
-      c.fillStyle = '#f2d08a'; c.font = 'bold 12px Georgia'; c.textAlign = 'center';
+      c.fillStyle = '#f2d08a'; c.font = 'bold 18px Georgia'; c.textAlign = 'center';
       c.fillText('Você está numa arena', cv.width / 2, cv.height / 2);
     }
   },

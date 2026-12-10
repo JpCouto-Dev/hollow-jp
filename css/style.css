@@ -911,3 +911,13 @@ body.framed #p-registro .ptimer { white-space: nowrap; font-size: 11px; }
 #p-registro .rg-rate .rg-time b { font-size: 10px; font-weight: 600; color: var(--txt); text-shadow: none; }
 #p-registro .rg-grid b { font-size: 12px; white-space: nowrap; }
 #p-registro .rg-grid small { font-size: 9px; }
+/* Mapa: sem painel fixo; abre (Tab, M ou botão da barra) cobrindo a tela do jogo inteira, com fundo bem clarinho */
+#p-mapa { position: absolute !important; left: var(--gx, 0) !important; top: var(--gy, 0) !important; width: var(--gw, 100%) !important; height: var(--gh, 100%) !important;
+  right: auto !important; bottom: auto !important; transform: none !important; z-index: 16 !important; min-width: 0 !important;
+  display: flex; flex-direction: column; background: rgba(8, 6, 4, .32); border-color: #6a5430; border-radius: 6px; box-shadow: none; }
+#p-mapa.hidden { display: none; }
+#p-mapa .ph { cursor: default; background: rgba(23, 18, 12, .72); }
+#p-mapa .map-hint { margin-left: auto; font-size: 11px; color: var(--muted); }
+#p-mapa .pb { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 6px 10px 8px; }
+#p-mapa #minimap, body.framed #p-mapa #minimap { flex: 1; min-height: 0; width: 100% !important; height: auto; aspect-ratio: auto !important; background: transparent; border: none; image-rendering: auto; }
+#p-mapa .map-legend { justify-content: center; font-size: 12px; color: #e9e1cf; text-shadow: 0 1px 2px #000; }

@@ -1738,6 +1738,8 @@ function resize() {
     RT.setProperty('--fx', '0px'); RT.setProperty('--fy', '10px'); RT.setProperty('--fb', '10px'); RT.setProperty('--side', '300px');
   }
   document.body.classList.toggle('framed', framed);
+  // retângulo da tela do jogo dentro do palco (o Mapa abre cobrindo exatamente essa área)
+  { const c = canvas.getBoundingClientRect(); RT.setProperty('--gx', (c.left - st.left) + 'px'); RT.setProperty('--gy', (c.top - st.top) + 'px'); RT.setProperty('--gw', c.width + 'px'); RT.setProperty('--gh', c.height + 'px'); }
   document.documentElement.style.setProperty('--game-h', gh + 'px');
   document.body.classList.toggle('tall', tall);
   const r = canvas.getBoundingClientRect();
