@@ -1,7 +1,8 @@
 // ---------- chat (layout do print do usuário) ----------
-// Abre dentro da tela do jogo: Enter abre e põe o cursor no campo; Enter com texto envia (o chat continua
-// aberto); Enter com o campo vazio (ou Esc) fecha. Enquanto o chat está aberto, as teclas vão para o texto,
-// não para o personagem. Por enquanto não há servidor: as mensagens ficam só neste computador
+// Fica dentro da tela do jogo, no canto de baixo à esquerda. Minimizado, sobra só o balãozinho.
+// Enter com o campo vazio minimiza/maximiza (mesmo se o jogador clicou fora e o campo perdeu o foco);
+// Enter com texto envia. Clicar no balãozinho também minimiza/maximiza. Esc minimiza.
+// Enquanto o campo está com o cursor, as teclas vão para o texto, não para o personagem. Por enquanto não há servidor: as mensagens ficam só neste computador
 // (localStorage 'musgo_chat', últimas 60 por canal). Quando existir o servidor, é aqui que ele entra (Chat.send).
 const Chat = (() => {
   const KEY = 'musgo_chat', MAX = 60;
@@ -14,7 +15,7 @@ const Chat = (() => {
     { id: 'privado',  name: 'Privado',  ph: 'Mensagem privada...' },
     { id: 'guilda',   name: 'Guilda',   ph: 'Escrever no chat da guilda...' },
   ];
-  let log = {}, unread = {}, cur = 'local', open = false, el, list, inp, tabs, menu;
+  let log = {}, unread = {}, pend = 0, cur = 'local', open = false, el, list, inp, tabs;
   try { log = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { log = {}; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch (e) { } };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,24 +26,23 @@ const Chat = (() => {
     el = document.createElement('div'); el.id = 'chat';
     el.innerHTML = `
       <div class="ch-head">
-        <span class="ch-ico" title="Chat"><svg viewBox="0 0 16 16"><path d="M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8l-3 3v-3H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/></svg></span>
+        <span class="ch-ico" title="Minimizar / abrir o chat (Enter)"><em class="ch-new"></em><svg viewBox="0 0 16 16"><path d="M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8l-3 3v-3H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/></svg></span>
         <div class="ch-tabs"></div>
-        <button class="ch-more" title="Opções">▾</button>
-        <div class="ch-menu"><button data-act="clear">Limpar este canal</button></div>
       </div>
       <div class="ch-list"></div>
       <div class="ch-foot"><input class="ch-inp" maxlength="120" autocomplete="off" spellcheck="false"><button class="ch-send">Enviar</button></div>`;
     document.getElementById('stage').appendChild(el);
-    list = el.querySelector('.ch-list'); inp = el.querySelector('.ch-inp'); tabs = el.querySelector('.ch-tabs'); menu = el.querySelector('.ch-menu');
+    list = el.querySelector('.ch-list'); inp = el.querySelector('.ch-inp'); tabs = el.querySelector('.ch-tabs');
     tabs.innerHTML = CH.map(c => `<button data-ch="${c.id}">${c.name}<em></em></button>`).join('');
     tabs.addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) { setCh(b.dataset.ch); inp.focus(); } });
     el.querySelector('.ch-send').addEventListener('click', () => { send(); inp.focus(); });
-    el.querySelector('.ch-more').addEventListener('click', e => { e.stopPropagation(); menu.classList.toggle('on'); });
-    menu.addEventListener('click', e => {
-      if (e.target.dataset.act === 'clear') { log[cur] = []; save(); render(); }
-      menu.classList.remove('on'); inp.focus();
+    // balãozinho: minimiza / maximiza, o mesmo que Enter com o campo vazio
+    el.querySelector('.ch-ico').addEventListener('click', e => { e.stopPropagation(); open ? hide() : show(); });
+    el.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      // clicar em qualquer parte do chat aberto devolve o cursor ao campo
+      if (open && !e.target.closest('.ch-ico, input')) setTimeout(() => inp.focus(), 0);
     });
-    el.addEventListener('pointerdown', e => { if (!e.target.closest('.ch-menu, .ch-more')) menu.classList.remove('on'); e.stopPropagation(); });
     // teclas do campo: nunca chegam ao jogo
     inp.addEventListener('keydown', e => {
       e.stopPropagation();
@@ -60,6 +60,8 @@ const Chat = (() => {
       const n = unread[b.dataset.ch] || 0, em = b.querySelector('em');
       em.textContent = n > 99 ? '99+' : n; em.style.display = n ? '' : 'none';
     });
+    const tot = pend + Object.values(unread).reduce((a, b) => a + b, 0), bd = el.querySelector('.ch-new');
+    bd.textContent = tot > 99 ? '99+' : tot; bd.style.display = tot && !open ? '' : 'none';
     inp.placeholder = c.ph; inp.disabled = !!c.ro; el.querySelector('.ch-send').disabled = !!c.ro;
     render();
   }
@@ -78,6 +80,7 @@ const Chat = (() => {
     if (log[ch].length > MAX) log[ch].splice(0, log[ch].length - MAX);
     save();
     if (ch !== cur) unread[ch] = (unread[ch] || 0) + 1;
+    else if (!open) pend++;
     if (el) setCh(cur);
   }
 
@@ -89,22 +92,32 @@ const Chat = (() => {
 
   function show() {
     if (!el) build();
-    open = true; el.classList.add('on'); setCh(cur);
+    open = true; pend = 0; el.classList.remove('min'); setCh(cur);
     inp.focus();
   }
   function hide() {
-    open = false; el.classList.remove('on'); menu.classList.remove('on');
+    if (!el) build();
+    open = false; el.classList.add('min'); setCh(cur);
     inp.blur();
   }
 
-  // Enter no jogo abre o chat (só jogando: no título e nas janelas de aviso o Enter continua confirmando)
+  // Enter no jogo (com o campo do chat sem o cursor): campo vazio → minimiza/maximiza; com texto → envia.
+  // Só jogando: no título e nas janelas de aviso o Enter continua confirmando.
   addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || e.repeat || open) return;
+    if (e.key !== 'Enter' || e.repeat) return;
     if (typeof Game === 'undefined' || Game.mode !== 'play') return;
     const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
     e.preventDefault(); e.stopPropagation();
-    show();
+    if (!open) show();
+    else if (inp.value.trim()) { send(); inp.focus(); }
+    else hide();
   }, true);
+  // o balãozinho minimizado só aparece com o jogo rodando (some no título)
+  setInterval(() => {
+    const playing = typeof Game !== 'undefined' && Game.mode !== 'title';
+    if (playing && !el) hide();
+    if (el) el.style.visibility = playing ? '' : 'hidden';
+  }, 400);
 
   return { show, hide, add, get open() { return open; } };
 })();

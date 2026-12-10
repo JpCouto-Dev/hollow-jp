@@ -987,11 +987,19 @@ body.framed .au-ret .au-top b { font-size: 12.5px; }
 body.framed #game-rz { display: block; }
 body.framed #p-auto, body.framed #p-registro, body.framed #p-perfil { width: max(250px, calc(var(--side) - 20px)); }
 /* ---------- chat (js/chat.js): dentro da tela do jogo, canto de baixo à esquerda ---------- */
-#chat { display: none; position: absolute; z-index: 13; width: 362px; height: 218px; flex-direction: column;
+#chat { position: absolute; z-index: 13; width: 362px; height: 218px; flex-direction: column;
   left: calc(var(--gx, 0px) + 10px); top: calc(var(--gy, 0px) + var(--gh, 100vh) - 228px);
   background: linear-gradient(#17130ef2, #0e0b09f2); border: 1px solid #6b5530; border-radius: 6px;
   box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #2a2116, 0 6px 22px #000c; font-size: 12px; color: #d8cbb0; }
-#chat.on { display: flex; }
+#chat { display: flex; }
+#chat.min { width: auto; height: auto; top: calc(var(--gy, 0px) + var(--gh, 100vh) - 42px); background: none; border: 0; box-shadow: none; }
+#chat.min .ch-head { padding: 0; border: 0; }
+#chat.min .ch-tabs, #chat.min .ch-list, #chat.min .ch-foot { display: none; }
+#chat.min .ch-ico { width: 30px; height: 30px; border-width: 2px; border-radius: 7px; background: #120e09e6; box-shadow: 0 2px 8px #000a; }
+#chat.min .ch-ico svg { width: 17px; height: 17px; }
+#chat .ch-ico { position: relative; cursor: pointer; }
+#chat .ch-ico:hover { border-color: #f0c860; }
+#chat .ch-new { position: absolute; top: -7px; right: -9px; font-style: normal; font-size: 9px; font-weight: 700; color: #2a1a00; background: #d8a830; border-radius: 7px; padding: 1px 4px; line-height: 1.2; }
 #chat .ch-head { position: relative; display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-bottom: 1px solid #3a2e1e; }
 #chat .ch-ico { flex: none; width: 20px; height: 20px; border: 1px solid #b08a3a; border-radius: 5px; display: grid; place-items: center; background: #241b10; }
 #chat .ch-ico svg { width: 12px; height: 12px; fill: none; stroke: #e0b850; stroke-width: 1.4; }
