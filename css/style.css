@@ -922,7 +922,7 @@ body.framed #p-registro .ptimer { white-space: nowrap; font-size: 11px; }
 #p-mapa #minimap, body.framed #p-mapa #minimap { flex: 1; min-height: 0; width: 100% !important; height: auto; aspect-ratio: auto !important; background: transparent; border: none; image-rendering: auto; }
 #p-mapa .map-legend { justify-content: center; font-size: 12px; color: #e9e1cf; text-shadow: 0 1px 2px #000; }
 /* aviso de atualização (js/update.js) */
-#update-bar { position: fixed; top: 34px; left: 50%; transform: translateX(-50%); z-index: 2147483000; display: flex; align-items: center; gap: 12px;
+#update-bar { position: absolute; top: calc(var(--gy, 0px) + 10px); left: calc(var(--gx, 0px) + var(--gw, 100vw) / 2); transform: translateX(-50%); z-index: 2147483000; display: flex; align-items: center; gap: 12px;
   padding: 8px 10px 8px 16px; border-radius: 10px; border: 2px solid var(--gold); background: linear-gradient(#2a2116f4, #17120cf4);
   box-shadow: 0 0 24px #d9b26a55, 0 6px 20px #000c; color: var(--gold-hi); font-weight: 700; animation: toastIn .3s ease-out; white-space: nowrap; }
 #update-bar #upd-go { padding: 5px 14px; border-radius: 6px; border: 1px solid #8ad0ff; background: linear-gradient(#3a8a4a, #1e5a2a); color: #fff; font-weight: 700; }
@@ -1028,3 +1028,6 @@ body.framed #p-auto, body.framed #p-registro, body.framed #p-perfil { width: max
   color: #2a1c06; background: linear-gradient(#d8b058, #a87c2c); }
 #chat .ch-send:hover { filter: brightness(1.1); }
 #chat .ch-send:disabled, #chat .ch-inp:disabled { opacity: .45; cursor: default; }
+/* aviso de atualização dentro da tela do jogo, no alto e no meio: o nome da área desce para baixo dele */
+body.has-upd #area-pill { top: calc(var(--gy, 0px) + 62px) !important; }
+body.has-upd #toasts { top: calc(var(--gy, 0px) + 98px) !important; }

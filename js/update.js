@@ -25,13 +25,14 @@ const Update = {
     const d = document.createElement('div');
     d.id = 'update-bar';
     d.innerHTML = `<span>✦ Nova atualização disponível!</span><button id="upd-go">Atualizar cliente</button><button id="upd-later" title="Depois">✕</button>`;
-    document.body.appendChild(d);
+    (document.getElementById('stage') || document.body).appendChild(d);   // dentro da tela do jogo
+    document.body.classList.add('has-upd');
     d.querySelector('#upd-go').addEventListener('click', () => {
       try { if (typeof Game !== 'undefined' && Game.mode !== 'title') writeSave(); } catch (e) { }
       location.reload();
     });
     // "depois": some e volta a avisar em 10 minutos
-    d.querySelector('#upd-later').addEventListener('click', () => { d.remove(); setTimeout(() => { this.shown = false; this.cur = null; this.check().then(() => this.check()); }, 600000); });
+    d.querySelector('#upd-later').addEventListener('click', () => { d.remove(); document.body.classList.remove('has-upd'); setTimeout(() => { this.shown = false; this.cur = null; this.check().then(() => this.check()); }, 600000); });
   },
   init() {
     this.check();
