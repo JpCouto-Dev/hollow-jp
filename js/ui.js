@@ -5,6 +5,15 @@
 // ============================================================
 const $ = id => document.getElementById(id);
 const fmt = n => Math.floor(n).toLocaleString('pt-BR');
+// número curto no Analyzer (pedido do usuário): 1.000 = 1K, 1.000.000 = 1KK, 1 bilhão = 1KKK...
+// até 3 algarismos e 1 casa decimal com vírgula (ex.: 3,4KKKK)
+function fmtK(n) {
+  n = Math.max(0, Math.floor(n || 0));
+  let k = 0; while (n >= 1000 && k < 8) { n /= 1000; k++; }
+  if (!k) return String(n);
+  const v = n >= 100 ? Math.floor(n) : Math.floor(n * 10) / 10;
+  return String(v).replace('.', ',') + 'K'.repeat(k);
+}
 const LAYOUT_KEY = 'musgo_ui_v3'; // v3: posições novas da moldura (HUD em volta da tela do jogo)
 
 const MASK_SVG = cls => `<svg class="${cls}" viewBox="0 0 12 14"><path d="M3 0h6v1h2v2h1v5h-1v2h-1v2H8v2H4v-2H2v-2H1V8H0V3h1V1h2z" fill="#ece6d6"/><path d="M1 8h1v2h1v2h1v2H4v-2H2v-2H1z" fill="#b9b09a"/><rect x="3" y="4" width="2" height="4" fill="#141018"/><rect x="7" y="4" width="2" height="4" fill="#141018"/></svg>`;
@@ -407,7 +416,7 @@ const UI = {
     const t = Session.time;
     const hh = String(Math.floor(t / 3600)).padStart(2, '0'), mm = String(Math.floor(t / 60) % 60).padStart(2, '0'), ss = String(Math.floor(t) % 60).padStart(2, '0');
     $('rg-time').textContent = `${hh}:${mm}:${ss}`;
-    $('rg-rate').textContent = fmt(t > 5 ? Session.frags / t * 3600 : 0);
+    $('rg-rate').textContent = fmtK(t > 5 ? Session.frags / t * 3600 : 0);
     $('rg-xph').textContent = fmt(t > 5 ? Session.xp / t * 3600 : 0);
     $('rg-kills').textContent = fmt(Session.kills);
     $('rg-deaths').textContent = fmt(Session.deaths);

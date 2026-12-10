@@ -901,3 +901,13 @@ body.framed #p-mapa, body.framed #p-registro { width: calc(var(--side) - 20px); 
 body.framed #p-mapa #minimap { width: 100%; height: auto; aspect-ratio: 2; }
 body.framed #p-registro .ptitle { font-size: 12.5px; letter-spacing: 1px; }
 body.framed #p-registro .ptimer { white-space: nowrap; font-size: 11px; }
+/* Analyzer mais compacto (pedido do usuário): área numa linha, número menor e o tempo embaixo, junto do "Fragmentos por hora" */
+#p-registro .rg-main { flex-direction: column; align-items: stretch; gap: 2px; padding: 2px 4px 6px; }
+#p-registro .rg-area { max-width: none; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--gold-hi); }
+#p-registro .rg-rate { white-space: nowrap; }
+#p-registro .rg-rate b { font-size: 17px; }
+#p-registro .rg-rate small { font-size: 10.5px; }
+#p-registro .rg-rate .muted { font-size: 10px; }
+#p-registro .rg-rate .rg-time b { font-size: 10px; font-weight: 600; color: var(--txt); text-shadow: none; }
+#p-registro .rg-grid b { font-size: 12px; white-space: nowrap; }
+#p-registro .rg-grid small { font-size: 9px; }
