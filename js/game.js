@@ -122,7 +122,7 @@ const Stats = {
   },
   // cura: 200 ou 15% da vida máxima, o que for maior
   healAmt() { return Math.max(HP_UNIT, Math.round(this.maxHp() * .15)); },
-  dmg() { return Math.floor((6 + this.attr('for') * 2 + Math.floor(S.level * 0.8) + Gear.sum('dmg')) * (S.items.ambar ? 1.1 : 1) * (1 + Rings.dmgBonus()) * Transform.mult()); },
+  dmg() { return Math.floor((6 + this.attr('for') * 2 + Math.floor(S.level * 0.8) + Gear.sum('dmg')) * (S.items.ambar ? 1.1 : 1) * (1 + Rings.dmgBonus()) * Transform.mult() * (typeof Skills !== 'undefined' ? Skills.dmgMult() : 1)); },
   crit() { return Math.min(.75, this.attr('pre') * .01 + (S.items.ferrao ? .05 : 0) + Gear.sum('crit') / 100); },
   block() { return Math.min(.5, Gear.sum('block') / 100); },
   healTime() { return Math.round(50 * (1 - Math.min(.6, this.attr('esp') * .02 + Gear.sum('heal') / 100))); },
@@ -1311,7 +1311,7 @@ const Game = {
   hitEnemy(e, o = {}) {
     const p = this.player;
     const base = Stats.dmg();
-    const crit = Math.random() < Stats.crit();
+    const crit = Math.random() < Stats.crit() + (o.critAdd || 0); // critAdd: Chuva de Flechas
     const mult = o.mult !== undefined ? o.mult : (p.meleeMult || 1);
     const dmg = Math.max(1, Math.round((base + Math.floor(Math.random() * 3) - 1) * mult)) * (crit ? 2 : 1);
     const dir = o.dir !== undefined ? o.dir : p.atkDir === 'fwd' ? p.facing : Math.sign(e.cx - p.cx) || p.facing;
@@ -1352,6 +1352,7 @@ const Game = {
     p.state = 'normal';
     if (this.arena && !this.arena.over) dmg *= arenaDiff().dmg;
     dmg = Math.round(dmg * HP_UNIT * this.dmgScale()); // 1, 2, 3 "máscaras" em vida, crescendo com o nível da área
+    if (typeof Skills !== 'undefined') dmg = Math.round(dmg * (1 - Skills.defense())); // Corte Giratório: defesa
     p.hp = Math.max(0, p.hp - dmg); FX.num(p.cx, p.y - 10, '-' + fmt(dmg), '#ff4a4a'); p.inv = 75; p.kbT = 14; p.dashT = 0; p.healT = 0;
     if (this.arena && !this.arena.over) this.arena.hurt = (this.arena.hurt || 0) + dmg;
     p.vx = (p.cx < srcX ? -1 : 1) * 2.6; p.vy = -3.2;
@@ -1454,7 +1455,7 @@ const Game = {
     if (this.arena && !this.arena.over && this.boss && this.boss.state !== 'sleep' && this.boss.state !== 'roar') this.arena.fightT = (this.arena.fightT || 0) + 1;
     if (!this.arena && HUNTS.includes(World.id) && S.daily && this.player.state === 'normal') { S.daily.huntT = (S.daily.huntT || 0) + 1; if (S.daily.huntT % 3600 === 0) Quests.prog('hunt'); }
     if (this.frame % 90 === 45 && this.mode === 'play') this.checkAdvance();
-    if (this.mode === 'play') { potionAuto(); if (this.frame % 30 === 0) potionAutoBuy(); }
+    if (this.mode === 'play') { potionAuto(); if (this.frame % 30 === 0) potionAutoBuy(); if (typeof Skills !== 'undefined') Skills.update(); }
 
     if (this.fade.phase) {
       if (this.fade.phase === 'out') { this.fade.a += .09; if (this.fade.a >= 1) { this.fade.a = 1; this.fade.cb && this.fade.cb(); this.fade.phase = 'in'; } }

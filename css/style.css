@@ -1031,3 +1031,58 @@ body.framed #p-auto, body.framed #p-registro, body.framed #p-perfil { width: max
 /* aviso de atualização dentro da tela do jogo, no alto e no meio: o nome da área desce para baixo dele */
 body.has-upd #area-pill { top: calc(var(--gy, 0px) + 62px) !important; }
 body.has-upd #toasts { top: calc(var(--gy, 0px) + 98px) !important; }
+/* ---------- barra de habilidades (js/skills.js): embaixo, no centro da tela do jogo ---------- */
+#skillbar { position: absolute; z-index: 12; left: calc(var(--gx, 0px) + var(--gw, 100vw) / 2); top: calc(var(--gy, 0px) + var(--gh, 100vh) - 6px);
+  transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+#skillbar > * { pointer-events: auto; }
+#skillbar .sb-box { display: flex; gap: 3px; padding: 6px 7px 5px; border-radius: 7px;
+  background: linear-gradient(#1b1712, #0d0b09); border: 2px solid #c9a24a;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #4a3a1c, inset 0 0 0 3px #0d0b09, inset 0 0 0 4px #8a6a2a, 0 4px 14px #000b; }
+#skillbar .sb-col { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 50px; }
+#skillbar .sb-slot { position: relative; width: 44px; height: 44px; border-radius: 3px; cursor: default;
+  background: radial-gradient(circle at 50% 50%, #6a2fa0aa 0%, #3a1a5a66 38%, #120c18 72%);
+  border: 2px solid #d4aa3a;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #3a2a10, inset 0 0 0 2px #e8c86a55, inset 0 2px 0 2px #ffffff22, inset 0 -5px 6px #0009; }
+#skillbar [data-k="q"] .sb-slot { cursor: pointer; }
+#skillbar .sb-slot img { position: absolute; inset: 5px; width: 30px; height: 30px; margin: auto; }
+#skillbar .sb-slot img.px { image-rendering: pixelated; width: 26px; height: 26px; inset: 0; }
+#skillbar .sb-slot img.art { width: 36px; height: 36px; inset: 0; }
+#skillbar .sb-slot .dm { position: absolute; width: 5px; height: 5px; background: #ffd86a; border: 1px solid #5a3e10; transform: rotate(45deg); z-index: 2; }
+#skillbar .sb-slot .dm.tl { left: -4px; top: -4px; } #skillbar .sb-slot .dm.tr { right: -4px; top: -4px; }
+#skillbar .sb-slot .dm.bl { left: -4px; bottom: -4px; } #skillbar .sb-slot .dm.br { right: -4px; bottom: -4px; }
+/* recarga: slot escurecido e número pequeno com uma casa decimal */
+#skillbar .sb-slot::after { content: ''; position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .15s; border-radius: 2px; }
+#skillbar .sb-slot.cd::after { opacity: .62; }
+#skillbar .sb-slot.low img { filter: grayscale(.6) brightness(.7); }
+#skillbar .sb-cd { position: absolute; left: 3px; bottom: 1px; z-index: 3; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
+#skillbar .sb-slot.fire { animation: sbFire .35s ease-out; }
+@keyframes sbFire { 0% { box-shadow: 0 0 0 1px #000, 0 0 18px #ffe08a; } 100% { box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #3a2a10; } }
+/* E: travado com cadeado, escurecido */
+#skillbar .sb-slot.locked { background: radial-gradient(circle, #2a2430 0%, #0e0c10 75%); }
+#skillbar .sb-slot.locked img { filter: grayscale(1) brightness(1.5); opacity: .8; }
+#skillbar .sb-slot.locked::after { opacity: .35; }
+/* Passiva: anel equipado, com o brilho na cor da raridade */
+#skillbar [data-k="p"] .sb-slot { background: radial-gradient(circle, color-mix(in srgb, var(--rc, #6b5530) 45%, transparent) 0%, #3a1a5a44 40%, #120c18 72%); }
+#skillbar [data-k="p"] .sb-slot.empty img { opacity: .3; filter: grayscale(1); }
+#skillbar .sb-key { min-width: 26px; padding: 1px 7px; border-radius: 8px; text-align: center; font-size: 10px; font-weight: 700; line-height: 14px;
+  color: #f2ead8; background: #0c0a08; border: 1px solid #6b5530; box-shadow: inset 0 1px 0 #ffffff14; white-space: nowrap; }
+/* botão de esconder: só a seta (chevron) dourada */
+#skillbar .sb-hide { width: 34px; height: 20px; padding: 0; border-radius: 10px; border: 2px solid #c9a24a; background: #120e0a; cursor: pointer; display: grid; place-items: center; box-shadow: 0 0 0 1px #000, 0 2px 6px #000a; }
+#skillbar .sb-hide:hover { border-color: #f0c860; }
+#skillbar .sb-hide svg { width: 14px; height: 9px; fill: none; stroke: #e8b84a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+#skillbar.off .sb-box { display: none; }
+#skillbar.off .sb-hide svg { transform: rotate(180deg); }
+/* descrição (tooltip): card escuro com borda dourada, logo acima da barra, alinhado com o slot */
+#skillbar .sb-tip { display: none; position: absolute; bottom: calc(100% + 8px); width: 300px; padding: 10px 12px 12px; border-radius: 9px; pointer-events: none;
+  background: #111726f5; border: 2px solid #d4aa3a; box-shadow: 0 0 0 1px #000, 0 8px 24px #000c; color: #d8dce6; font-size: 12px; text-align: left; }
+#skillbar .sb-tip.on { display: block; }
+#skillbar .sb-tip::after { content: ''; position: absolute; left: calc(var(--ax, 40px) - 6px); bottom: -8px; border: 6px solid transparent; border-top-color: #d4aa3a; border-bottom: 0; }
+#skillbar .tt-head { display: flex; align-items: center; gap: 10px; padding: 7px 9px; margin-bottom: 8px; border-radius: 6px; background: #1c2436; }
+#skillbar .tt-head img { width: 36px; height: 36px; flex: none; }
+#skillbar .tt-head img.px { image-rendering: pixelated; width: 30px; height: 30px; }
+#skillbar .tt-head img.lock { filter: grayscale(1) brightness(1.5); }
+#skillbar .tt-head h4 { margin: 0; font-size: 17px; font-weight: 700; color: #fff; line-height: 1.15; }
+#skillbar .tt-head small { display: block; margin-top: 1px; font-size: 10px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #6fdc7a; }
+#skillbar .tl { padding: 3px 2px; line-height: 1.3; }
+#skillbar .tl b { display: block; color: #f0b840; font-size: 13px; }
+#skillbar .tl span { color: #cfd4de; }

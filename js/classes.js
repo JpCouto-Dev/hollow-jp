@@ -217,7 +217,7 @@ class Shot {
     this.dead = true;
     const dir = Math.sign(this.vx) || Game.player.facing;
     if (this.kind === 'arrow') {
-      if (e) Game.hitEnemy(e, { mult: ARROW_MULT, dir, ranged: true, angle: Math.atan2(this.vy, this.vx) });
+      if (e) Game.hitEnemy(e, { mult: this.mult || ARROW_MULT, critAdd: this.critAdd || 0, dir, ranged: true, angle: Math.atan2(this.vy, this.vx) });
       else FX.burst(this.x, this.y, 4, Rings.equipped() ? ['#8a6a48', '#c8b090'] : ['#7ec8ff', '#dff4ff'], { speed: 1.2, life: 12, glow: !Rings.equipped() });
       return;
     }
