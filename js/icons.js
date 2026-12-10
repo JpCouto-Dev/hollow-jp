@@ -66,6 +66,12 @@ const Icons = {
     leaf: ['.........GG.', '.......GGLG.', '.....GGLLGG.', '....GLLGGG..', '...GLGGGG...', '..GLGGgG....', '..GGGgG.....', '.GGgGG......', '.gGG........', 'g...........'],
     moon: ['....YYYY....', '..YYYO......', '.YYYO.......', '.YYO........', 'YYYO........', 'YYYO........', 'YYYO........', '.YYYO.......', '.YYYYO......', '..YYYYYOO...', '....YYYY....'],
     ghost: ['...EEEE...', '..EEEEEE..', '.EEEEEEEE.', '.EaEEEaEE.', '.EaEEEaEE.', '.EEEEEEEE.', '.EEEEEEEE.', '.EEEEEEEE.', '.EeEEeEEe.', '.e..e..e..'],
+    // inventário
+    boot: ['....bBBb....', '....bBBb....', '....bBBb....', '....bBBb....', '....bBBb....', '....bBBbb...', '...bBBBBBb..', '..bBBBBBBBb.', '..bBBBBBBBBb', '..bbbbbbbbbb', '..aaaaaaaaaa'],
+    crystal: ['.....CW.....', '....CWCc....', '...CWCCCc...', '..CWCCCCcc..', '..CCCCCCcc..', '..cCCCCCcc..', '...cCCCcc...', '....cCcc....', '.....cc.....'],
+    chest: ['..bbbbbbbb..', '.bBBBBBBBBb.', '.bBOOOOOOBb.', '.bbbbYYbbbb.', '.bBBBYoBBBb.', '.bBBBBBBBBb.', '.bBOOOOOOBb.', '.bbbbbbbbbb.'],
+    quiver: ['.......s.W..', '......s.W.s.', '.....sWs.s..', '....bBbs....', '...bBBb.....', '..bBBb......', '.bBOBb......', '.bBBb.......', 'bBOb........', 'bBb.........', 'bb..........'],
+    star: ['.....YY.....', '.....YY.....', '....YYYY....', 'YYYYYWYYYYYY', '.YYYYYYYYYY.', '..YYYYYYYY..', '..YYYYOYYY..', '.YYYO..OYYY.', '.YYO....OYY.', '.YO......OY.'],
   },
   // emoji → ícone (variações com e sem o seletor ️)
   MAP: {

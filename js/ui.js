@@ -22,7 +22,7 @@ const controlsHTML = () => `
   <div>${keyKbd('map')} ${keyKbd('bag')} ${keyKbd('pause')}</div><span>Mapa · Mochila · Pausa</span>
   <div class="ctl-tip">Troque as teclas em <b>Menu › Controles</b></div>`;
 
-const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis'];
+const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis', 'p-inv'];
 
 // ---------- poções da Loja (ainda sem efeito; só aparecem na lista) ----------
 const POTIONS = [
@@ -177,6 +177,10 @@ const UI = {
       if (!this.sure('del_' + sl.id, `Apagar ${sl.name} de vez? Não dá para desfazer.`)) return;
       Slots.remove(sl.id); Sfx.play('ui'); this.toast(`${sl.name} foi apagado`, 'info'); this.showTitle();
     });
+    // exportar / importar saves: copia de segurança em arquivo (o jogo só guarda no navegador)
+    $('t-exp').addEventListener('click', () => this.exportSaves());
+    $('t-imp').addEventListener('click', () => $('t-imp-file').click());
+    $('t-imp-file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) this.importSaves(f); });
     // Perfil: limites das poções no AUTO
     const potOpts = '<option value="0">Desligado</option>' + [10, 20, 30, 40, 50, 60, 70, 80, 90].map(v => `<option value="${v}">${v}%</option>`).join('');
     $('pa-vida').innerHTML = potOpts; $('pa-ess').innerHTML = potOpts;
@@ -246,6 +250,9 @@ const UI = {
     });
     $('autoadvance').addEventListener('change', e => { S.autoAdvance = e.target.checked; if (S.autoAdvance) S.huntPinned = false; writeSave(); this.full = true; e.target.blur(); });
 
+    // Inventário (substitui a Mochila e a lista do painel Equipamento, que fica escondido)
+    $('p-equip').classList.add('hidden'); $('p-aneis').classList.add('hidden'); // a invocação de anéis também foi para o Inventário
+    Inv.init();
     // botões nunca ficam com foco (senão Espaço/Enter os acionaria)
     document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); }, true);
     document.addEventListener('mouseup', () => { if (document.activeElement && document.activeElement.tagName === 'BUTTON') document.activeElement.blur(); });
@@ -407,7 +414,7 @@ const UI = {
     $('rg-dmg').textContent = fmt(Session.damage);
     if (World.room) $('rg-area').textContent = World.room.name.replace('Arena · ', '').toUpperCase();
 
-    this.renderBag();
+    Inv.render();
     this.renderBestiary();
     this.renderMap();
     if (this.full || this.tick % 30 === 0) {
@@ -418,7 +425,6 @@ const UI = {
       this.renderRings();
       this.renderStatus();
       this.renderQuests();
-      this.renderGear();
       this.full = false;
     }
   },
@@ -631,7 +637,7 @@ const UI = {
     if (last.length) html += `<div class="ring-sec">Última invocação</div><div class="ring-pull">${last.map(r => `<span class="pull r${r.r}" style="--rc:${RING_RARITIES[r.r].color}" title="${Rings.name(r)} · ${RING_RARITIES[r.r].name}">💍<i>${RING_ELEMENTS[r.el].icon}</i></span>`).join('')}</div>`;
     html += `<div class="ring-sec">Equipado</div>${eq ? this.ringCard(eq, true) : '<div class="hint">Nenhum anel equipado. Invoque um anel com Fragmentos Dourados.</div>'}`;
     const rest = RG.list.filter(r => r !== eq).sort((a, b) => b.r - a.r || a.el.localeCompare(b.el));
-    html += `<div class="ring-sec">Bolsa de anéis (${RG.list.length}/${RING_MAX})${rest.some(r => r.r === 0) ? ' <button class="sbtn" data-rscrapall>Desfazer todos os Normais</button>' : ''}</div>`;
+    html += `<div class="ring-sec">Bolsa de anéis (${RG.list.length})${rest.some(r => r.r === 0) ? ' <button class="sbtn" data-rscrapall>Desfazer todos os Normais</button>' : ''}</div>`;
     html += rest.length ? rest.map(r => this.ringCard(r, false, RG.last.includes(r.id))).join('') : '<div class="hint">Vazia.</div>';
     if (this._rings !== html) { this._rings = html; $('ring-list').innerHTML = html; }
   },
@@ -803,6 +809,36 @@ const UI = {
   },
   // confirmação sem janela do navegador (algumas páginas bloqueiam confirm):
   // o primeiro clique avisa, o segundo em até 4s confirma
+  // todas as chaves do jogo (personagens, saves, painéis, teclas, som) num arquivo .json
+  exportSaves() {
+    if (Game.mode !== 'title') writeSave();
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('musgo_')) data[k] = localStorage.getItem(k); }
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const name = `hollow-jp-saves-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
+    const blob = new Blob([JSON.stringify({ game: 'hollow-jp', when: d.toISOString(), data }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    this.toast(`Saves exportados (${Slots.list.length} personagens)`, 'info');
+  },
+  importSaves(file) {
+    const r = new FileReader();
+    r.onload = () => {
+      let o = null; try { o = JSON.parse(r.result); } catch (e) { }
+      const data = o && o.game === 'hollow-jp' && o.data;
+      let list = null; try { list = JSON.parse(data && data.musgo_slots); } catch (e) { }
+      if (!data || !Array.isArray(list)) return this.toast('Esse arquivo não é um save do Hollow JP', 'warn');
+      const names = list.map(x => x && x.name).filter(Boolean).join(', ') || 'nenhum';
+      if (!confirm(`Importar ${list.length} personagens (${names})?
+
+Os ${Slots.list.length} personagens que estão agora neste navegador serão trocados pelos do arquivo.`)) return;
+      window.writeSave = () => { }; // não grava o jogo atual por cima antes de recarregar
+      for (const k of Object.keys(localStorage)) if (k.startsWith('musgo_')) localStorage.removeItem(k);
+      for (const k in data) if (k.startsWith('musgo_') && typeof data[k] === 'string') localStorage.setItem(k, data[k]);
+      location.reload();
+    };
+    r.readAsText(file);
+  },
   sure(key, msg) {
     const now = performance.now();
     if (this._sure && this._sure.key === key && now - this._sure.t < 4000) { this._sure = null; return true; }
@@ -845,7 +881,7 @@ const UI = {
     $('pause-controls').innerHTML = controlsHTML();
     const hint = document.querySelector('#dialog .dlg-hint'); if (hint) hint.textContent = Input.keyText('up') + ' / ' + Input.keyText('jump') + ' / Enter para fechar';
     // dica das teclas nos botões da barra
-    const tip = { 'p-equip': ['gear', 'Equipamento'], 'p-tarefas': ['quests', 'Tarefas diárias e desafios'], 'p-status': ['status', 'Status'], 'p-mochila': ['bag', 'Mochila'], 'p-mapa': ['map', 'Mapa'] };
+    const tip = { 'p-equip': ['gear', 'Equipamento'], 'p-tarefas': ['quests', 'Tarefas diárias e desafios'], 'p-status': ['status', 'Status'], 'p-inv': ['bag', 'Inventário'], 'p-mapa': ['map', 'Mapa'] };
     for (const [p, [a, n]] of Object.entries(tip)) { const b = document.querySelector('#navbar [data-panel="' + p + '"]'); if (b) b.title = n + ' (' + Input.keyText(a) + ')'; }
     const menu = document.querySelector('#navbar [data-action="menu"]'); if (menu) menu.title = 'Menu (' + Input.keyText('pause') + ')';
     if ($('tb-menu')) $('tb-menu').title = 'Menu (' + Input.keyText('pause') + ')';

@@ -4,10 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hollow JP · v0.2 idle</title>
-  <link rel="stylesheet" href="css/style.css?v=26">
+  <link rel="stylesheet" href="css/style.css?v=35">
   <link rel="stylesheet" href="css/skin.css?v=2">
 </head>
 <body>
+  <!-- entrada do jogo: vídeo de carregamento + os 4 heróis correndo (js/intro.js) -->
+  <div id="intro">
+    <div class="intro-box">
+      <video id="intro-v" src="video/entrada.mp4?v=1" muted autoplay playsinline preload="auto"></video>
+      <canvas id="intro-c"></canvas>
+    </div>
+    <div class="intro-skip">Clique para pular</div>
+  </div>
   <div id="app">
     <!-- barra de título estilo cliente -->
     <header id="titlebar">
@@ -41,13 +49,11 @@
         </div>
         <button class="nav-btn" data-panel="p-hunts" title="Áreas de caça"><i>🌲</i><span>Hunts</span></button>
         <button class="nav-btn" data-panel="p-bosses" title="Chefes semanais"><i>💀</i><span>Bosses</span></button>
-        <button class="nav-btn" data-panel="p-aneis" title="Anéis: invocar com Fragmentos Dourados"><i>💍</i><span>Anéis</span></button>
         <button class="nav-btn" data-panel="p-loja" title="Loja: flechas e cargas de magia"><i>🛒</i><span>Loja</span></button>
         <button class="nav-btn" data-panel="p-forja" title="Forja: melhorar equipamentos"><i>⚒️</i><span>Forja</span></button>
-        <button class="nav-btn" data-panel="p-equip" title="Equipamento (E)"><i>⚔️</i><span>Equip.</span><em id="nav-gear-count" class="badge">0</em></button>
         <button class="nav-btn" data-panel="p-tarefas" title="Tarefas diárias e desafios (L)"><i>📜</i><span>Tarefas</span><em id="nav-quest-count" class="badge attr">0</em></button>
         <button class="nav-btn" data-panel="p-status" title="Status (U)"><i>📈</i><span>Status</span><em id="nav-attr-count" class="badge attr">0</em></button>
-        <button class="nav-btn" data-panel="p-mochila" title="Mochila (I)"><i>🎒</i><span>Mochila</span><em id="nav-bag-count" class="badge">0</em></button>
+        <button class="nav-btn" data-panel="p-inv" title="Inventário (I)"><i>🎒</i><span>Inventário</span><em id="nav-bag-count" class="badge">0</em></button>
         <button class="nav-btn" data-panel="p-mapa" title="Mapa (M)"><i>🗺️</i><span>Mapa</span></button>
         <button class="nav-btn" data-panel="p-registro" title="Registro"><i>📊</i><span>Analyzer</span></button>
         <button class="nav-btn" data-panel="p-bestiario" title="Bestiário"><i>📖</i><span>Bestiário</span></button>
@@ -117,13 +123,32 @@
         </div>
       </section>
 
-      <!-- MOCHILA -->
-      <section class="panel" id="p-mochila" data-pos="right:10px;bottom:10px">
-        <div class="ph"><span class="pico">🎒</span><div class="ptitle">Mochila · <span id="bag-count">0</span></div>
+      <!-- INVENTÁRIO (substitui a Mochila; js/inventory.js) -->
+      <section class="panel inv" id="p-inv" data-pos="left:50%;top:40px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">🎒</span><div class="ptitle">Inventário</div><span id="inv-sub" class="inv-sub"></span>
           <div class="pbtns"><button data-act="lock">🔓</button><button data-act="min">▭</button><button data-act="close">✕</button></div></div>
         <div class="pb">
-          <div class="bag-top" id="bag-abilities"></div>
-          <div class="bag-grid" id="bag-grid"></div>
+          <div class="inv-top">
+            <div id="inv-tabs" class="inv-tabs"></div>
+            <label class="inv-search"><span id="inv-lens"></span><input id="inv-q" type="text" placeholder="Buscar..." autocomplete="off" spellcheck="false"></label>
+            <select id="inv-sort" class="inv-sort"></select>
+          </div>
+          <div class="inv-main">
+            <div class="inv-left">
+              <div class="inv-lh">🎒 <span>Mochila Unificada</span><button id="inv-multi" class="inv-multi" data-imulti title="Marcar vários itens para vender ou descartar de uma vez">Selecionar</button><small id="inv-count"></small></div>
+              <div id="inv-eq" class="inv-eq"></div>
+              <div id="inv-opts" class="inv-opts hidden">
+                <label class="check"><input type="checkbox" id="inv-autoequip"> Equipar sozinho o melhor</label>
+                <label class="check">Vender sozinho: <select id="inv-autosell"><option value="-1">nada</option><option value="0">Comuns</option><option value="1">até Raras</option><option value="2">até Super Raras</option></select></label>
+              </div>
+              <div id="inv-grid" class="inv-grid"></div>
+              <div id="inv-pager" class="inv-pager"></div>
+              <div class="inv-pfoot"><div class="inv-ptrack"><div id="inv-prog"></div></div><span id="inv-plabel"></span></div>
+            </div>
+            <div id="inv-detail" class="inv-right"></div>
+          </div>
+          <div id="inv-loot" class="inv-loot hidden"></div>
+          <div id="inv-bar" class="inv-bar"></div>
         </div>
       </section>
 
@@ -247,6 +272,8 @@
               <button class="mbtn gold" id="t-continue">Continuar</button>
               <button class="mbtn" id="t-new">Novo personagem</button>
               <div class="t-row"><button class="mbtn" id="t-ren">Renomear</button><button class="mbtn danger" id="t-del">Apagar</button></div>
+              <div class="t-row"><button class="mbtn" id="t-exp" title="Baixa um arquivo com todos os personagens">Exportar saves</button><button class="mbtn" id="t-imp" title="Carrega os personagens de um arquivo exportado">Importar saves</button></div>
+              <input type="file" id="t-imp-file" accept=".json,application/json" hidden>
             </div>
           </div>
           <!-- criar personagem: nome + classe -->
@@ -268,7 +295,7 @@
   <script src="js/input.js?v=14"></script>
   <script src="js/classes.js?v=22"></script>
   <script src="js/rooms.js?v=14"></script>
-  <script src="js/gear.js?v=13"></script>
+  <script src="js/gear.js?v=15"></script>
   <script src="js/art.js?v=40"></script>
   <script src="js/scenery.js?v=3"></script>
   <script src="js/ambience.js?v=3"></script>
@@ -279,19 +306,22 @@
   <script src="js/hero-anim.js?v=17"></script>
   <script src="js/hero.js?v=22"></script>
   <script src="js/hero-sheet.js?v=19"></script>
-  <script src="js/ui.js?v=32"></script>
-  <script src="js/game.js?v=80"></script>
+  <script src="js/ui.js?v=35"></script>
+  <script src="js/game.js?v=81"></script>
+  <script src="js/intro.js?v=4"></script>
   <script src="js/bosses.js?v=10"></script>
   <script src="js/quests.js?v=11"></script>
-  <script src="js/rings.js?v=11"></script>
+  <script src="js/rings.js?v=12"></script>
   <script src="js/powers.js?v=6"></script>
   <script src="js/souls.js?v=1"></script>
   <script src="js/vfx.js?v=1"></script>
   <script src="js/auras.js?v=15"></script>
   <script src="js/bot.js?v=24"></script>
   <script src="js/impact.js?v=5"></script>
-  <script src="js/icons.js?v=3"></script>
+  <script src="js/icons.js?v=4"></script>
   <script src="js/mobile.js?v=4"></script>
   <script src="js/admin.js?v=1"></script>
+  <script src="js/inventory.js?v=5"></script>
+  <script src="js/loot.js?v=7"></script>
 </body>
 </html>

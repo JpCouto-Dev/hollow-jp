@@ -37,7 +37,7 @@ const GEAR_SLOTS = {
 const GEAR_MATERIALS = ['de Musgo', 'de Raiz', 'de Casco', 'de Pedra', 'de Seiva', 'dos Ventos', 'Celeste', 'de Cristal', 'do Pântano', 'de Âmbar', 'da Cidadela', 'do Vazio', 'do Vazio'];
 const LEGEND_TITLES = ['do Andarilho', 'do Rei Esquecido', 'da Última Luz', 'do Musgo Eterno', 'das Mil Asas'];
 
-const GEAR_BAG_MAX = 40;
+const GEAR_BAG_MAX = Infinity; // Inventário sem limite (pedido do usuário)
 const GEAR_DROP_CHANCE = 1 / 120; // por inimigo comum derrotado
 
 const Gear = {
@@ -124,7 +124,9 @@ const Gear = {
     // vende sozinho as raridades baixas (se não for melhor que o equipado)
     const better = this.score(it) > this.score(g.equip[it.slot]);
     if (g.autoEquip && better) { this.equip(it, true); this.announce(it, src, 'equipado'); return; }
-    if (it.r <= g.autoSell && !better) { gainFrags(this.sellValue(it), true); return; }
+    // Loot automático ligado (Inventário): o filtro decide entre guardar e vender; senão, a venda sozinha antiga
+    if (typeof Loot !== 'undefined' && Loot.on()) { if (Loot.filter(it)) return; }
+    else if (it.r <= g.autoSell && !better) { gainFrags(this.sellValue(it), true); return; }
     if (g.bag.length >= GEAR_BAG_MAX) {
       // mochila cheia: vende o pior entre o novo e os guardados
       let worst = it, ws = this.score(it) + it.r * 1000;

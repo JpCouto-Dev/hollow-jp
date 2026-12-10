@@ -1779,10 +1779,10 @@ function step() {
   }
   if (Input.realHit('pause')) { UI.togglePause(true); return; }
   if (Input.realHit('map')) UI.togglePanel('p-mapa');
-  if (Input.realHit('bag')) UI.togglePanel('p-mochila');
+  if (Input.realHit('bag')) Inv.open();
   if (Input.realHit('status')) UI.togglePanel('p-status');
   if (Input.realHit('quests')) UI.togglePanel('p-tarefas');
-  if (Input.realHit('gear')) UI.togglePanel('p-equip');
+  if (Input.realHit('gear')) Inv.open('equip');
   if (Input.realHit('auto')) UI.toggleAuto();
   Game.update();
 }

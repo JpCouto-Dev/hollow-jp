@@ -17,7 +17,7 @@ const RING_ELEMENTS = {
   eletrico: { name: 'Elétrico', icon: '⚡', adj: 'Voltaico', legend: 'Olho da Tempestade', colors: ['#fff36a', '#8af0ff', '#ffffff'] },
   sombrio: { name: 'Sombrio', icon: '🌑', adj: 'Sombrio', legend: 'Selo do Vazio', colors: ['#8a4aff', '#2a0a4a', '#e0b0ff'] },
 };
-const RING_COST = 5, RING_COST10 = 45, RING_MAX = 60;
+const RING_COST = 5, RING_COST10 = 45, RING_MAX = Infinity; // Inventário sem limite (pedido do usuário)
 
 const Rings = {
   ensure() {
