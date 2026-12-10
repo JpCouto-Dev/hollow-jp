@@ -32,7 +32,7 @@ const controlsHTML = () => `
   <div>${keyKbd('map')} ${keyKbd('bag')} ${keyKbd('pause')}</div><span>Mapa · Mochila · Pausa</span>
   <div class="ctl-tip">Troque as teclas em <b>Menu › Controles</b></div>`;
 
-const DEFAULT_HIDDEN = ['p-auto', 'p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis', 'p-inv'];
+const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis', 'p-inv'];
 
 // ---------- poções da Loja (ainda sem efeito; só aparecem na lista) ----------
 const POTIONS = [
@@ -314,6 +314,9 @@ const UI = {
     }));
   },
   applyLayout(p) {
+    // 2026-12-10: Automação fixa à direita (aberta) e Analyzer embaixo do Perfil, à esquerda;
+    // posição antiga guardada desses dois é descartada uma vez
+    if ((p.id === 'p-auto' || p.id === 'p-registro') && !(this.layout[p.id] || {}).col2) this.layout[p.id] = { col2: 1 };
     const L = this.layout[p.id] || {};
     p.style.cssText = L.pos || p.dataset.pos;
     // o Mapa não fica mais aberto como painel: sempre começa fechado (abre por Tab, M ou o botão da barra)

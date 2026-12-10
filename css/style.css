@@ -956,3 +956,22 @@ body.framed #p-registro .ptimer { white-space: nowrap; font-size: 11px; }
 .au-pot img { width: 42px; height: auto; image-rendering: pixelated; }
 .au-pot b { font-size: 17px; color: #ffd060; text-shadow: 0 1px 2px #000; }
 .au-buy { margin-top: 0; }
+/* Automação na coluna da direita, na largura do Perfil; mais compacta na moldura */
+body.framed #p-auto, body.framed #p-registro { width: calc(var(--side) - 20px); min-width: 0; }
+body.framed #p-auto .pb { gap: 6px; padding: 6px; }
+body.framed .au-row, body.framed .au-ret { padding: 6px 8px; }
+body.framed .au-row { display: grid; grid-template-columns: 1fr 74px; grid-template-areas: "top top" "sub pot" "sl pot"; column-gap: 8px; align-items: center; }
+body.framed .au-row .au-top { grid-area: top; }
+body.framed .au-row .au-sub { grid-area: sub; margin: 0; }
+body.framed .au-row .au-sl { grid-area: sl; }
+body.framed .au-row .au-pot { grid-area: pot; width: auto; margin: 0; padding: 3px 0 2px; }
+body.framed .au-pot img { width: 26px; }
+body.framed .au-pot b { font-size: 13px; }
+body.framed .au-top b { font-size: 14px; }
+body.framed .au-row { grid-template-columns: minmax(0, 1fr) 62px; }
+body.framed .au-sl { min-width: 0; gap: 6px; }
+body.framed .au-sl input { min-width: 0; width: 100%; }
+body.framed .au-sl b { width: 34px; font-size: 12.5px; }
+body.framed .au-tog { padding: 2px 8px; font-size: 11px; }
+body.framed #p-auto .pa-buy { white-space: normal; font-size: 11px; }
+body.framed .au-ret .au-top b { font-size: 12.5px; }
