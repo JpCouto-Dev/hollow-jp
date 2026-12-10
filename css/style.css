@@ -979,10 +979,12 @@ body.framed .au-ret .au-top b { font-size: 12.5px; }
 .panel .rz { position: absolute; right: 1px; bottom: 1px; width: 16px; height: 16px; cursor: nwse-resize; z-index: 5; touch-action: none; border-radius: 0 0 8px 0;
   background: linear-gradient(135deg, transparent 0 50%, #8a6a32 50% 58%, transparent 58% 68%, #8a6a32 68% 76%, transparent 76% 86%, #8a6a32 86% 94%, transparent 94%); opacity: .55; transition: opacity .15s; }
 .panel:hover .rz, .panel.dragging .rz { opacity: 1; }
-.panel.min .rz, .panel.locked .rz { display: none; }
+.panel.min .rz { display: none; }
 #game-rz { display: none; position: absolute; z-index: 14; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none;
   left: calc(var(--gx) + var(--gw) - 20px); top: calc(var(--gy) + var(--gh) - 20px); border-radius: 0 0 6px 0; opacity: .5; transition: opacity .15s;
   background: linear-gradient(135deg, transparent 0 50%, #d4aa3a 50% 57%, transparent 57% 67%, #d4aa3a 67% 74%, transparent 74% 84%, #d4aa3a 84% 91%, transparent 91%); }
 #game-rz:hover { opacity: 1; }
 body.framed #game-rz { display: block; }
 body.framed #p-auto, body.framed #p-registro, body.framed #p-perfil { width: max(250px, calc(var(--side) - 20px)); }
+/* cantinho de redimensionar mais fácil de ver e de pegar */
+.panel .rz { width: 20px; height: 20px; opacity: .8; }
