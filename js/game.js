@@ -283,6 +283,22 @@ const World = {
       for (let y = yd - 1; y >= 0 && this.grid[y][x0 - 1] === '#' && this.grid[y][x1 + 1] === '#'; y--) top = y;
       if (top >= 0) for (let x = x0; x <= x1; x++) this.lids.set(top * this.w + x, d);
     }
+    // fosso de espinhos: tampa invisível na altura do chão que só os bichos pisam, para não caírem
+    // lá dentro (pulo curto, empurrão de golpe ou investida). Pedido do usuário em 2026-12-10 (Abismo Verde)
+    this.mobLids = new Set();
+    const solid = (x, y) => this.isSolid(x, y);
+    for (const s of this.spikes) {
+      let top = -1;
+      for (let y = s.y - 1; y >= 0 && y >= s.y - 6 && !solid(s.x, y); y--) {
+        // fosso = nessa altura, andando para os lados pelo ar, bate em parede dos dois lados (até 6 blocos)
+        let l = s.x, r = s.x;
+        while (l > s.x - 6 && !solid(l - 1, y)) l--;
+        while (r < s.x + 6 && !solid(r + 1, y)) r++;
+        if (!solid(l - 1, y) || !solid(r + 1, y)) break;
+        top = y;
+      }
+      if (top >= 0) this.mobLids.add(top * this.w + s.x);
+    }
     const seed = Object.keys(ROOMS).indexOf(id) * 1000 + 7;
     if (def._tiles && Art.bgKey && def._tiles.k && (def._tiles.key || '') !== Art.bgKey(id)) def._tiles = null; // enfeites do Normal x Médio/Difícil
     if (!def._tiles) def._tiles = Art.buildTiles({ w: this.w, h: this.h, grid: this.grid, seed, id });
@@ -352,7 +368,7 @@ function moveBody(b) {
     const ty = Math.floor((b.y + b.h - .01) / T);
     for (let tx = x0; tx <= x1; tx++) {
       const oneway = !b.ghost && !b.dropping && World.isOneWay(tx, ty) && prevBottom <= ty * T + .01;
-      const lid = b === Game.player && World.pitLid(tx, ty) && prevBottom <= ty * T + .01;
+      const lid = (b === Game.player ? World.pitLid(tx, ty) : World.mobLids.has(ty * World.w + tx)) && prevBottom <= ty * T + .01;
       if (World.isSolid(tx, ty) || oneway || lid) { b.y = ty * T - b.h; b.vy = 0; b.onGround = true; break; }
     }
   } else if (b.vy < 0) {
@@ -590,6 +606,8 @@ class Enemy {
     const ax = dir > 0 ? this.x + this.w + 1 : this.x - 1;
     const tx = Math.floor(ax / T), ty = Math.floor((this.y + this.h + 2) / T), tyB = Math.floor((this.y + this.h - 2) / T);
     const tb = World.at(tx, tyB);
+    // em cima da tampa do fosso de espinhos (caiu ali por empurrão): pode andar sobre ela para sair
+    if (World.mobLids.has(ty * World.w + tx) && World.mobLids.has(ty * World.w + Math.floor(this.cx / T))) return false;
     return (!World.isSolid(tx, ty) && !World.isOneWay(tx, ty)) || tb === '^' || World.isDoor(tb);
   }
   // ---- IA melhorada (pedido do usuário em 2026-12-10) ----
@@ -622,6 +640,7 @@ class Enemy {
     for (let k = 1; k <= 3; k++) {
       const tx = tx0 + dir * k;
       if (World.isSolid(tx, by) || World.isSolid(tx, by - 1)) return false; // parede no caminho
+      if (World.mobLids.has(fy * World.w + tx)) return false; // fosso de espinhos: não tenta pular
       if (World.isSolid(tx, fy) || World.isOneWay(tx, fy)) return World.at(tx, by) !== '^' && !World.isDoor(World.at(tx, by));
     }
     return false;
@@ -705,10 +724,7 @@ class Crawler extends Enemy {
     if (this.kbT === 0 && !(this.aggro > 0)) {
       if (this.hitWall) this.dir *= -1;
       else if (this.onGround) {
-        const ax = this.dir > 0 ? this.x + this.w + 1 : this.x - 1;
-        const tx = Math.floor(ax / T), ty = Math.floor((this.y + this.h + 2) / T), tyB = Math.floor((this.y + this.h - 2) / T);
-        const tb = World.at(tx, tyB);
-        if ((!World.isSolid(tx, ty) && !World.isOneWay(tx, ty)) || tb === '^' || World.isDoor(tb)) this.dir *= -1;
+        if (this.blockedAhead(this.dir)) this.dir *= -1; // buraco, espinho ou porta à frente (mesma regra da IA)
       }
     }
   }
@@ -908,10 +924,7 @@ class Golem extends Enemy {
     if (this.kbT === 0 && !(this.aggro > 0)) {
       if (this.hitWall) this.dir *= -1;
       else if (this.onGround) {
-        const ax = this.dir > 0 ? this.x + this.w + 1 : this.x - 1;
-        const tx = Math.floor(ax / T), ty = Math.floor((this.y + this.h + 2) / T), tyB = Math.floor((this.y + this.h - 2) / T);
-        const tb = World.at(tx, tyB);
-        if ((!World.isSolid(tx, ty) && !World.isOneWay(tx, ty)) || tb === '^' || World.isDoor(tb)) this.dir *= -1;
+        if (this.blockedAhead(this.dir)) this.dir *= -1; // buraco, espinho ou porta à frente (mesma regra da IA)
       }
     }
   }
