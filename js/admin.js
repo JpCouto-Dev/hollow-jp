@@ -7,6 +7,9 @@
 
 const Admin = {
   local: ['localhost', '127.0.0.1'].includes(location.hostname),
+  // 2026-12-10 (pedido do usuário): por enquanto ADMIN liberado para todo mundo, também no link público,
+  // para os amigos testarem (nível, anéis, equipamentos...). Para voltar a ser só no local: ALL = false
+  ALL: true,
   el(id) { return document.getElementById(id); },
 
   build() {
@@ -104,4 +107,4 @@ const Admin = {
     this.done(`${Rings.name(r)} · ${RING_RARITIES[r.r].name}${eq ? ' equipado' : ''}`, RING_RARITIES[r.r].color);
   },
 };
-if (Admin.local) Admin.build();
+if (Admin.local || Admin.ALL) Admin.build();
