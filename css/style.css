@@ -1089,3 +1089,11 @@ body.has-upd #toasts { top: calc(var(--gy, 0px) + 98px) !important; }
 /* painel diminuído (scale < 1): as imagens em pixel são reduzidas com suavização para não perderem detalhe
    ("pixelated" só fica bom ampliando; reduzindo, ele pula pixels) */
 .panel.shrunk img, .panel.shrunk canvas, .panel.shrunk .pxi { image-rendering: auto !important; }
+/* Inventário mais enxuto (pedido do usuário em 2026-12-10): sem o espaço vazio embaixo das colunas
+   e com o Detalhe do Item mais estreito (a mochila continua do mesmo tamanho) */
+#p-inv { width: 800px; }
+.inv-main { height: 480px; grid-template-columns: 427px minmax(0, 1fr); }
+/* cabeçalho do Inventário numa linha só, na largura nova */
+.inv-tab { font-size: 12px; padding: 5px 7px; }
+.inv-search { flex: 1 1 0; min-width: 0; }
+.inv-sort { width: 150px; flex: none; }
