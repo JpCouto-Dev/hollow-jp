@@ -42,6 +42,113 @@ const SKILLS = {
 // reserva: só se alguma classe ficar sem arquivo de ícone (em 2026-12-10 as 4 já têm o seu em img/skills)
 const SKILL_ICON_FALLBACK = { andarilho: 'sword', mago: 'orb', sacerdote: 'spark', arqueiro: 'bow' };
 
+// ============================================================
+//  Efeito visual das skills Q (pedido do usuário em 2026-12-10): peças recortadas da prancha
+//  img/vfx/prancha-b.webp. Só desenho: dano, cura e recarga continuam como antes.
+//   - Corte Giratório (Andarilho): dois cortes de fogo girando em volta do herói + faísca em quem apanha
+//   - Explosão Arcana (Mago): círculo rúnico roxo no chão do alvo, depois a explosão roxa
+//   - Bênção da Luz (Sacerdote): círculo rúnico dourado nos pés + coluna de luz subindo
+//  O Arqueiro (Chuva de Flechas) não usa nada daqui.
+// ============================================================
+const SkillFX = {
+  ready: false, pc: {}, list: [],
+  BOX: {
+    cut1: [478, 184, 545, 262], cut2: [231, 189, 291, 246], star: [184, 341, 247, 377],
+    boom1: [234, 422, 300, 482], boom2: [737, 414, 834, 489], runeP: [653, 495, 713, 555],
+    runeB: [464, 495, 528, 555], pillar: [777, 494, 834, 555],
+  },
+  FIRE: [[120, 30, 0], [255, 110, 20], [255, 200, 90], [255, 255, 230]],
+  GOLD: [[140, 80, 10], [255, 190, 60], [255, 236, 160], [255, 255, 240]],
+  // anel equipado: o efeito ganha a cor do elemento (sem anel: fogo no Corte, roxo na Explosão, dourado na Bênção)
+  EL: {
+    fogo: [[120, 30, 0], [255, 110, 20], [255, 200, 90], [255, 255, 230]],
+    gelo: [[20, 60, 140], [80, 170, 255], [190, 235, 255], [255, 255, 255]],
+    eletrico: [[110, 90, 0], [255, 225, 50], [255, 248, 160], [255, 255, 255]],
+    sombrio: [[50, 10, 90], [150, 70, 240], [220, 170, 255], [255, 240, 255]],
+  },
+  cache: {},
+  // peça k na cor do elemento el (ou a peça original/padrão, sem anel)
+  get(k, el) {
+    if (!el || !this.EL[el]) return this.pc[k];
+    const key = k + ':' + el;
+    return this.cache[key] || (this.cache[key] = Powers.recolor(this.pc[k], this.EL[el]));
+  },
+  ringEl() { const r = typeof Rings !== 'undefined' && Rings.equipped(); return r ? r.el : null; },
+  load() {
+    const im = new Image();
+    im.onload = () => {
+      const cut = ([x0, y0, x1, y1]) => { const c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0; c.getContext('2d').drawImage(im, x0, y0, c.width, c.height, 0, 0, c.width, c.height); return c; };
+      for (const k in this.BOX) this.pc[k] = cut(this.BOX[k]);
+      const rc = (src, P) => typeof Powers !== 'undefined' ? Powers.recolor(src, P) : src;
+      this.pc.starFire = rc(this.pc.star, this.FIRE);
+      this.pc.starGold = rc(this.pc.star, this.GOLD);
+      this.pc.runeGold = rc(this.pc.runeB, this.GOLD);
+      this.pc.pillarGold = rc(this.pc.pillar, this.GOLD);
+      this.ready = true;
+    };
+    im.src = 'img/vfx/prancha-b.webp?v=1';
+  },
+  add(o) { if (!this.ready) return; o.t = 0; o.el = this.ringEl(); this.list.push(o); if (this.list.length > 24) this.list.shift(); },
+  // avança no passo do jogo (acompanha a velocidade do ADMIN)
+  update() { for (const o of this.list) o.t++; this.list = this.list.filter(o => o.t < o.max); },
+  // desenha a peça centrada em (0, 0) com altura h; sy achata (círculo deitado no chão)
+  put(c, im, h, sy = 1, ay = .5) { const w = im.width * h / im.height; c.drawImage(im, -w / 2, -h * ay * sy, w, h * sy); },
+  draw(ctx, cx, cy) {
+    if (!this.list.length) return;
+    const p = Game.player;
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.globalCompositeOperation = 'lighter';
+    for (const o of this.list) {
+      const q = o.t / o.max, P = this.pc, out = q > .7 ? (1 - q) / .3 : 1;
+      ctx.save();
+      // sombrio escuro e a Bênção (dourado sobre o céu claro) em cor cheia; o resto soma luz
+      ctx.globalCompositeOperation = o.el === 'sombrio' || o.k === 'bencao' ? 'source-over' : 'lighter';
+      if (o.k === 'corte') {
+        // dois cortes opostos dando 2 voltas em volta do herói
+        const x = p.cx - cx, y = p.cy - cy, a = q * Math.PI * 4 * o.dir, grow = Math.min(1, q * 5);
+        ctx.translate(Math.round(x), Math.round(y)); ctx.globalAlpha = out;
+        for (let i = 0; i < 2; i++) {
+          ctx.save(); ctx.rotate(a + i * Math.PI); ctx.translate(14, 0); this.put(ctx, this.get(i ? 'cut2' : 'cut1', o.el), 54 * (.6 + .4 * grow)); ctx.restore();
+        }
+      } else if (o.k === 'faisca') {
+        ctx.translate(Math.round(o.x - cx), Math.round(o.y - cy)); ctx.globalAlpha = out; ctx.rotate(o.rot);
+        this.put(ctx, o.el ? this.get('star', o.el) : P.starFire, 30 * (.5 + .5 * Math.min(1, q * 3)));
+      } else if (o.k === 'arcana') {
+        const x = Math.round(o.x - cx), y = Math.round(o.y - cy), gy = Math.round(o.gy - cy);
+        // círculo rúnico deitado no chão: abre, gira e some
+        const rq = Math.min(1, o.t / 8);
+        ctx.save(); ctx.translate(x, gy); ctx.globalAlpha = (o.t < 26 ? 1 : Math.max(0, 1 - (o.t - 26) / 10)) * .95;
+        ctx.scale(1, .32); ctx.rotate(o.t * .08); this.put(ctx, this.get('runeP', o.el), 80 * (.4 + .6 * rq)); ctx.restore();
+        // explosão: primeiro a nuvem roxa, depois a grande com o anel no chão
+        if (o.t >= 6) {
+          const e = (o.t - 6) / (o.max - 6);
+          ctx.save(); ctx.translate(x, y); ctx.globalAlpha = e < .5 ? 1 : Math.max(0, 1 - (e - .5) / .3);
+          this.put(ctx, this.get('boom1', o.el), 34 + 30 * Math.min(1, e * 3)); ctx.restore();
+        }
+        if (o.t >= 10) {
+          const e = (o.t - 10) / (o.max - 10);
+          ctx.save(); ctx.translate(x, gy); ctx.globalAlpha = e < .55 ? 1 : (1 - e) / .45;
+          this.put(ctx, this.get('boom2', o.el), 50 + 34 * Math.min(1, e * 2.5), 1, .82); ctx.restore();
+        }
+      } else if (o.k === 'bencao') {
+        const x = Math.round(p.cx - cx), gy = Math.round(p.y + p.h - cy), rq = Math.min(1, o.t / 10);
+        // círculo dourado nos pés
+        ctx.save(); ctx.translate(x, gy); ctx.globalAlpha = out; ctx.scale(1, .3); ctx.rotate(-o.t * .05);
+        this.put(ctx, o.el ? this.get('runeB', o.el) : P.runeGold, 76 * (.4 + .6 * rq)); ctx.restore();
+        // coluna de luz subindo dos pés
+        const ph = 84 * Math.min(1, o.t / 12);
+        ctx.save(); ctx.translate(x, gy + 4); ctx.globalAlpha = out * .8;
+        const pil = o.el ? this.get('pillar', o.el) : P.pillarGold, w = pil.width * 84 / pil.height;
+        ctx.drawImage(pil, -w / 2, -ph, w, ph); ctx.restore();
+        // brilho no peito no começo
+        if (o.t < 16) { ctx.globalCompositeOperation = 'lighter'; ctx.translate(x, Math.round(p.cy - cy)); ctx.globalAlpha = 1 - o.t / 16; this.put(ctx, o.el ? this.get('star', o.el) : P.starGold, 26 + o.t * 2.4); }
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  },
+};
+SkillFX.load();
+
 const Skills = {
   cdT: 0,          // recarga restante da Q, em quadros (60 por segundo de jogo)
   defT: 0,         // Corte Giratório: defesa ativa
@@ -92,9 +199,11 @@ const Skills = {
   cast_corte(p) {
     for (const e of this.foes()) {
       if (Math.abs(e.cx - p.cx) > 56 || Math.abs(e.cy - p.cy) > 44) continue;
+      SkillFX.add({ k: 'faisca', max: 14, x: e.cx, y: e.cy, rot: Math.random() * Math.PI });
       Game.hitEnemy(e, { mult: 2, dir: Math.sign(e.cx - p.cx) || p.facing, ranged: true, angle: Math.atan2(e.cy - p.cy, e.cx - p.cx) });
     }
     this.defT = 5 * 60;
+    SkillFX.add({ k: 'corte', max: 24, dir: p.facing || 1 });
     FX.burst(p.cx, p.cy, 34, ['#e8f4ff', '#9ab0c8', '#ffffff', '#7ec8ff'], { speed: 3.4, life: 20, spread: Math.PI * 2, grav: 0, glow: true });
     FX.num(p.cx, p.y - 12, 'DEFESA +40%', '#bfe8ff');
     Game.shake = Math.max(Game.shake, 4); Sfx.play('dash');
@@ -102,7 +211,8 @@ const Skills = {
   cast_arcana(p) {
     const t = this.nearest(p, 220, true);
     const x = t ? t.cx : p.cx + p.facing * 90, y = t ? t.cy : p.cy - 4, R = 60;
-    if (typeof Powers !== 'undefined' && Powers.ready) Powers.boom(x, y);
+    // efeito próprio da skill (círculo rúnico + explosão roxa, na cor do anel se houver); antes era a explosão comum da magia
+    SkillFX.add({ k: 'arcana', max: 40, x, y, gy: t ? t.y + t.h : y + 12 });
     FX.burst(x, y, 46, ['#b07cff', '#7ec8ff', '#4a8cff', '#ffffff', '#e0b0ff'], { speed: 3.6, life: 30, spread: Math.PI * 2, grav: 0, glow: true });
     let first = true;
     for (const e of this.foes()) {
@@ -124,6 +234,7 @@ const Skills = {
     const mx = Stats.maxHp(), heal = Math.round(mx * .3);
     p.hp = Math.min(mx, p.hp + heal);
     this.buffT = 8 * 60;
+    SkillFX.add({ k: 'bencao', max: 50 });
     FX.num(p.cx, p.y - 12, '+' + fmt(heal), '#7dff9a');
     FX.burst(p.cx, p.cy, 36, ['#ffd870', '#fff4c8', '#ffb030', '#ffffff'], { speed: 2.6, life: 30, spread: Math.PI * 2, grav: -.02, glow: true });
     Sfx.play('djump');
@@ -140,6 +251,7 @@ const Skills = {
 
   // a cada quadro de jogo
   update() {
+    SkillFX.update();
     if (this.cdT > 0) this.cdT--;
     if (this.defT > 0) { this.defT--; if (this.defT % 12 === 0) FX.burst(Game.player.cx, Game.player.cy, 2, ['#bfe8ff', '#ffffff'], { speed: .8, life: 14, spread: Math.PI * 2, grav: 0, glow: true }); }
     if (this.buffT > 0) { this.buffT--; if (this.buffT % 12 === 0) FX.burst(Game.player.cx, Game.player.cy, 2, ['#ffd870', '#fff4c8'], { speed: .8, life: 14, spread: Math.PI * 2, grav: -.03, glow: true }); }

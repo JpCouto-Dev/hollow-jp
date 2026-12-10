@@ -1803,6 +1803,7 @@ const Game = {
     ctx.globalCompositeOperation = 'lighter';
     if (typeof Impact !== 'undefined') Impact.draw(ctx, cx, cy, f); // impactos, ondas e brilhos (Etapa 4)
     if (typeof Powers !== 'undefined') Powers.draw(ctx, cx, cy); // explosão das magias
+    if (typeof SkillFX !== 'undefined') SkillFX.draw(ctx, cx, cy); // efeito das skills Q (Corte, Explosão Arcana, Bênção)
     if (typeof Souls !== 'undefined') Souls.draw(ctx, cx, cy); // brilho dos fragmentos pegos
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
