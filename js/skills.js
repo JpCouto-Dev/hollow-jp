@@ -11,14 +11,14 @@
 
 const SKILLS = {
   andarilho: {
-    id: 'corte', name: 'Corte Giratório', cost: 20, cd: 10,
+    id: 'corte', name: 'Corte Giratório', cost: 20, cd: 10, icon: 'img/skills/corte-giratorio.png',
     tip: {
       forca: 'gira a espada: 2x o dano em cada alvo e +40% de defesa por 5 s',
       alcance: 'em volta do Andarilho', atinge: 'todos os inimigos ao redor',
     },
   },
   mago: {
-    id: 'arcana', name: 'Explosão Arcana', cost: 30, cd: 12,
+    id: 'arcana', name: 'Explosão Arcana', cost: 30, cd: 12, icon: 'img/skills/explosao-arcana.png',
     tip: {
       forca: 'explosão em área, o maior dano das 4 classes (3,2x)',
       alcance: 'à distância, no inimigo mais perto', atinge: 'todos na área da explosão',
@@ -32,14 +32,14 @@ const SKILLS = {
     },
   },
   sacerdote: {
-    id: 'bencao', name: 'Bênção da Luz', cost: 25, cd: 15,
+    id: 'bencao', name: 'Bênção da Luz', cost: 25, cd: 15, icon: 'img/skills/bencao-da-luz.png',
     tip: {
       forca: 'cura 30% da vida máxima e +30% de dano por 8 s',
       alcance: 'o próprio Sacerdote', atinge: 'só quem lança',
     },
   },
 };
-// ícones que ainda não chegaram: usa o ícone que o jogo já tem para a classe (troca quando o arquivo chegar)
+// reserva: só se alguma classe ficar sem arquivo de ícone (em 2026-12-10 as 4 já têm o seu em img/skills)
 const SKILL_ICON_FALLBACK = { andarilho: 'sword', mago: 'orb', sacerdote: 'spark', arqueiro: 'bow' };
 
 const Skills = {
