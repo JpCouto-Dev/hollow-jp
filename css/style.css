@@ -1,5 +1,5 @@
 /* ============================================================
-   Night Is Never Absolute (antes Hollow JP) — interface em painéis (estilo cliente de jogo)
+   Hollow JP — interface em painéis (estilo cliente de jogo)
    ============================================================ */
 :root {
   --gold: #d9b26a;
@@ -986,9 +986,37 @@ body.framed .au-ret .au-top b { font-size: 12.5px; }
 #game-rz:hover { opacity: 1; }
 body.framed #game-rz { display: block; }
 body.framed #p-auto, body.framed #p-registro, body.framed #p-perfil { width: max(250px, calc(var(--side) - 20px)); }
-/* logo com o nome novo (Night Is Never Absolute): duas linhas */
-.logo { font-size: 34px; letter-spacing: 4px; line-height: 1.15; text-align: center; }
-.logo span { font-size: 40px; letter-spacing: 8px; }
-body.small .logo { font-size: 22px; letter-spacing: 3px; }
-body.small .logo span { font-size: 27px; letter-spacing: 5px; }
-.ptitle small { white-space: nowrap; }
+/* ---------- chat (js/chat.js): dentro da tela do jogo, canto de baixo à esquerda ---------- */
+#chat { display: none; position: absolute; z-index: 13; width: 362px; height: 218px; flex-direction: column;
+  left: calc(var(--gx, 0px) + 10px); top: calc(var(--gy, 0px) + var(--gh, 100vh) - 228px);
+  background: linear-gradient(#17130ef2, #0e0b09f2); border: 1px solid #6b5530; border-radius: 6px;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #2a2116, 0 6px 22px #000c; font-size: 12px; color: #d8cbb0; }
+#chat.on { display: flex; }
+#chat .ch-head { position: relative; display: flex; align-items: center; gap: 4px; padding: 5px 6px; border-bottom: 1px solid #3a2e1e; }
+#chat .ch-ico { flex: none; width: 20px; height: 20px; border: 1px solid #b08a3a; border-radius: 5px; display: grid; place-items: center; background: #241b10; }
+#chat .ch-ico svg { width: 12px; height: 12px; fill: none; stroke: #e0b850; stroke-width: 1.4; }
+#chat .ch-tabs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0; overflow: hidden; }
+#chat .ch-tabs button { flex: none; display: flex; align-items: center; gap: 2px; background: none; border: 0; padding: 2px 2.5px; cursor: pointer;
+  font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; color: #a99a80; white-space: nowrap; }
+#chat .ch-tabs button:hover { color: #f0e0c0; }
+#chat .ch-tabs button.on { color: #f4c84a; font-weight: 700; }
+#chat .ch-tabs em { font-style: normal; font-size: 9px; font-weight: 700; color: #2a1a00; background: #d8a830; border-radius: 7px; padding: 1px 4px; line-height: 1.2; }
+#chat .ch-more { flex: none; width: 18px; height: 18px; border: 1px solid #6b5530; border-radius: 4px; background: #1c160f; color: #e0d0b0; font-size: 9px; cursor: pointer; padding: 0; }
+#chat .ch-menu { display: none; position: absolute; right: 6px; top: 28px; z-index: 2; background: #1a140d; border: 1px solid #6b5530; border-radius: 4px; padding: 3px; }
+#chat .ch-menu.on { display: block; }
+#chat .ch-menu button { background: none; border: 0; color: #d8cbb0; font: inherit; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
+#chat .ch-menu button:hover { color: #f4c84a; }
+#chat .ch-list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 9px; display: flex; flex-direction: column; gap: 2px; }
+#chat .ch-empty { margin: auto; color: #8a7c66; font-size: 11px; }
+#chat .ch-msg { line-height: 1.35; word-wrap: break-word; }
+#chat .ch-msg i { font-style: normal; color: #7a6c56; font-size: 10px; }
+#chat .ch-msg b { color: #f4c84a; }
+#chat .ch-msg.sys { color: #9fd0ff; }
+#chat .ch-foot { display: flex; gap: 7px; padding: 7px; border-top: 1px solid #2a2116; }
+#chat .ch-inp { flex: 1; min-width: 0; height: 28px; background: #0b0907; border: 1px solid #4a3c26; border-radius: 4px; color: #f0e4c8; padding: 0 8px; font: inherit; outline: none; }
+#chat .ch-inp:focus { border-color: #a8843a; }
+#chat .ch-inp::placeholder { color: #7a6c56; }
+#chat .ch-send { flex: none; width: 66px; height: 28px; border: 1px solid #a88838; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 700;
+  color: #2a1c06; background: linear-gradient(#d8b058, #a87c2c); }
+#chat .ch-send:hover { filter: brightness(1.1); }
+#chat .ch-send:disabled, #chat .ch-inp:disabled { opacity: .45; cursor: default; }

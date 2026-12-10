@@ -95,7 +95,7 @@ const Loot = {
     const chips = (path, list) => `<div class="lt-chips">${list.map(([v, n]) => `<button class="lt-chip ${L[path].v === v ? 'on' : ''}" data-lchip="${path}:${v}">${n}</button>`).join('')}</div>`;
     const pots = LOOT_POT.map(([k, n]) => { const v = (L.pot.v && L.pot.v[k]) || 0; return `<label class="lt-pot"><span>${n}</span><input type="range" min="0" max="${LOOT_POT_MAX}" step="1" value="${v}" data-lpot="${k}"><b data-lpotv="${k}">${v || '—'}</b></label>`; }).join('');
     return `<div class="lt-head">
-        <div><h3>LOOT STASH — Filtro de Loot</h3><small>Night Is Never Absolute • o que vai para o Inventário e o que vai para venda</small></div>
+        <div><h3>LOOT STASH — Filtro de Loot</h3><small>Hollow JP • o que vai para o Inventário e o que vai para venda</small></div>
         <div class="lt-master"><span>Loot automático</span>${this.tog('master', L.on)}</div>
       </div>
       ${L.on ? '' : '<div class="lt-warn">O Loot automático está desligado: tudo o que cair vai para o Inventário (com as opções antigas de vender sozinho). Ligue no botão acima para usar o filtro.</div>'}
