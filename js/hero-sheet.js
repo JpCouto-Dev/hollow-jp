@@ -9,39 +9,45 @@
 const HeroSheet = {
   ready: false,
   // caixas [x0, y0, x1, y1] na prancha; h = altura do boneco parado (meio-pixels, igual à de antes)
+  // prancha nova (pedido do usuário em 2026-12-10): img/herois/herois.webp, 1535x1024, já com fundo
+  // transparente, com as 4 classes (Guerreiro = andarilho, Mago, Arqueiro, Sacerdote)
+  SRC: 'img/herois/herois.webp?v=1',
+  NEW: true,
   CLS: {
     andarilho: {
       h: 50,
-      idle: [[186, 61, 255, 157], [262, 57, 331, 158], [338, 60, 407, 158]],
-      run: [[179, 192, 265, 285], [264, 193, 340, 295], [344, 196, 414, 296], [416, 201, 496, 294], [496, 201, 573, 290], [576, 199, 650, 296], [655, 199, 736, 289], [738, 199, 819, 296]],
-      atk0: [[863, 9, 1045, 139], [1033, 19, 1209, 129]],
-      atk1: [[842, 187, 975, 277], [994, 166, 1152, 290]],
-      jump: [[1239, 12, 1353, 124]],
-      fall: [[1293, 204, 1384, 312]],
-      up: [[1375, 32, 1528, 165]],
-      down: [[1178, 171, 1277, 272]],
-      land: [[1293, 204, 1384, 312]],
+      idle: [[175,49,250,141],[255,50,330,142],[335,50,405,145],[408,54,488,145],[496,52,573,146],[574,53,659,147],[661,54,751,147],[750,47,831,147]],
+      run: [[163,158,251,248],[251,158,331,255],[333,159,407,254],[406,163,489,252],[490,165,572,251],[571,165,653,257],[652,164,737,251],[735,165,821,256]],
+      atk0: [[856,9,1032,123],[1017,16,1193,121]],
+      atk1: [[832,150,973,241],[981,133,1137,253]],
+      jump: [[1210,5,1326,115]],
+      fall: [[1266,155,1367,261]],
+      up: [[1340,18,1505,151]],
+      down: [[1154,136,1259,292]],
+      land: [[1365,193,1512,260]],
     },
     mago: {
       h: 52,
-      idle: [[188, 376, 270, 480], [281, 375, 355, 480], [367, 376, 443, 480], [457, 374, 531, 480], [543, 376, 620, 480], [632, 379, 710, 480]],
-      run: [[195, 612, 268, 694], [275, 615, 355, 694], [373, 615, 437, 698], [464, 615, 533, 696], [552, 615, 614, 699], [627, 616, 702, 698]],
-      atk0: [[759, 372, 862, 458], [861, 366, 953, 452], [959, 364, 1044, 454]],
-      atk1: [[767, 515, 847, 604], [862, 509, 968, 602]],
-      atk2: [[763, 622, 841, 699], [854, 624, 944, 701]],
-      jump: [[1171, 392, 1271, 496]],
-      fall: [[1271, 405, 1371, 504]],
-      land: [[1190, 541, 1260, 625]],
+      idle: [[187,385,262,479],[277,387,353,481],[364,388,437,481],[451,388,524,480],[543,389,615,481],[631,389,704,481]],
+      run: [[175,279,259,375],[266,280,347,377],[360,281,435,377],[450,283,524,377],[537,284,612,377],[622,286,704,381]],
+      atk0: [[751,283,839,367],[855,275,934,362],[949,270,1033,355]],
+      atk1: [[760,395,844,483],[854,393,959,480],[958,383,1134,482]],
+      atk2: [[757,490,838,563],[854,489,941,559],[949,488,1035,563]],
+      jump: [[1161,296,1244,388]],
+      fall: [[1261,304,1343,395]],
+      down: [[1353,296,1506,392]],
+      land: [[1166,417,1248,490]],
     },
     arqueiro: {
       h: 45,
-      idle: [[181, 735, 253, 824], [272, 737, 341, 824], [360, 737, 429, 819], [444, 737, 515, 819], [530, 738, 600, 819], [613, 739, 688, 826]],
-      run: [[175, 855, 250, 953], [255, 859, 328, 955], [334, 860, 404, 954], [411, 860, 481, 955], [488, 860, 555, 957], [558, 861, 625, 960], [628, 867, 696, 964]],
-      atk0: [[712, 737, 806, 823], [821, 737, 932, 816], [940, 736, 1027, 817]],
-      atk1: [[719, 870, 814, 958], [838, 865, 898, 947], [947, 852, 1025, 931]],
-      jump: [[1138, 874, 1205, 982]],
-      fall: [[1236, 862, 1309, 945]],
-      land: [[1326, 882, 1412, 961]],
+      idle: [[172,562,245,646],[257,565,333,648],[347,566,422,645],[432,566,508,644],[519,567,594,645],[603,568,679,652]],
+      run: [[161,650,239,740],[246,652,322,740],[324,653,399,740],[405,653,478,740],[482,653,553,743],[555,654,625,742],[625,656,698,750]],
+      atk0: [[706,569,799,648],[815,570,925,646],[925,569,1015,647]],
+      atk1: [[716,660,837,743],[833,656,937,739],[943,651,1026,727]],
+      jump: [[1220,559,1305,638]],
+      fall: [[1126,560,1198,662]],
+      down: [[1219,649,1295,742]],
+      land: [[1305,663,1394,743]],
     },
   },
 
@@ -73,19 +79,18 @@ const HeroSheet = {
     im.onload = () => {
       try { this.build(im); } catch (e) { console.warn('HeroSheet', e); }
     };
-    im.src = 'img/herois/prancha.webp?v=1';
+    im.src = this.SRC;
   },
 
   build(im) {
     const W = im.width, H = im.height, [c, g] = this.canvas(W, H);
     g.drawImage(im, 0, 0);
     const id = g.getImageData(0, 0, W, H), d = id.data;
-    this.clearChecker(d, W, H);
-    g.putImageData(id, 0, 0);
+    // a prancha nova já vem com fundo transparente (o clearChecker apagaria as partes claras da roupa)
     for (const cls in this.CLS) {
       const C = this.CLS[cls], s = C.h / (C.idle[0][3] - C.idle[0][1]);
       const out = {};
-      for (const a in C) if (a !== 'h') out[a] = C[a].map(b => this.frame(d, W, b, s, /^atk|^up$|^down$|^fall$|^jump$/.test(a)));
+      for (const a in C) if (a !== 'h') out[a] = C[a].map(b => this.frame(d, W, b, s, /^atk|^up$|^down$|^fall$|^jump$|^land$/.test(a)));
       // os golpes (3 sequências) usam os quadros de ataque que existirem
       for (const k of ['atk0', 'atk1', 'atk2']) if (!out[k]) delete out[k];
       // efeitos antigos (brilho da magia do mago sem anel etc.) continuam
@@ -97,14 +102,13 @@ const HeroSheet = {
     // quadros de pulo, queda, pouso e golpes para cima/baixo da prancha nova
     Object.assign(Hero.POSE, {
       andarilho: { up: ['up', 0], down: ['down', 0], land: ['land', 0], fall: [0], rise: [0], apex: [0], row: 8 },
-      mago: { up: ['atk0', 2], down: ['fall', 0], land: ['land', 0], fall: [0], rise: [0], apex: [0], row: 6 },
-      arqueiro: { up: ['atk0', 1], down: ['fall', 0], land: ['land', 0], fall: [0], rise: [0], apex: [0], row: 7 },
+      mago: { up: ['atk0', 2], down: ['down', 0], land: ['land', 0], fall: [0], rise: [0], apex: [0], row: 6 },
+      arqueiro: { up: ['atk0', 1], down: ['down', 0], land: ['land', 0], fall: [0], rise: [0], apex: [0], row: 7 },
     });
     this.ready = true;
     if (typeof UI !== 'undefined') UI.dirty = true;
-    const im2 = new Image();
-    im2.onload = () => { try { this.build2(im2); } catch (e) { console.warn('HeroSheet2', e); } };
-    im2.src = 'img/herois/prancha2.webp?v=1';
+    // a prancha 2 (olhar para cima/baixo) era da arte antiga: com a prancha nova fica de fora, para não
+    // misturar os dois desenhos (build2 continua aqui caso venha uma prancha nova dessas poses)
   },
   // olhar para cima/baixo e pulo olhando para cima/baixo (prancha 2)
   build2(im) {
@@ -160,13 +164,25 @@ const HeroSheet = {
 
   // recorta um quadro: tira o brilho azul (golpes), fica com o boneco (maior mancha) e reduz
   frame(d, W, [x0, y0, x1, y1], s, fx, all) {
-    const w = x1 - x0, h = y1 - y0, on = new Uint8Array(w * h), px = (x, y) => ((y0 + y) * W + x0 + x) * 4;
+    const w = x1 - x0, h = y1 - y0, on = new Uint8Array(w * h), fxm = new Uint8Array(w * h), px = (x, y) => ((y0 + y) * W + x0 + x) * 4;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = px(x, y); if (d[i + 3] < 128) continue;
       const r = d[i], g = d[i + 1], b = d[i + 2];
-      // brilho dos efeitos: azul claro saturado / quase branco azulado (o efeito agora é o do anel)
-      if (fx && ((b >= 200 && g >= 140 && b - r >= 45) || (b >= 235 && g >= 225 && r >= 200 && b > r + 8))) continue;
+      // brilho dos efeitos (o efeito agora é o do anel): azul claro saturado, quase branco azulado e,
+      // na prancha nova, o branco puro e o azul forte da meia-lua do golpe
+      if (fx && ((b >= 200 && g >= 140 && b - r >= 45) || (b >= 235 && g >= 225 && r >= 200 && b > r + 8) || (this.NEW && (Math.min(r, g, b) >= 215 || (b >= 200 && b - r >= 60))) || (fx === 'gold' && r >= 220 && g >= 160 && r - b >= 90))) { fxm[y * w + x] = 1; continue; }
       on[y * w + x] = 1;
+    }
+    // prancha nova: o branco/azul que está no meio do boneco (brilho dos olhos, da armadura) volta;
+    // o que está solto (a meia-lua, a chama, a poeira) fica de fora
+    if (fx && this.NEW) {
+      const back = [];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if (!fxm[y * w + x]) continue; let n = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < w && ny < h && on[ny * w + nx]) n++; }
+        if (n >= 12) back.push(y * w + x);
+      }
+      for (const p of back) on[p] = 1;
     }
     // maior mancha (8 vizinhos)
     const lab = new Int32Array(w * h).fill(-1); let best = -1, bestN = 0, id = 0;
@@ -270,18 +286,20 @@ if (!HERO_ANIM.sacerdote) HERO_ANIM.sacerdote = { pal: { a: '#000000' }, anims: 
 // prancha 2 (teste pedido pelo usuário em 2026-12-09): img/herois/sacerdote2.webp, 1015x245, recortada da
 // prancha com os 4 heróis; as faíscas douradas dos ataques já saíram da imagem. Embaixo à esquerda fica o
 // círculo com a cruz da prancha antiga (projétil). Para voltar à anterior: backup em backup-sacerdote-v1.
+// prancha nova (2026-12-10): o Sacerdote também sai de img/herois/herois.webp (HeroSheet.SRC). A bolinha
+// com a cruz (projétil) continua vindo da prancha antiga (SAC_FX em sacerdote2.webp).
 HeroSheet.SAC = {
   h: 50,
-  idle: [[20, 13, 74, 82], [79, 13, 133, 83], [138, 14, 193, 85], [198, 14, 252, 86], [255, 14, 312, 86], [317, 16, 375, 86], [378, 17, 435, 88]],
-  run: [[11, 99, 67, 165], [73, 100, 130, 165], [136, 101, 192, 165], [194, 103, 249, 167], [255, 103, 310, 165], [314, 103, 366, 168], [373, 104, 428, 167]],
-  atk0: [[443, 16, 513, 89], [517, 16, 574, 85], [581, 12, 650, 85]],
-  atk1: [[435, 106, 506, 173], [512, 103, 580, 166], [585, 104, 649, 166]],
-  atk2: [[723, 15, 780, 86], [786, 12, 858, 86]],
-  jump: [[862, 21, 916, 90], [863, 113, 918, 175]],
-  fall: [[863, 113, 918, 175], [788, 106, 852, 173]],
-  land: [[20, 13, 74, 82]],
-  up: [[920, 22, 1000, 110]],
-  down: [[863, 113, 918, 175]],
+  idle: [[176,774,252,872],[256,774,333,873],[336,776,415,876],[419,776,496,877],[497,775,577,876],[581,778,663,877],[664,779,746,879]],
+  run: [[164,891,244,985],[248,892,330,985],[334,894,414,984],[413,896,492,987],[497,897,574,985],[576,897,651,988],[657,898,736,988]],
+  atk0: [[753,778,851,880],[854,778,935,875],[941,773,1053,875]],
+  atk1: [[742,901,843,996],[847,897,943,986],[947,898,1043,987]],
+  atk2: [[1221,773,1309,882],[1307,773,1401,882]],
+  jump: [[1123,898,1215,996]],
+  fall: [[1223,901,1313,996]],
+  land: [[1326,910,1405,998]],
+  up: [[1050,777,1215,876]],
+  down: [[1393,786,1523,887]],
 };
 // quadros soltos na prancha (livro longe da mão): ficam com todos os pedaços, não só a maior mancha
 HeroSheet.SAC_ALL = {};
@@ -509,13 +527,17 @@ HeroSheet.loadSac3 = function (out) {
   im.src = 'img/herois/sacerdote3.webp?v=1';
 };
 HeroSheet.loadSac = function () {
-  const im = new Image();
-  im.onload = () => {
+  const im = new Image(), old = new Image();
+  let n = 0;
+  const go = () => { if (++n === 2) done(); };
+  im.onload = go; old.onload = go;
+  const done = () => {
     try {
       const W = im.width, H = im.height, [c, g] = this.canvas(W, H);
       g.drawImage(im, 0, 0);
       const d = g.getImageData(0, 0, W, H).data, C = this.SAC, s = C.h / (C.idle[0][3] - C.idle[0][1]), out = {};
-      for (const a in C) if (a !== 'h') out[a] = C[a].map(b => this.frame(d, W, b, s, false, !!this.SAC_ALL[a]));
+      // prancha nova: as faíscas douradas do livro nos golpes saem (o efeito é o do anel)
+      for (const a in C) if (a !== 'h') out[a] = C[a].map(b => this.frame(d, W, b, s, this.NEW && /^atk|^up$|^down$/.test(a) ? 'gold' : false, !!this.SAC_ALL[a]));
       // corrida: as botinhas da prancha quase não mudam entre os quadros (parecia deslizar); refaz os passos
       // (a prancha 2 já tem as pernas andando na corrida; sacLegs fica para a prancha antiga)
       // olhar para cima/baixo (como o Mago, segurando cima/baixo parado): para cima = cabeça do quadro
@@ -523,22 +545,22 @@ HeroSheet.loadSac = function () {
       // No ar: subindo usa o pulo, caindo usa a queda.
       // (sacTilt girava a cabeça e deformava os olhos; agora sacLook move os pedaços inteiros)
       const tf = (b, a) => { const tc = this.sacTilt(im, b, a), td = tc.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, tc.width, tc.height).data; return this.frame(td, tc.width, [0, 0, tc.width, tc.height], s, false, true); };
-      out.lookUp = [this.sacTurn(out.idle[0], .2, 1, 3)];
-      out.lookDown = [this.sacTurn(out.idle[0], -.22, 0, 0)];
+      // (olhar para cima/baixo montado no código era ajustado para a arte antiga: fica de fora com a prancha nova)
       out.jumpUp = out.jump; out.jumpDown = out.fall;
       out._fx = {};
-      for (const n in this.SAC_FX) { const [x0, y0, x1, y1] = this.SAC_FX[n], [fc, fg] = this.canvas(x1 - x0, y1 - y0); fg.drawImage(im, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0); out._fx[n] = fc; }
+      for (const n in this.SAC_FX) { const [x0, y0, x1, y1] = this.SAC_FX[n], [fc, fg] = this.canvas(x1 - x0, y1 - y0); fg.drawImage(old, x0, y0, x1 - x0, y1 - y0, 0, 0, x1 - x0, y1 - y0); out._fx[n] = fc; }
       out._fx.orb = this.sacOrb(out._fx.blast);
       Hero.cache['anim:sacerdote'] = out;
       Hero.cache['anim:sacerdote:s'] = this.shadowOf(out);
-      Hero.POSE.sacerdote = { up: ['up', 0], down: ['down', 0], land: ['land', 0], fall: [0, 1], rise: [0, 1], apex: [1], row: 7 };
-      this.loadSac3(out);
+      Hero.POSE.sacerdote = { up: ['up', 0], down: ['down', 0], land: ['land', 0], fall: [0], rise: [0], apex: [0], row: 7 };
+      // prancha 3 (olhar/pulo para cima e para baixo, pulo duplo) era da arte antiga: fica de fora
       // retratos que já foram desenhados vazios (tela de título, perfil)
       document.querySelectorAll('canvas[data-por="sacerdote"]').forEach(cv => Art.portrait(cv.getContext('2d'), cv.width, 'sacerdote'));
       if (CLS === 'sacerdote' && typeof UI !== 'undefined') { UI.drawPortraits(); UI.dirty = true; }
     } catch (e) { console.warn('Sacerdote', e); }
   };
-  im.src = 'img/herois/sacerdote2.webp?v=1';
+  im.src = this.SRC;
+  old.src = 'img/herois/sacerdote2.webp?v=1';
 };
 HeroSheet.loadSac();
 // Mago (pedido do usuário): a bolinha do cajado fica na cor do anel equipado
