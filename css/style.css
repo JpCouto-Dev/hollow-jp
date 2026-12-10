@@ -891,3 +891,11 @@ body.tall .tp-dpad, body.tall .tp-acts { bottom: max(18px, env(safe-area-inset-b
 @media (max-width: 760px) { .inv-loot { height: auto; } .lt-pots, .lt-cards { grid-template-columns: 1fr; } .lt-head { flex-direction: column; } }
 /* aviso de item vendido pelo Loot automático */
 .toast.sold { border-color: #ffbc3a; color: #ffe0a0; background: #3a2a10ee; }
+/* ---------- moldura: jogo numa janela no meio, HUD em volta (telas largas; js/game.js resize) ---------- */
+body.framed #stage { background: radial-gradient(ellipse at 50% 45%, #1a140e 0%, #0a0807 70%); }
+body.framed #game { border: 2px solid var(--gold-dk); border-radius: 6px; box-shadow: 0 0 0 1px #000, 0 0 0 5px #17120c, 0 0 0 6px #4a3a22, 0 10px 40px #000; }
+body.framed #area-pill { top: calc(var(--fy) + 12px); }
+body.framed #toasts { top: calc(var(--fy) + 46px); }
+body.framed #p-perfil { width: calc(var(--side) - 20px); }
+body.framed #p-mapa, body.framed #p-registro { width: calc(var(--side) - 20px); min-width: 0; }
+body.framed #p-mapa #minimap { width: 100%; height: auto; aspect-ratio: 2; }

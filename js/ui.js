@@ -5,7 +5,7 @@
 // ============================================================
 const $ = id => document.getElementById(id);
 const fmt = n => Math.floor(n).toLocaleString('pt-BR');
-const LAYOUT_KEY = 'musgo_ui_v2';
+const LAYOUT_KEY = 'musgo_ui_v3'; // v3: posições novas da moldura (HUD em volta da tela do jogo)
 
 const MASK_SVG = cls => `<svg class="${cls}" viewBox="0 0 12 14"><path d="M3 0h6v1h2v2h1v5h-1v2h-1v2H8v2H4v-2H2v-2H1V8H0V3h1V1h2z" fill="#ece6d6"/><path d="M1 8h1v2h1v2h1v2H4v-2H2v-2H1z" fill="#b9b09a"/><rect x="3" y="4" width="2" height="4" fill="#141018"/><rect x="7" y="4" width="2" height="4" fill="#141018"/></svg>`;
 

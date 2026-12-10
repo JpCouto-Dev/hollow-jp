@@ -1716,8 +1716,25 @@ function resize() {
   // (em pé a vista fica mais estreita, 256 de largura, para o jogo ocupar mais da tela)
   const MINW = 256, tall = st.width / Math.max(1, st.height) < 320 / VIEW_H;
   const gh = tall ? Math.min(Math.round(st.width * VIEW_H / MINW), Math.round(st.height * .62)) : Math.round(st.height);
-  canvas.style.height = tall ? gh + 'px' : '';
-  canvas.style.bottom = tall ? 'auto' : '';
+  // Moldura (pedido do usuário em 2026-12-10): em telas largas o jogo fica numa janela no meio,
+  // com os painéis (HUD) em volta: Perfil à esquerda, Mapa e Analyzer à direita, barra em cima
+  const framed = !tall && st.width >= 1000 && st.height >= 560;
+  const RT = document.documentElement.style;
+  if (framed) {
+    const side = Math.round(Math.max(300, Math.min(360, st.width * .19)));
+    const top = 96, bot = 20, aw = st.width - side * 2 - 20, ah = st.height - top - bot;
+    const fw = Math.round(Math.min(aw, ah * 1.95)), fh = Math.round(Math.min(ah, fw / 1.75));
+    const fx = Math.round((st.width - fw) / 2), fy = Math.round(top + Math.max(0, (ah - fh) * .45));
+    Object.assign(canvas.style, { left: fx + 'px', top: fy + 'px', width: fw + 'px', height: fh + 'px', right: 'auto', bottom: 'auto' });
+    RT.setProperty('--fx', fx + 'px'); RT.setProperty('--fy', fy + 'px'); RT.setProperty('--fw', fw + 'px'); RT.setProperty('--fh', fh + 'px');
+    RT.setProperty('--fb', (st.height - fy - fh) + 'px'); RT.setProperty('--side', side + 'px');
+  } else {
+    Object.assign(canvas.style, { left: '', top: '', width: '', right: '' });
+    canvas.style.height = tall ? gh + 'px' : '';
+    canvas.style.bottom = tall ? 'auto' : '';
+    RT.setProperty('--fx', '0px'); RT.setProperty('--fy', '10px'); RT.setProperty('--fb', '10px'); RT.setProperty('--side', '300px');
+  }
+  document.body.classList.toggle('framed', framed);
   document.documentElement.style.setProperty('--game-h', gh + 'px');
   document.body.classList.toggle('tall', tall);
   const r = canvas.getBoundingClientRect();
