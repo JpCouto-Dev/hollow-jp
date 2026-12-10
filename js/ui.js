@@ -87,9 +87,10 @@ function potionAutoBuy() {
     UI.toast(`Compra automática: +${fmt(q)} ${pt.name}`, 'info'); UI.dirty = true; UI.full = true; writeSave();
   }
 }
-// AUTO: toma a poção quando a vida/Essência cai abaixo do limite escolhido no Perfil (0 = desligado)
+// toma a poção sozinho quando a vida/Essência cai abaixo do limite escolhido no Perfil (0 = desligado).
+// Vale com o AUTO ligado e também jogando na mão (pedido do usuário em 2026-12-10)
 function potionAuto() {
-  if (!Bot.controlling() || !S.potAuto) return;
+  if (!S.potAuto) return;
   const p = Game.player; if (p.state !== 'normal') return;
   const lv = S.potAuto.vida || 0, le = S.potAuto.essencia || 0;
   if (lv && p.hp < Stats.maxHp() * lv / 100) usePotion('vida', true);
