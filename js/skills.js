@@ -5,8 +5,8 @@
 //   - Q: habilidade da classe (gasta Essência e tem recarga);
 //   - E: habilidade da arma (ainda não existe: slot travado com cadeado);
 //   - Passiva: o anel equipado (só exibe; sem recarga e sem tecla).
-//  Na hunt o jogo usa a Q sozinho quando tem Essência, a recarga acabou e há alvo; no chefe
-//  quem decide é o jogador (tecla Q ou clique no slot). Valores são exemplo, não balanceamento final.
+//  Na hunt, com o AUTO ligado, o jogo usa a Q sozinho quando tem Essência, a recarga acabou e há alvo;
+//  com o AUTO desligado ou no chefe, quem decide é o jogador (tecla Q ou clique no slot). Valores são exemplo, não balanceamento final.
 // ============================================================
 
 const SKILLS = {
@@ -145,9 +145,9 @@ const Skills = {
     if (this.buffT > 0) { this.buffT--; if (this.buffT % 12 === 0) FX.burst(Game.player.cx, Game.player.cy, 2, ['#ffd870', '#fff4c8'], { speed: .8, life: 14, spread: Math.PI * 2, grav: -.03, glow: true }); }
     for (let i = this.rain.length - 1; i >= 0; i--) if (--this.rain[i].t <= 0) { this.drop(this.rain[i]); this.rain.splice(i, 1); }
     if (Input.realHit('skill')) { this.use(true); return; }
-    // hunt: usa sozinho (no chefe, só quando o jogador mandar)
+    // hunt com o AUTO ligado: usa sozinho. AUTO desligado ou chefe: só quando o jogador mandar (Q / clique)
     const p = Game.player;
-    if (this.inHunt() && Game.frame % 6 === 0 && p.state === 'normal' && this.ready() && this.worth(p)) this.use(false);
+    if (S.auto && this.inHunt() && Game.frame % 6 === 0 && p.state === 'normal' && this.ready() && this.worth(p)) this.use(false);
   },
 };
 
