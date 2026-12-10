@@ -5,14 +5,15 @@
 // ============================================================
 const $ = id => document.getElementById(id);
 const fmt = n => Math.floor(n).toLocaleString('pt-BR');
-// número curto no Analyzer (pedido do usuário): 1.000 = 1K, 1.000.000 = 1KK, 1 bilhão = 1KKK...
-// até 3 algarismos e 1 casa decimal com vírgula (ex.: 3,4KKKK)
+// número curto no Analyzer (pedido do usuário): mil = K, milhão = M, bilhão = B, trilhão = T
+// (depois: Qa quatrilhão, Qi quintilhão); até 3 algarismos e 1 casa decimal com vírgula (ex.: 3,4T)
+const FMTK_UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi'];
 function fmtK(n) {
   n = Math.max(0, Math.floor(n || 0));
-  let k = 0; while (n >= 1000 && k < 8) { n /= 1000; k++; }
+  let k = 0; while (n >= 1000 && k < FMTK_UNITS.length - 1) { n /= 1000; k++; }
   if (!k) return String(n);
   const v = n >= 100 ? Math.floor(n) : Math.floor(n * 10) / 10;
-  return String(v).replace('.', ',') + 'K'.repeat(k);
+  return String(v).replace('.', ',') + FMTK_UNITS[k];
 }
 const LAYOUT_KEY = 'musgo_ui_v3'; // v3: posições novas da moldura (HUD em volta da tela do jogo)
 
