@@ -32,8 +32,9 @@ const controlsHTML = () => `
   <div>${keyKbd('map')} ${keyKbd('bag')} ${keyKbd('pause')}</div><span>Mapa · Mochila · Pausa</span>
   <div class="ctl-tip">Troque as teclas em <b>Menu › Controles</b></div>`;
 
-// tamanho inicial de alguns painéis (1 = normal); o Inventário começa 50% menor (pedido do usuário em 2026-12-10)
-const DEFAULT_SCALE = { 'p-inv': .5 };
+// tamanho inicial de alguns painéis (1 = normal); o Inventário começa em 35% (pedido do usuário em 2026-12-10:
+// primeiro 50% menor, depois mais 30% menor)
+const DEFAULT_SCALE = { 'p-inv': .35 };
 const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis', 'p-inv'];
 
 // ---------- poções da Loja (ainda sem efeito; só aparecem na lista) ----------
@@ -308,6 +309,7 @@ const UI = {
         // usa o lado que mais andou, proporcional ao tamanho atual
         const kx = (ev.clientX - x0) / r.width, ky = (ev.clientY - y0) / r.height, k = 1 + (Math.abs(kx) > Math.abs(ky) ? kx : ky);
         p.style.scale = Math.max(Math.min(.6, (DEFAULT_SCALE[p.id] || 1) * .8), Math.min(2.2, s0 * k)).toFixed(3);
+        p.classList.toggle('shrunk', +p.style.scale < 1);
       };
       const up = () => {
         h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
@@ -316,7 +318,7 @@ const UI = {
       };
       h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
     });
-    h.addEventListener('dblclick', e => { e.stopPropagation(); const d = DEFAULT_SCALE[p.id] || 1; p.style.scale = d === 1 ? '' : d; this.saveLayout(p, { scale: d }); });
+    h.addEventListener('dblclick', e => { e.stopPropagation(); const d = DEFAULT_SCALE[p.id] || 1; p.style.scale = d === 1 ? '' : d; p.classList.toggle('shrunk', d < 1); this.saveLayout(p, { scale: d }); });
   },
   // cantinho da tela do jogo (moldura): arrasta para aumentar ou diminuir o jogo
   setupGameResize() {
@@ -384,6 +386,7 @@ const UI = {
       // centralizado com translateX(-50%): o "scale" encolheria esse deslocamento junto; usa a propriedade translate, que vem antes
       if (/translateX\(-50%\)/.test(p.style.transform)) { p.style.transform = 'none'; p.style.translate = '-50% 0'; }
     }
+    p.classList.toggle('shrunk', !!(sc && sc < 1 && p.id !== 'p-mapa'));
     p.classList.toggle('locked', !!L.locked);
     this.syncLock(p);
   },
