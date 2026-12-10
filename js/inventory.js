@@ -109,7 +109,17 @@ const Inv = {
         if (e2 && this.sellable(e2)) { if (this.pick.has(k)) this.pick.delete(k); else this.pick.add(k); }
         else if (e2) UI.toast('Só equipamentos e anéis que não estão equipados podem ser vendidos', 'warn');
       }
-      else if (t.dataset.isel) this.sel = t.dataset.isel;
+      else if (t.dataset.isel) {
+        // duplo clique num equipamento ou anel da mochila: equipa (pedido do usuário em 2026-12-10). Contado
+        // aqui porque o 1º clique redesenha o painel e o navegador perde o "dblclick"
+        const k = t.dataset.isel, now = performance.now(), dbl = this._lastK === k && now - (this._lastT || 0) < 350 && !t.closest('.inv-right');
+        this._lastK = k; this._lastT = now; this.sel = k;
+        if (dbl) {
+          this._lastK = null;
+          const it = this.all().find(x => x.key === k);
+          if (it && ((it.kind === 'gear' && !it.worn) || (it.kind === 'ring' && !it.eq))) this.act('equip');
+        }
+      }
       else if (t.dataset.ieq) { if (t.dataset.ieq !== 'bota') this.sel = 'eq:' + t.dataset.ieq; }
       else if (t.dataset.ipage) { const n = this.pages(); this.page = t.dataset.ipage === '<' ? Math.max(0, this.page - 1) : t.dataset.ipage === '>' ? Math.min(n - 1, this.page + 1) : +t.dataset.ipage; }
       else if (t.dataset.iact) this.act(t.dataset.iact);
