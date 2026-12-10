@@ -572,6 +572,7 @@ class Enemy {
   hurt(d, dir) {
     this.hp -= d; this.flash = 6;
     this.onHurt(dir);
+    if (this.hp > 0) this.provoke();
     if (this.hp <= 0) this.kill();
   }
   onHurt() { }
@@ -591,17 +592,60 @@ class Enemy {
     const tb = World.at(tx, tyB);
     return (!World.isSolid(tx, ty) && !World.isOneWay(tx, ty)) || tb === '^' || World.isDoor(tb);
   }
-  // patrulha ou perseguição; devolve a velocidade a usar
+  // ---- IA melhorada (pedido do usuário em 2026-12-10) ----
+  // apanhou: fica bravo e se vira para quem bateu, mesmo sem ter visto
+  provoke() {
+    if (this.minion || this.isBoss) return;
+    const p = Game.player;
+    if (!(this.aggro > 0)) { FX.num(this.cx, this.y - 4, '!', '#ffcc33'); this.shout(); }
+    this.aggro = Math.max(this.aggro || 0, 150); this.lx = p.cx;
+    if (this.dir !== undefined) { const s = Math.sign(p.cx - this.cx); if (s) this.dir = s; }
+  }
+  // avisa os bichos de chão por perto (eles reagem com um pequeno atraso)
+  shout() {
+    for (const e of Game.enemies) {
+      if (e === this || e.dead || e.isBoss || e.minion || e.aggro > 0 || e.dir === undefined) continue;
+      if (Math.abs(e.cx - this.cx) < 120 && Math.abs(e.cy - this.cy) < 48) {
+        e.aggro = 90; e.lx = Game.player.cx; e.callT = 8 + (Math.random() * 18 | 0);
+        FX.num(e.cx, e.y - 4, '?', '#ffd88a');
+      }
+    }
+  }
+  // parede de 1 bloco à frente com espaço em cima: dá para subir pulando
+  canStep(dir) {
+    const tx = Math.floor((dir > 0 ? this.x + this.w + 1 : this.x - 1) / T), ty = Math.floor((this.y + this.h - 1) / T);
+    return World.isSolid(tx, ty) && !World.isSolid(tx, ty - 1) && !World.isSolid(tx, ty - 2) && World.at(tx, ty - 1) !== '^' && !World.isSolid(Math.floor(this.cx / T), ty - 1);
+  }
+  // buraco de até 2 blocos com chão firme (sem espinho) do outro lado: dá para pular por cima
+  canLeap(dir) {
+    const ax = dir > 0 ? this.x + this.w + 1 : this.x - 1, tx0 = Math.floor(ax / T), fy = Math.floor((this.y + this.h + 2) / T), by = Math.floor((this.y + this.h - 2) / T);
+    for (let k = 1; k <= 3; k++) {
+      const tx = tx0 + dir * k;
+      if (World.isSolid(tx, by) || World.isSolid(tx, by - 1)) return false; // parede no caminho
+      if (World.isSolid(tx, fy) || World.isOneWay(tx, fy)) return World.at(tx, by) !== '^' && !World.isDoor(World.at(tx, by));
+    }
+    return false;
+  }
+  // patrulha ou perseguição; devolve a velocidade a usar. Lembra onde viu o jogador por último,
+  // chama os amigos, sobe degraus e pula buracos pequenos
   groundAI(range, walk, run) {
     const p = Game.player, sees = this.seesPlayer(range);
-    if (sees) { if (!this.aggro) FX.num(this.cx, this.y - 4, '!', '#ffcc33'); this.aggro = 90; }
+    if (sees) { if (!(this.aggro > 0)) { FX.num(this.cx, this.y - 4, '!', '#ffcc33'); this.shout(); } this.aggro = 120; this.lx = p.cx; }
     else if (this.aggro > 0) this.aggro--;
+    if (this.callT > 0) { this.callT--; return 0; } // ouviu o chamado: vira e se prepara
     if (this.aggro > 0) {
-      const dx = p.cx - this.cx;
+      const tx = sees ? p.cx : (this.lx ?? p.cx), dx = tx - this.cx;
+      // chegou onde viu por último e não acha: olha para os lados e desiste aos poucos
+      if (!sees && Math.abs(dx) < 6) { if (Game.frame % 40 === 0) this.dir *= -1; this.aggro = Math.min(this.aggro, 60); return 0; }
       if (Math.abs(dx) > 3) this.dir = Math.sign(dx);
-      // chegou na beirada ou em espinhos: espera ali, virado para o jogador
-      if (this.onGround && this.blockedAhead(this.dir)) return 0;
-      return this.dir * run;
+      const v = run * (.9 + (this.seed % 1) * .2); // cada um num passo, para não andarem grudados
+      if (this.onGround && this.hitWall && this.canStep(this.dir)) { this.vy = -3.9; return this.dir * v; }
+      if (this.onGround && this.blockedAhead(this.dir)) {
+        // pula o buraco se o jogador não estiver lá embaixo
+        if (p.cy - this.cy < 24 && this.canLeap(this.dir)) { this.vy = -3.6; return this.dir * Math.max(v, 1.5); }
+        return 0;
+      }
+      return this.dir * v;
     }
     return this.dir * walk;
   }
@@ -637,8 +681,25 @@ class Crawler extends Enemy {
   onHurt(dir) { this.kbT = 8; this.vx = dir * 2.6; this.vy = -1.5; }
   update() {
     if (this.flash) this.flash--;
-    const walk = .5 + this.tier * .05;
-    if (this.kbT > 0) { this.kbT--; this.vx *= .85; } else this.vx = this.groundAI(140, walk, walk * 1.9);
+    const walk = .5 + this.tier * .05, p = Game.player;
+    this.dcd = (this.dcd ?? 60 + Math.random() * 60) - 1;
+    if (this.kbT > 0) { this.kbT--; this.vx *= .85; this.windT = this.dashT = 0; }
+    else if (this.windT > 0) {
+      // preparando o dash: para, treme e solta poeira (aviso para o jogador)
+      this.vx = 0;
+      if (Game.frame % 3 === 0) FX.parts.push({ x: this.cx - this.dir * 6, y: this.y + this.h, vx: -this.dir * .6, vy: -.4, life: 14, max: 14, size: 1, color: '#c8b48a', grav: 0, drag: .95 });
+      if (--this.windT === 0) this.dashT = 16;
+    } else if (this.dashT > 0) {
+      this.dashT--; this.vx = this.dir * (2.7 + this.tier * .05);
+      if (Game.frame % 2 === 0) FX.parts.push({ x: this.cx, y: this.cy, vx: 0, vy: 0, life: 10, max: 10, size: 2, color: this.colors[0], grav: 0, drag: 1 });
+      if (this.onGround && this.blockedAhead(this.dir)) this.dashT = 0;
+    } else {
+      this.vx = this.groundAI(140, walk, walk * 1.9);
+      const dx = p.cx - this.cx;
+      if (this.aggro > 0 && this.onGround && this.dcd <= 0 && Math.abs(dx) > 14 && Math.abs(dx) < 60 && Math.abs(p.cy - this.cy) < 20 && this.seesPlayer(70) && !this.blockedAhead(Math.sign(dx))) {
+        this.dir = Math.sign(dx); this.windT = 20; this.dcd = 120 + Math.random() * 80;
+      }
+    }
     this.vy = Math.min(this.vy + GRAV, MAXFALL);
     moveBody(this);
     if (this.kbT === 0 && !(this.aggro > 0)) {
@@ -651,7 +712,7 @@ class Crawler extends Enemy {
       }
     }
   }
-  draw(c, X, Y, f) { Art.crawler(c, this, X, Y, f); }
+  draw(c, X, Y, f) { Art.crawler(c, this, X + (this.windT > 0 ? (f % 2 ? 1 : -1) : 0), Y, f); }
 }
 
 class Flyer extends Enemy {
@@ -671,19 +732,31 @@ class Flyer extends Enemy {
     this.xp = minion ? 0 : Math.round(5 * tierMul(tier, 1.6));
     this.minion = minion;
   }
-  onHurt(dir) { this.kbT = 12; this.vx = dir * 3.4; this.vy = -1.2; }
+  onHurt(dir) { this.kbT = 12; this.vx = dir * 3.4; this.vy = -1.2; this.swoopT = 0; this.seen = 120; }
+  // enxerga o jogador sem parede no meio (confere de 10 em 10 quadros); depois de ver, lembra um tempo
+  eyes(p) {
+    if ((this.t + (this.seed * 10 | 0)) % 10 === 0) { if (Cls.los(this.cx, this.cy, p.cx, p.cy - 2)) this.seen = 120; }
+    return (this.seen = (this.seen || 0) - 1) > 0;
+  }
   update() {
     if (this.flash) this.flash--;
     this.t++;
     const p = Game.player;
     const dx = p.cx - this.cx, dy = (p.cy - 4) - this.cy, d = Math.hypot(dx, dy) || 1;
     if (this.kbT > 0) { this.kbT--; this.vx *= .9; this.vy *= .9; }
-    else if ((d < 130 || this.minion) && p.state === 'normal') { this.vx += dx / d * .07; this.vy += dy / d * .07; }
+    else if (this.swoopT > 0) { this.swoopT--; } // rasante: segue em linha reta
+    else if ((this.minion || (d < 130 && this.eyes(p))) && p.state === 'normal') {
+      // ziguezague em volta do caminho (mais difícil de acertar) e rasante quando chega perto
+      const wv = Math.sin(this.t * .12 + this.seed) * .05;
+      this.vx += dx / d * .07 - dy / d * wv; this.vy += dy / d * .07 + dx / d * wv;
+      this.scd = (this.scd ?? 60) - 1;
+      if (!this.minion && d < 70 && this.scd <= 0) { this.swoopT = 18; this.scd = 110 + Math.random() * 60; this.vx = dx / d * 2.6; this.vy = dy / d * 2.6; }
+    }
     else {
       this.vx += (this.hx - this.x) * .002;
       this.vy += (this.hy + Math.sin(this.t * .05) * 4 - this.y) * .004;
     }
-    const max = this.kbT > 0 ? 4 : 1.1 + this.tier * .03, sp = Math.hypot(this.vx, this.vy);
+    const max = this.kbT > 0 ? 4 : this.swoopT > 0 ? 2.6 : 1.1 + this.tier * .03, sp = Math.hypot(this.vx, this.vy);
     if (sp > max) { this.vx *= max / sp; this.vy *= max / sp; }
     this.vx *= .99; this.vy *= .99;
     moveBody(this);
@@ -785,7 +858,8 @@ class Wasp extends Enemy {
       max = 3.8;
       if (++this.st > 16 || this.hitWall) { this.state = 'rest'; this.st = 0; }
     } else {
-      this.vx *= .9; this.vy *= .9;
+      // depois do ataque recua um pouco antes de tentar de novo
+      this.vx = this.vx * .9 - Math.sign(dx) * .05; this.vy = this.vy * .9 - .03;
       if (++this.st > 50) { this.state = 'hover'; this.st = 0; }
     }
     const sp = Math.hypot(this.vx, this.vy);
@@ -809,8 +883,26 @@ class Golem extends Enemy {
   onHurt(dir) { this.kbT = 4; this.vx = dir * 1.2; }
   update() {
     if (this.flash) this.flash--;
-    const walk = .32 + this.tier * .015;
-    if (this.kbT > 0) { this.kbT--; this.vx *= .8; } else this.vx = this.groundAI(120, walk, walk * 1.7);
+    const walk = .32 + this.tier * .015, p = Game.player;
+    this.scd = (this.scd ?? 90 + Math.random() * 90) - 1;
+    if (this.kbT > 0) { this.kbT--; this.vx *= .8; }
+    else if (this.windT > 0) {
+      // levanta os braços e treme antes do pisão (aviso)
+      this.vx = 0;
+      if (Game.frame % 4 === 0) FX.parts.push({ x: this.x + Math.random() * this.w, y: this.y + this.h, vx: 0, vy: -.7, life: 18, max: 18, size: 1, color: '#8fd06a', grav: 0, drag: 1 });
+      if (--this.windT === 0 && this.onGround) {
+        const fy = this.y + this.h, o = { h: 8, c1: '#6a6a72', c2: '#8fd06a' };
+        const a = new Wave(this.x - 10, fy, -1, 1.7, o), b = new Wave(this.x + this.w + 1, fy, 1, 1.7, o);
+        a.life = b.life = 55; Game.projectiles.push(a, b);
+        FX.burst(this.cx, fy - 2, 14, ['#6a6a72', '#8fd06a', '#c8b48a'], { speed: 2, life: 24 });
+        Game.shake = Math.max(Game.shake || 0, 3); Sfx.play('kill');
+      }
+    } else {
+      this.vx = this.groundAI(120, walk, walk * 1.7);
+      if (this.aggro > 0 && this.onGround && this.scd <= 0 && Math.abs(p.cx - this.cx) < 100 && Math.abs(p.cy - this.cy) < 24 && this.seesPlayer(110)) {
+        this.windT = 34; this.scd = 220 + Math.random() * 100;
+      }
+    }
     this.vy = Math.min(this.vy + GRAV, MAXFALL);
     moveBody(this);
     if (this.kbT === 0 && !(this.aggro > 0)) {
@@ -823,7 +915,7 @@ class Golem extends Enemy {
       }
     }
   }
-  draw(c, X, Y, f) { Art.golem(c, this, X, Y, f); }
+  draw(c, X, Y, f) { Art.golem(c, this, X + (this.windT > 0 ? (f % 2 ? 1 : -1) : 0), Y - (this.windT > 0 && this.windT < 10 ? 1 : 0), f); }
 }
 
 // coletáveis
