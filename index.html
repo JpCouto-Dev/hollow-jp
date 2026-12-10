@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Hollow JP · v0.2 idle</title>
-  <link rel="stylesheet" href="css/style.css?v=41">
+  <link rel="stylesheet" href="css/style.css?v=42">
   <link rel="stylesheet" href="css/skin.css?v=2">
 </head>
 <body>
@@ -54,6 +54,7 @@
         <button class="nav-btn" data-panel="p-tarefas" title="Tarefas diárias e desafios (L)"><i>📜</i><span>Tarefas</span><em id="nav-quest-count" class="badge attr">0</em></button>
         <button class="nav-btn" data-panel="p-status" title="Status (U)"><i>📈</i><span>Status</span><em id="nav-attr-count" class="badge attr">0</em></button>
         <button class="nav-btn" data-panel="p-inv" title="Inventário (I)"><i>🎒</i><span>Inventário</span><em id="nav-bag-count" class="badge">0</em></button>
+        <button class="nav-btn" data-panel="p-auto" title="Automação (O)"><i>⚙️</i><span>Automação</span></button>
         <button class="nav-btn" data-panel="p-mapa" title="Mapa (M)"><i>🗺️</i><span>Mapa</span></button>
         <button class="nav-btn" data-panel="p-registro" title="Registro"><i>📊</i><span>Analyzer</span></button>
         <button class="nav-btn" data-panel="p-bestiario" title="Bestiário"><i>📖</i><span>Bestiário</span></button>
@@ -83,14 +84,36 @@
           <div class="cls-res" id="pf-res"></div>
           <div class="tf-box" id="pf-tf"></div>
           <div class="chips" id="pf-chips"></div>
-          <div class="pot-auto" title="Toma a poção sozinho quando a barra cai abaixo do valor escolhido (no AUTO e jogando na mão)">
-            <span class="pa-title">Poções automáticas</span>
-            <label><i class="pa-dot vida"></i>Vida abaixo de <select id="pa-vida"></select><em id="pa-vida-n">×0</em></label>
-            <label><i class="pa-dot ess"></i>Essência abaixo de <select id="pa-ess"></select><em id="pa-ess-n">×0</em></label>
+          <div class="pfoot"><span class="bot-tag" id="pf-bot-tag">Bot</span> <b id="pf-bot">Caçando</b><span class="grow"></span><span class="frag">◆ <b id="pf-frags">0</b></span><span class="frag gold-frag" title="Fragmentos Dourados">✦ <b id="pf-gold">0</b></span></div>
+        </div>
+      </section>
+
+      <!-- AUTOMAÇÃO: potes de Vida e Essência e voltar à hunt (js/automacao.js) -->
+      <section class="panel" id="p-auto" data-pos="left:50%;top:92px;transform:translateX(-50%)">
+        <div class="ph"><span class="pico">⚙</span><div class="ptitle"><small>HOLLOW JP</small>AUTOMAÇÃO</div>
+          <div class="pbtns"><button data-act="lock">🔓</button><button data-act="min">▭</button><button data-act="close">✕</button></div></div>
+        <div class="pb">
+          <div class="au-row vida" data-k="vida">
+            <div class="au-top"><b><i class="pa-dot vida"></i>Vida</b><button class="au-tog" data-autog="vida">Ligado</button></div>
+            <small class="au-sub">usar abaixo de <span data-aupct="vida">50</span>%</small>
+            <div class="au-sl"><input type="range" min="5" max="95" step="5" data-ausl="vida"><b data-aupct2="vida">50%</b></div>
+            <div class="au-pot"><img data-auico="vida" alt=""><b data-aun="vida">0</b></div>
+          </div>
+          <div class="au-row ess" data-k="essencia">
+            <div class="au-top"><b><i class="pa-dot ess"></i>Essência</b><button class="au-tog" data-autog="essencia">Ligado</button></div>
+            <small class="au-sub">usar abaixo de <span data-aupct="essencia">50</span>%</small>
+            <div class="au-sl"><input type="range" min="5" max="95" step="5" data-ausl="essencia"><b data-aupct2="essencia">50%</b></div>
+            <div class="au-pot"><img data-auico="essencia" alt=""><b data-aun="essencia">0</b></div>
+          </div>
+          <div class="au-ret">
+            <div class="au-top"><b>Voltar à hunt ao morrer</b><button class="au-tog" data-autog="ret">Ligado</button></div>
+            <small>só volta enquanto houver Poção de Vida na mochila; senão renasce na Clareira Musgosa</small>
+          </div>
+          <div class="au-buy pot-auto">
+            <span class="pa-title">Compra automática</span>
             <label class="pa-buy" title="Quando a Poção de Vida acabar, compra esta quantidade com Fragmentos comuns"><input type="checkbox" id="pa-buy-vida"> <i class="pa-dot vida"></i>Comprar Vida quando acabar: <input type="number" id="pa-buy-q-vida" min="1" max="9999" step="1" inputmode="numeric" value="10"></label>
             <label class="pa-buy" title="Quando a Poção de Essência acabar, compra esta quantidade com Fragmentos comuns"><input type="checkbox" id="pa-buy-essencia"> <i class="pa-dot ess"></i>Comprar Essência quando acabar: <input type="number" id="pa-buy-q-essencia" min="1" max="9999" step="1" inputmode="numeric" value="10"></label>
           </div>
-          <div class="pfoot"><span class="bot-tag" id="pf-bot-tag">Bot</span> <b id="pf-bot">Caçando</b><span class="grow"></span><span class="frag">◆ <b id="pf-frags">0</b></span><span class="frag gold-frag" title="Fragmentos Dourados">✦ <b id="pf-gold">0</b></span></div>
         </div>
       </section>
 
@@ -291,7 +314,7 @@
     </main>
   </div>
 
-  <script src="js/input.js?v=14"></script>
+  <script src="js/input.js?v=15"></script>
   <script src="js/classes.js?v=22"></script>
   <script src="js/rooms.js?v=14"></script>
   <script src="js/gear.js?v=15"></script>
@@ -305,8 +328,8 @@
   <script src="js/hero-anim.js?v=17"></script>
   <script src="js/hero.js?v=22"></script>
   <script src="js/hero-sheet.js?v=19"></script>
-  <script src="js/ui.js?v=42"></script>
-  <script src="js/game.js?v=85"></script>
+  <script src="js/ui.js?v=43"></script>
+  <script src="js/game.js?v=86"></script>
   <script src="js/intro.js?v=4"></script>
   <script src="js/bosses.js?v=10"></script>
   <script src="js/quests.js?v=11"></script>
@@ -323,5 +346,6 @@
   <script src="js/inventory.js?v=5"></script>
   <script src="js/loot.js?v=7"></script>
   <script src="js/update.js?v=1"></script>
+  <script src="js/automacao.js?v=1"></script>
 </body>
 </html>

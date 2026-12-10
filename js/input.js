@@ -27,6 +27,7 @@ const Input = (() => {
     quests: ['KeyL'],
     gear: ['KeyE'],
     auto: ['KeyT'],
+    autom: ['KeyO'],
   };
   // teclas escolhidas pela pessoa (Menu > Controles); o que não foi mudado fica no padrão
   const KEYS_KEY = 'musgo_keys';
@@ -69,7 +70,7 @@ const Input = (() => {
     ACTIONS: [
       ['left', 'Andar para a esquerda'], ['right', 'Andar para a direita'], ['up', 'Cima / interagir / banco'], ['down', 'Baixo / descer plataforma'],
       ['jump', 'Pular'], ['attack', 'Atacar'], ['dash', 'Dash'], ['heal', 'Poção de Vida'],
-      ['auto', 'Modo automático'], ['map', 'Mapa'], ['bag', 'Mochila'], ['gear', 'Equipamento'], ['status', 'Status'], ['quests', 'Tarefas'], ['pause', 'Menu / pausa'],
+      ['auto', 'Modo automático'], ['map', 'Mapa'], ['bag', 'Mochila'], ['gear', 'Equipamento'], ['status', 'Status'], ['quests', 'Tarefas'], ['autom', 'Automação'], ['pause', 'Menu / pausa'],
     ],
     // a tecla sai de qualquer outra ação (uma tecla = uma ação só)
     setKey(a, i, code) {

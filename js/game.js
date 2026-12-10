@@ -1305,8 +1305,14 @@ const Game = {
 
   respawn() {
     if (this.arena) return this.leaveArena('Você caiu! Pode tentar de novo no painel Bosses.');
-    // renasce no começo do mesmo mapa e na mesma dificuldade em que morreu (pedido do usuário)
-    const id = World.id, hd = this.huntD();
+    // renasce no começo do mesmo mapa e na mesma dificuldade em que morreu (pedido do usuário).
+    // Painel Automação: "Voltar à hunt ao morrer" desligado, ou sem Poção de Vida → renasce na Clareira Musgosa
+    let id = World.id, hd = this.huntD();
+    const pots = (S.potions && S.potions.vida) || 0;
+    if (id !== 'clareira' && (S.autoReturn === false || pots <= 0)) {
+      id = 'clareira'; hd = 0; S.hunt = 'clareira'; S.huntD = 0;
+      UI.toast(S.autoReturn === false ? 'Voltar à hunt desligado: você renasceu na Clareira Musgosa' : 'Sem Poção de Vida: você renasceu na Clareira Musgosa', 'warn');
+    }
     this.transition(() => {
       const p = this.player;
       p.reset(); S.essence = 0;
@@ -1802,6 +1808,7 @@ function step() {
   if (Input.realHit('pause')) { UI.togglePause(true); return; }
   if (Input.realHit('map')) UI.togglePanel('p-mapa');
   if (Input.realHit('bag')) Inv.open();
+  if (Input.realHit('autom')) UI.togglePanel('p-auto');
   if (Input.realHit('status')) UI.togglePanel('p-status');
   if (Input.realHit('quests')) UI.togglePanel('p-tarefas');
   if (Input.realHit('gear')) Inv.open('equip');

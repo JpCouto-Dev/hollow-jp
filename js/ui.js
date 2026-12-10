@@ -32,7 +32,7 @@ const controlsHTML = () => `
   <div>${keyKbd('map')} ${keyKbd('bag')} ${keyKbd('pause')}</div><span>Mapa · Mochila · Pausa</span>
   <div class="ctl-tip">Troque as teclas em <b>Menu › Controles</b></div>`;
 
-const DEFAULT_HIDDEN = ['p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis', 'p-inv'];
+const DEFAULT_HIDDEN = ['p-auto', 'p-bestiario', 'p-hunts', 'p-bosses', 'p-forja', 'p-status', 'p-tarefas', 'p-equip', 'p-loja', 'p-aneis', 'p-inv'];
 
 // ---------- poções da Loja (ainda sem efeito; só aparecem na lista) ----------
 const POTIONS = [
@@ -192,11 +192,7 @@ const UI = {
     $('t-exp').addEventListener('click', () => this.exportSaves());
     $('t-imp').addEventListener('click', () => $('t-imp-file').click());
     $('t-imp-file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) this.importSaves(f); });
-    // Perfil: limites das poções no AUTO
-    const potOpts = '<option value="0">Desligado</option>' + [10, 20, 30, 40, 50, 60, 70, 80, 90].map(v => `<option value="${v}">${v}%</option>`).join('');
-    $('pa-vida').innerHTML = potOpts; $('pa-ess').innerHTML = potOpts;
-    const potSet = (k, el) => el.addEventListener('change', () => { S.potAuto = Object.assign({}, S.potAuto, { [k]: +el.value }); writeSave(); });
-    potSet('vida', $('pa-vida')); potSet('essencia', $('pa-ess'));
+    // compra automática das poções (fica no painel Automação)
     for (const pt of POTIONS) {
       const set = o => { S.potBuy = Object.assign({}, S.potBuy, { [pt.id]: Object.assign({}, potBuyOf(pt.id), o) }); writeSave(); };
       $('pa-buy-' + pt.id).addEventListener('change', e => { set({ on: e.target.checked }); if (e.target.checked) potionAutoBuy(); });
@@ -394,11 +390,7 @@ const UI = {
     $('pf-ess').style.width = (S.essence / 99 * 100) + '%';
     $('pf-ess-txt').textContent = `${S.essence} / 99`;
     $('pf-frags').textContent = fmt(S.frags);
-    { const pa = S.potAuto || {}, pv = $('pa-vida'), pe = $('pa-ess');
-      if (document.activeElement !== pv && pv.value !== String(pa.vida || 0)) pv.value = String(pa.vida || 0);
-      if (document.activeElement !== pe && pe.value !== String(pa.essencia || 0)) pe.value = String(pa.essencia || 0);
-      const nv = (S.potions && S.potions.vida) || 0, ne = (S.potions && S.potions.essencia) || 0;
-      $('pa-vida-n').textContent = '×' + fmt(nv); $('pa-ess-n').textContent = '×' + fmt(ne);
+    {
       for (const pt of POTIONS) {
         const ab = potBuyOf(pt.id), cb = $('pa-buy-' + pt.id), qi = $('pa-buy-q-' + pt.id);
         if (cb.checked !== !!ab.on) cb.checked = !!ab.on;
@@ -899,7 +891,7 @@ Os ${Slots.list.length} personagens que estão agora neste navegador serão troc
     $('pause-controls').innerHTML = controlsHTML();
     const hint = document.querySelector('#dialog .dlg-hint'); if (hint) hint.textContent = Input.keyText('up') + ' / ' + Input.keyText('jump') + ' / Enter para fechar';
     // dica das teclas nos botões da barra
-    const tip = { 'p-equip': ['gear', 'Equipamento'], 'p-tarefas': ['quests', 'Tarefas diárias e desafios'], 'p-status': ['status', 'Status'], 'p-inv': ['bag', 'Inventário'], 'p-mapa': ['map', 'Mapa'] };
+    const tip = { 'p-equip': ['gear', 'Equipamento'], 'p-tarefas': ['quests', 'Tarefas diárias e desafios'], 'p-status': ['status', 'Status'], 'p-inv': ['bag', 'Inventário'], 'p-auto': ['autom', 'Automação'], 'p-mapa': ['map', 'Mapa'] };
     for (const [p, [a, n]] of Object.entries(tip)) { const b = document.querySelector('#navbar [data-panel="' + p + '"]'); if (b) b.title = n + ' (' + Input.keyText(a) + ')'; }
     const menu = document.querySelector('#navbar [data-action="menu"]'); if (menu) menu.title = 'Menu (' + Input.keyText('pause') + ')';
     if ($('tb-menu')) $('tb-menu').title = 'Menu (' + Input.keyText('pause') + ')';
