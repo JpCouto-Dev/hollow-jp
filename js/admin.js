@@ -20,7 +20,7 @@ const Admin = {
     const p = document.createElement('section');
     p.className = 'panel'; p.id = 'p-admin'; p.dataset.pos = 'left:50%;top:104px;transform:translateX(-50%)';
     p.innerHTML = `
-      <div class="ph"><span class="pico">🛠</span><div class="ptitle"><small>HOLLOW JP</small>ADMIN</div>
+      <div class="ph"><span class="pico">🛠</span><div class="ptitle"><small>NIGHT IS NEVER ABSOLUTE</small>ADMIN</div>
         <div class="pbtns"><button data-act="lock">🔓</button><button data-act="close">✕</button></div></div>
       <div class="pb">
         <fieldset><legend>Velocidade</legend><div class="ad-row" id="ad-speed"></div></fieldset>

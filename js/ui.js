@@ -882,8 +882,8 @@ const UI = {
     const data = {};
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('musgo_')) data[k] = localStorage.getItem(k); }
     const d = new Date(), p = n => String(n).padStart(2, '0');
-    const name = `hollow-jp-saves-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
-    const blob = new Blob([JSON.stringify({ game: 'hollow-jp', when: d.toISOString(), data }, null, 1)], { type: 'application/json' });
+    const name = `night-is-never-absolute-saves-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
+    const blob = new Blob([JSON.stringify({ game: 'night-is-never-absolute', when: d.toISOString(), data }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     this.toast(`Saves exportados (${Slots.list.length} personagens)`, 'info');
@@ -892,9 +892,9 @@ const UI = {
     const r = new FileReader();
     r.onload = () => {
       let o = null; try { o = JSON.parse(r.result); } catch (e) { }
-      const data = o && o.game === 'hollow-jp' && o.data;
+      const data = o && (o.game === 'night-is-never-absolute' || o.game === 'hollow-jp') && o.data; // aceita os arquivos exportados com o nome antigo
       let list = null; try { list = JSON.parse(data && data.musgo_slots); } catch (e) { }
-      if (!data || !Array.isArray(list)) return this.toast('Esse arquivo não é um save do Hollow JP', 'warn');
+      if (!data || !Array.isArray(list)) return this.toast('Esse arquivo não é um save do Night Is Never Absolute', 'warn');
       const names = list.map(x => x && x.name).filter(Boolean).join(', ') || 'nenhum';
       if (!confirm(`Importar ${list.length} personagens (${names})?
 

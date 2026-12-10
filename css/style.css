@@ -1,5 +1,5 @@
 /* ============================================================
-   Hollow JP — interface em painéis (estilo cliente de jogo)
+   Night Is Never Absolute (antes Hollow JP) — interface em painéis (estilo cliente de jogo)
    ============================================================ */
 :root {
   --gold: #d9b26a;
@@ -986,3 +986,9 @@ body.framed .au-ret .au-top b { font-size: 12.5px; }
 #game-rz:hover { opacity: 1; }
 body.framed #game-rz { display: block; }
 body.framed #p-auto, body.framed #p-registro, body.framed #p-perfil { width: max(250px, calc(var(--side) - 20px)); }
+/* logo com o nome novo (Night Is Never Absolute): duas linhas */
+.logo { font-size: 34px; letter-spacing: 4px; line-height: 1.15; text-align: center; }
+.logo span { font-size: 40px; letter-spacing: 8px; }
+body.small .logo { font-size: 22px; letter-spacing: 3px; }
+body.small .logo span { font-size: 27px; letter-spacing: 5px; }
+.ptitle small { white-space: nowrap; }
