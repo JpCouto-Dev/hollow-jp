@@ -296,11 +296,10 @@ const UI = {
     const h = document.createElement('div');
     h.className = 'rz'; h.title = 'Arraste para aumentar ou diminuir · duplo clique volta ao normal';
     p.appendChild(h);
-    // (o cadeado só impede de arrastar a janela; o tamanho sempre pode mudar)
     h.addEventListener('pointerdown', e => {
+      if (p.classList.contains('locked')) return;
       e.preventDefault(); e.stopPropagation();
-      if (!p.classList.contains('locked')) this.anchorTopLeft(p);
-      else { const o = getComputedStyle(p); if (!p.style.scale && o.transform === 'none') p.style.transformOrigin = (p.style.right && p.style.right !== 'auto' ? 'top right' : 'top left'); }
+      this.anchorTopLeft(p);
       const s0 = parseFloat(p.style.scale) || 1, r = p.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
       p.classList.add('dragging'); h.setPointerCapture(e.pointerId);
       const mv = ev => {
@@ -311,7 +310,7 @@ const UI = {
       const up = () => {
         h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
         p.classList.remove('dragging');
-        this.saveLayout(p, p.classList.contains('locked') ? { scale: +p.style.scale || 1, origin: p.style.transformOrigin } : { pos: `left:${p.style.left};top:${p.style.top}`, scale: +p.style.scale || 1 });
+        this.saveLayout(p, { pos: `left:${p.style.left};top:${p.style.top}`, scale: +p.style.scale || 1 });
       };
       h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
     });
@@ -376,7 +375,7 @@ const UI = {
     // o Mapa não fica mais aberto como painel: sempre começa fechado (abre por Tab, M ou o botão da barra)
     p.classList.toggle('hidden', p.id === 'p-mapa' ? true : (L.hidden ?? DEFAULT_HIDDEN.includes(p.id)));
     p.classList.toggle('min', !!L.min);
-    if (L.scale && L.scale !== 1 && p.id !== 'p-mapa') { p.style.scale = L.scale; p.style.transformOrigin = L.origin || 'top left'; }
+    if (L.scale && L.scale !== 1 && p.id !== 'p-mapa') { p.style.scale = L.scale; p.style.transformOrigin = 'top left'; }
     p.classList.toggle('locked', !!L.locked);
     this.syncLock(p);
   },
