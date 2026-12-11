@@ -32,12 +32,17 @@ const Outfits = {
   // 5 no alto, 6 mirando, 7 flecha solta, 8 pouso, 9 mira p/ cima, 10 mira p/ baixo, 11 queda (1º GIF),
   // 12 puxando o arco (1º), 13 mirando (1º). sc = ajuste de escala dos quadros do 1º GIF (boneco 2% maior).
   // pose = qual quadro o jogo usa em cada situação (no lugar de Hero.POSE da classe).
-  // Segurando cima/baixo (parado ou no ar) usa os quadros 9 (mira para cima) e 10 (olha para baixo)
+  // Segurando cima/baixo (parado ou no ar) usa os quadros 9 (mira para cima) e 10 (olha para baixo).
+  // Olhar para cima no chão (pedido do usuário): o quadro parado com só a cabeça inclinada para trás
+  // (look; vira o quadro 14). O corpo, o arco e a aljava ficam iguais
   SHEET: {
     verde: { cls: 'arqueiro', src: 'img/herois/arqueiro-verde.png?v=2', h: 43,
       boxes: [[0, 0, 110, 146], [110, 0, 239, 146], [239, 0, 365, 146], [365, 0, 507, 146], [507, 0, 624, 146], [624, 0, 749, 146], [749, 0, 895, 146], [895, 0, 1080, 146], [1080, 0, 1207, 146], [1207, 0, 1310, 146], [1310, 0, 1417, 146], [1417, 0, 1525, 146], [1525, 0, 1684, 146], [1684, 0, 1878, 146]],
       sc: { 11: 123 / 126, 12: 123 / 126, 13: 123 / 126 },
-      poses: { idle: [0], run: [1, 2, 3], atk0: [12, 13, 7], atk1: [12, 6, 7], jump: [4, 5], fall: [11], land: [8], up: [9], down: [10], lookUp: [9], lookDown: [10], jumpUp: [9], jumpDown: [10] },
+      poses: { idle: [0], run: [1, 2, 3], atk0: [12, 13, 7], atk1: [12, 6, 7], jump: [4, 5], fall: [11], land: [8], up: [9], down: [10], lookUp: [14], lookDown: [10], jumpUp: [9], jumpDown: [10] },
+      // cabeça: o que está acima do pescoço (ny) entre x0 e x1 gira ang em volta de (px, ny); aljava (x < L)
+      // e ponta do arco (x > R, y > RY), marrons/brancas com o contorno, ficam paradas. Medidas no quadro 0
+      look: { from: 0, ang: -0.2, x0: 24, x1: 100, ny: 79, px: 62, L: 44, R: 80, RY: 66 },
       pose: { up: ['up', 0], down: ['down', 0], land: ['land', 0], fall: [0], rise: [0], apex: [1], row: 4 },
       hood: { half: [9] } },   // alinha os quadros pelo capuz verde (o 9, inclinado para trás, só pela metade)
   },
@@ -66,6 +71,7 @@ const Outfits = {
     const s = S.h / Math.max(1, b - t + 1);
     const frames = B.map((bx, i) => HeroSheet.frame(d, im.width, bx, s * ((S.sc && S.sc[i]) || 1), false, false));
     if (S.hood) this.alignHood(frames, S.hood.half || []);
+    if (S.look) { const q = this.lookHead(d, im.width, B[S.look.from], S.look, s * ((S.sc && S.sc[S.look.from]) || 1), frames[S.look.from]); if (q) frames.push(q); }
     const o = { _fx: base._fx };
     if (S.pose) o._pose = S.pose;
     for (const a in S.poses) o[a] = S.poses[a].map(i => frames[i]);
@@ -86,6 +92,43 @@ const Outfits = {
     const ref = hx(frames[0]); if (ref === null) return;
     const r = ref - frames[0].ax;
     frames.forEach((Q, i) => { if (!i) return; const h = hx(Q); if (h === null) return; const want = Math.round(h - r); Q.ax = half.includes(i) ? Math.round((Q.ax + want) / 2) : want; });
+  },
+
+  // olhar para cima com só a cabeça: gira a cabeça na prancha grande (antes de reduzir, o rosto não deforma)
+  lookHead(d, W, [bx0, by0, bx1, by1], o, s, ref) {
+    const w = bx1 - bx0, h = by1 - by0, N = w * h, src = new Uint8ClampedArray(N * 4);
+    for (let y = 0; y < h; y++) src.set(d.subarray(((by0 + y) * W + bx0) * 4, ((by0 + y) * W + bx1) * 4), y * w * 4);
+    const side = (x, y) => x < o.L || (x > o.R && y > o.RY), prop = new Uint8Array(N);
+    for (let p = 0; p < N; p++) {
+      const i = p * 4; if (!src[i + 3]) continue;
+      const x = p % w, y = (p / w) | 0; if (!side(x, y)) continue;
+      const r = src[i], g = src[i + 1], b = src[i + 2], mn = Math.min(r, g, b), mx = Math.max(r, g, b);
+      if ((mn > 150 && mx - mn < 60) || (r > g && g >= b && r - b > 35 && r < 230 && !(r > 200 && g > 150))) prop[p] = 1;   // penas brancas, madeira marrom
+    }
+    for (let k = 0; k < 2; k++) {   // + o contorno escuro em volta
+      const add = [];
+      for (let p = 0; p < N; p++) {
+        if (prop[p] || !src[p * 4 + 3] || Math.max(src[p * 4], src[p * 4 + 1], src[p * 4 + 2]) > 80 || !side(p % w, (p / w) | 0)) continue;
+        for (const q of [p - 1, p + 1, p - w, p + w]) if (q >= 0 && q < N && prop[q]) { add.push(p); break; }
+      }
+      for (const p of add) prop[p] = 1;
+    }
+    const head = new ImageData(w, h), body = new ImageData(w, h);
+    for (let p = 0; p < N; p++) {
+      const x = p % w, y = (p / w) | 0, T = y < o.ny && x >= o.x0 && x < o.x1 && !prop[p] ? head : body;
+      for (let k = 0; k < 4; k++) T.data[p * 4 + k] = src[p * 4 + k];
+    }
+    const [hc, hg] = HeroSheet.canvas(w, h); hg.putImageData(head, 0, 0);
+    const [c, g] = HeroSheet.canvas(w, h); g.putImageData(body, 0, 0);
+    g.drawImage(hc, o.x0, o.ny - 3, o.x1 - o.x0, 3, o.x0, o.ny - 3, o.x1 - o.x0, 3);   // gola: sem buraco no pescoço
+    g.save(); g.translate(o.px, o.ny); g.rotate(o.ang); g.drawImage(hc, -o.px, -o.ny); g.restore();
+    const pd = new ImageData(w, h); for (let p = 0; p < N; p++) if (prop[p] && ((p / w) | 0) < o.ny + 2) for (let k = 0; k < 4; k++) pd.data[p * 4 + k] = src[p * 4 + k];
+    const [pc, pg] = HeroSheet.canvas(w, h); pg.putImageData(pd, 0, 0); g.drawImage(pc, 0, 0);   // aljava e arco por cima, parados
+    const q = HeroSheet.frame(g.getImageData(0, 0, w, h).data, w, [0, 0, w, h], s, false, false);
+    // pés no mesmo lugar do quadro de origem (meio das 10 linhas de baixo)
+    const foot = Q => { const dd = Q.cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, Q.w, Q.h).data; let sx = 0, n = 0; for (let y = Q.h - 10; y < Q.h; y++) for (let x = 0; x < Q.w; x++) if (dd[(y * Q.w + x) * 4 + 3] > 128) { sx += x; n++; } return n ? sx / n : Q.ax; };
+    if (ref) q.ax = Math.round(ref.ax + foot(q) - foot(ref));
+    return q;
   },
 
   // ---------- pintura ----------
