@@ -42,15 +42,16 @@ const SKILLS = {
 // ============================================================
 //  Habilidade E (slot da arma). Por enquanto só o Mago tem (pedido do usuário em 2026-12-10, referência
 //  gif_mago-explosao-arcana1.gif): o mago carrega o cajado com um círculo mágico nos pés, solta uma explosão à
-//  frente e abre um portal de runas de pé, com vórtice e raios do cajado até ele, que fecha num redemoinho.
+//  frente e cria uma esfera de energia ligada ao cajado por raios, que explode no fim (o portal de runas da
+//  1ª versão virou esfera a pedido do usuário).
 //  As outras classes continuam com o slot E travado.
 // ============================================================
 const SKILLS2 = {
   mago: {
-    id: 'portal', name: 'Portal Arcano', cost: 40, cd: 18, icon: null, // ícone desenhado quando a prancha carrega
+    id: 'portal', name: 'Esfera Arcana', cost: 40, cd: 18, icon: null, // ícone desenhado quando a prancha carrega
     tip: {
-      forca: 'abre um portal de runas: explosão na abertura, 5 pulsos enquanto fica aberto e um golpe forte ao fechar (5,6x no total)',
-      alcance: 'à frente do Mago, no inimigo mais perto', atinge: 'todos dentro do portal',
+      forca: 'cria uma esfera de energia ligada ao cajado por raios: explosão ao surgir, 5 pulsos e explode no fim (5,6x no total)',
+      alcance: 'à frente do Mago, no inimigo mais perto', atinge: 'todos dentro da esfera',
     },
   },
 };
@@ -115,8 +116,8 @@ const SkillFX = {
     none: ['#5a1fd0', '#b070ff', '#f2e0ff'], fogo: ['#c02800', '#ff8a20', '#fff0b0'], gelo: ['#1a5ad0', '#6cc8ff', '#e8faff'],
     eletrico: ['#b08a00', '#ffe040', '#fffbe0'], sombrio: ['#3a0a6a', '#9a40f0', '#e6c8ff'],
   },
-  // ícone do slot E (pixel art, fundo transparente, no estilo dos ícones da Q): portal de runas de pé com o
-  // vórtice no meio, raios saindo e o cajado do Mago com o orbe na frente. Desenhado em 64 px e ampliado 2x sem
+  // ícone do slot E (pixel art, fundo transparente, no estilo dos ícones da Q): esfera de energia com o
+  // plasma girando, raios saindo e o cajado do Mago com o orbe na frente. Desenhado em 64 px e ampliado 2x sem
   // suavizar, para ficar com cara de pixel.
   portalIcon() {
     const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
@@ -124,19 +125,17 @@ const SkillFX = {
     // brilho de fundo
     let gr = g.createRadialGradient(32, 30, 2, 32, 30, 31); gr.addColorStop(0, '#d8b0ffaa'); gr.addColorStop(.6, '#7a3cff44'); gr.addColorStop(1, '#7a3cff00');
     g.fillStyle = gr; g.fillRect(0, 0, S, S);
-    // vórtice dentro do portal
-    gr = g.createRadialGradient(32, 30, 0, 32, 30, 20); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.25, '#e6ccff'); gr.addColorStop(.6, '#9450ff'); gr.addColorStop(1, '#3a1290');
-    g.fillStyle = gr; ell(15, 21); g.fill();
+    // esfera de energia: contorno escuro, corpo com núcleo claro, plasma girando e reflexo
+    g.fillStyle = '#12061f'; g.beginPath(); g.arc(34, 28, 21, 0, Math.PI * 2); g.fill();
+    gr = g.createRadialGradient(29, 23, 0, 34, 28, 19); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.3, '#e6ccff'); gr.addColorStop(.7, '#9450ff'); gr.addColorStop(1, '#4a16b0');
+    g.fillStyle = gr; g.beginPath(); g.arc(34, 28, 19, 0, Math.PI * 2); g.fill();
+    g.save(); g.beginPath(); g.arc(34, 28, 19, 0, Math.PI * 2); g.clip();
     g.strokeStyle = '#f4e8ff'; g.lineWidth = 1.3;
-    for (let i = 0; i < 3; i++) { g.beginPath(); for (let k = 0; k <= 10; k++) { const an = i * 2.09 + k * .42, r = 1.5 + k * 1.45; const x = 32 + Math.cos(an) * r * .72, y = 30 + Math.sin(an) * r; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
-    // aro do portal: contorno escuro, roxo, filete claro
-    g.lineWidth = 7; g.strokeStyle = '#12061f'; ell(20, 27); g.stroke();
-    g.lineWidth = 4.5; g.strokeStyle = '#6a2ee0'; ell(20, 27); g.stroke();
-    g.lineWidth = 1.4; g.strokeStyle = '#c9a0ff'; ell(18.5, 25.5); g.stroke();
-    // runas no aro
-    g.fillStyle = '#fff4c0';
-    for (let i = 0; i < 10; i++) { const an = i / 10 * Math.PI * 2 + .3, x = 32 + Math.cos(an) * 20, y = 30 + Math.sin(an) * 27; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); if (i % 2) g.fillRect(Math.round(x), Math.round(y) - 2, 1, 4); }
-    // raios saindo do portal
+    for (let i = 0; i < 3; i++) { g.beginPath(); for (let k = 0; k <= 10; k++) { const an = i * 2.09 + k * .42, r = k * 1.8; const x = 34 + Math.cos(an) * r, y = 28 + Math.sin(an) * r * .8; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    g.restore();
+    g.lineWidth = 1.2; g.strokeStyle = '#d8b8ff'; g.beginPath(); g.arc(34, 28, 18.5, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#ffffffcc'; g.beginPath(); g.ellipse(27, 20, 4.5, 2.4, -.6, 0, Math.PI * 2); g.fill();
+    // raios saindo da esfera
     const bolt = pts => { for (const [w, cl] of [[3, '#8a4cff'], [1.2, '#ffffff']]) { g.lineWidth = w; g.strokeStyle = cl; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); } };
     bolt([[46, 14], [52, 10], [50, 6], [58, 3]]);
     bolt([[48, 40], [54, 42], [52, 47], [60, 50]]);
@@ -172,7 +171,7 @@ const SkillFX = {
   },
   drawPortal(ctx, o, cx, cy) {
     const p = Game.player, col = this.PCOL[o.el] || this.PCOL.none, t = o.t;
-    const X = Math.round(o.x - cx), GY = Math.round(o.gy - cy), Y = GY - 38;
+    const X = Math.round(o.x - cx), GY = Math.round(o.gy - cy), Y = GY - 26;
     const tipX = Math.round(p.cx + o.dir * 10 - cx), tipY = Math.round(p.y + 3 - cy);
     ctx.save(); ctx.globalCompositeOperation = o.el === 'sombrio' ? 'source-over' : 'lighter';
     // 1) círculo mágico nos pés do Mago (abre na carga, some quando o portal abre)
@@ -194,50 +193,60 @@ const SkillFX = {
       const e = (t - 22) / 18; ctx.save(); ctx.translate(X, Y); ctx.globalAlpha = e < .4 ? 1 : (1 - e) / .6;
       this.put(ctx, this.get('boom1', o.el), 40 + 46 * Math.min(1, e * 2.2)); ctx.restore();
     }
-    // 4) o portal de pé (abre, pulsa, fecha num redemoinho)
+    // 4) a esfera de energia (cresce, pulsa com o plasma girando dentro, raios na borda; fecha comprimindo e explode)
+    //    (2026-12-10: o usuário pediu para trocar o portal de runas da 1ª versão por uma bola de energia)
     if (t >= 26) {
-      const open = Math.min(1, (t - 26) / 10), close = t > 92 ? Math.min(1, (t - 92) / 18) : 0;
-      const sx = open * (1 - close * .9), sy = open * (1 + close * .25), fade = 1 - close;
-      // anel no chão embaixo do portal
-      ctx.save(); ctx.translate(X, GY); ctx.globalAlpha = .9 * fade; ctx.scale(1, .28); ctx.rotate(-t * .05);
-      this.put(ctx, this.get('runeP', o.el), 84 * open); ctx.restore();
-      ctx.save(); ctx.translate(X, Y); ctx.globalAlpha = fade;
-      // vórtice: brilho oval + espirais girando
-      const pulse = 1 + Math.sin(t * .5) * .05;
-      const vg = ctx.createRadialGradient(0, 0, 0, 0, 0, 38);
-      vg.addColorStop(0, col[2]); vg.addColorStop(.3, col[1] + 'dd'); vg.addColorStop(.75, col[0] + '88'); vg.addColorStop(1, col[0] + '00');
-      ctx.save(); ctx.globalAlpha = fade * .7; ctx.scale(sx * .62 * pulse, sy * pulse); ctx.fillStyle = vg; ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      ctx.save(); ctx.scale(sx * .62, sy); ctx.strokeStyle = col[2]; ctx.lineWidth = 1.6; ctx.globalAlpha = fade * .8;
-      for (let i = 0; i < 4; i++) {
-        ctx.beginPath(); const a0 = i * Math.PI / 2 - t * .16;
-        for (let k = 0; k <= 14; k++) { const a = a0 + k * .32, r = 3 + k * 2.2; const x = Math.cos(a) * r, y = Math.sin(a) * r; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-        ctx.stroke();
+      const open = Math.min(1, (t - 26) / 10), shrink = t > 92 ? Math.min(1, (t - 92) / 8) : 0;
+      const pulse = 1 + Math.sin(t * .55) * .06, R = 22 * open * pulse * (1 - shrink * .7), seed = Math.floor(t / 3) * 131 + 7;
+      if (t < 100) {
+        // brilho no chão embaixo da esfera
+        ctx.save(); ctx.translate(X, GY); ctx.scale(1, .25); ctx.globalAlpha = .8 * open;
+        let g = ctx.createRadialGradient(0, 0, 0, 0, 0, 46); g.addColorStop(0, col[1] + 'cc'); g.addColorStop(1, col[0] + '00');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 46, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        ctx.save(); ctx.translate(X, Y);
+        // halo
+        g = ctx.createRadialGradient(0, 0, R * .5, 0, 0, R * 2.1); g.addColorStop(0, col[1] + '99'); g.addColorStop(1, col[0] + '00');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 2.1, 0, Math.PI * 2); ctx.fill();
+        // corpo da esfera (núcleo claro, borda na cor)
+        g = ctx.createRadialGradient(-R * .25, -R * .25, 0, 0, 0, R); g.addColorStop(0, '#ffffff'); g.addColorStop(.3, col[2]); g.addColorStop(.7, col[1]); g.addColorStop(1, col[0]);
+        ctx.globalAlpha = .9; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
+        // plasma girando por dentro
+        ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.clip();
+        ctx.strokeStyle = col[2]; ctx.lineWidth = 1.4; ctx.globalAlpha = .75;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath(); const a0 = i * 2.09 + t * .2 * o.dir;
+          for (let k = 0; k <= 12; k++) { const an = a0 + k * .38, r = R * k / 12; const x = Math.cos(an) * r, y = Math.sin(an) * r * .8; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+          ctx.stroke();
+        }
+        ctx.restore();
+        // aro brilhante e reflexo
+        ctx.globalAlpha = .9; ctx.strokeStyle = col[2]; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = .6; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(-R * .35, -R * .42, R * .22, R * .12, -.6, 0, Math.PI * 2); ctx.fill();
+        // faíscas orbitando
+        ctx.globalAlpha = open;
+        for (let i = 0; i < 5; i++) {
+          const an = i / 5 * Math.PI * 2 + t * .09 * o.dir, rr = R * 1.35 + Math.sin(t * .3 + i) * 3;
+          ctx.save(); ctx.translate(Math.cos(an) * rr, Math.sin(an) * rr * .75); ctx.rotate(t * .2); this.put(ctx, this.get('star', o.el || 'sombrio'), 8); ctx.restore();
+        }
+        // raios estalando na borda
+        if (t < 92) for (let i = 0; i < 3; i++) {
+          if ((t + i * 2) % 7 > 4) continue;
+          const an = ((seed + i * 97) % 628) / 100, an2 = an + .9 + i * .3;
+          ctx.globalAlpha = .9; this.bolt(ctx, Math.cos(an) * R * .3, Math.sin(an) * R * .3, Math.cos(an2) * R * 1.6, Math.sin(an2) * R * 1.6, seed + i * 53, col);
+        }
+        ctx.restore();
       }
-      ctx.restore();
-      // anel de runas de pé (o círculo rúnico visto de lado), girando
-      ctx.save(); ctx.globalAlpha = fade; ctx.scale(sx * .66, sy); ctx.rotate(t * .045);
-      this.put(ctx, this.get('runeP', o.el), 92); ctx.restore();
-      // aro externo com marcas de runa
-      ctx.save(); ctx.scale(sx * .66, sy); ctx.strokeStyle = col[1]; ctx.lineWidth = 2; ctx.globalAlpha = fade * .9;
-      ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.stroke();
-      ctx.lineWidth = 2.4; ctx.strokeStyle = col[2];
-      for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 - t * .03; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 46, Math.sin(a) * 46); ctx.lineTo(Math.cos(a) * (i % 3 ? 50 : 54), Math.sin(a) * (i % 3 ? 50 : 54)); ctx.stroke(); }
-      ctx.restore();
-      ctx.restore();
-      // raios: do cajado até o portal e pulando no aro
+      // raios do cajado até a esfera
       if (t < 92) {
-        const seed = Math.floor(t / 3) * 131 + 7;
         ctx.globalAlpha = Math.min(1, (t - 26) / 6);
-        this.bolt(ctx, tipX, tipY, X - o.dir * 14 * sx, Y, seed, col);
-        if (t % 6 < 4) this.bolt(ctx, X, Y - 44 * sy, X + 26 * sx, Y + 20 * sy, seed + 51, col);
-        if (t % 9 < 5) this.bolt(ctx, X - 24 * sx, Y - 18 * sy, X + 10 * sx, Y + 46 * sy, seed + 97, col);
+        this.bolt(ctx, tipX, tipY, X - o.dir * R * .8, Y, seed, col);
+        if (t % 5 < 3) this.bolt(ctx, tipX, tipY, X - o.dir * R * .5, Y - R * .6, seed + 29, col);
         ctx.globalAlpha = 1;
       }
-      // fechando: redemoinho que gira e some
-      if (close > 0) {
-        ctx.save(); ctx.translate(X, Y); ctx.globalAlpha = 1 - close; ctx.rotate(close * Math.PI * 3 * o.dir);
-        this.put(ctx, this.get('cut2', o.el || 'sombrio'), 50 + 30 * close); ctx.rotate(Math.PI); this.put(ctx, this.get('cut1', o.el || 'sombrio'), 46 + 30 * close);
-        ctx.restore();
+      // fechando: explode
+      if (t >= 98) {
+        const e = (t - 98) / 14; ctx.save(); ctx.translate(X, Y); ctx.globalAlpha = e < .4 ? 1 : Math.max(0, (1 - e) / .6);
+        this.put(ctx, this.get('boom1', o.el), 36 + 50 * Math.min(1, e * 2)); ctx.restore();
       }
     }
     ctx.restore();
@@ -306,7 +315,7 @@ SkillFX.load();
 const Skills = {
   cdT: 0,          // recarga restante da Q, em quadros (60 por segundo de jogo)
   cd2T: 0,         // recarga restante da E
-  portals: [],     // Portal Arcano (Mago, E) abertos
+  portals: [],     // Esfera Arcana (Mago, E) ativas
   defT: 0,         // Corte Giratório: defesa ativa
   buffT: 0,        // Bênção da Luz: dano extra ativo
   rain: [],        // Chuva de Flechas: flechas que ainda vão cair
@@ -341,9 +350,9 @@ const Skills = {
   },
   // golpe do portal em todos que estão dentro dele
   portalHit(o, mult) {
-    let first = true; const y = o.gy - 38;
+    let first = true; const y = o.gy - 26;
     for (const e of this.foes()) {
-      if (Math.abs(e.cx - o.x) > 34 + e.w / 2 || Math.abs(e.cy - y) > 48 + e.h / 2) continue;
+      if (Math.abs(e.cx - o.x) > 32 + e.w / 2 || Math.abs(e.cy - y) > 34 + e.h / 2) continue;
       Game.hitEnemy(e, { mult, dir: Math.sign(e.cx - o.x) || o.dir, ranged: true, noSoul: !first, angle: Math.atan2(e.cy - y, e.cx - o.x) });
       first = false;
     }
@@ -351,12 +360,12 @@ const Skills = {
   updatePortals() {
     for (const o of this.portals) {
       o.t++;
-      const col = SkillFX.PCOL[o.el] || SkillFX.PCOL.none, y = o.gy - 38;
+      const col = SkillFX.PCOL[o.el] || SkillFX.PCOL.none, y = o.gy - 26;
       if (o.t === 22) { this.portalHit(o, 1); Game.shake = Math.max(Game.shake, 6); Sfx.play('djump'); FX.burst(o.x, y, 30, [col[0], col[1], col[2], '#ffffff'], { speed: 3.4, life: 26, spread: Math.PI * 2, grav: 0, glow: true }); }
       if (o.t >= 36 && o.t <= 84 && (o.t - 36) % 12 === 0) this.portalHit(o, .6);
       if (o.t > 26 && o.t < 92 && o.t % 5 === 0) { const a = Math.random() * Math.PI * 2; FX.burst(o.x + Math.cos(a) * 30, y + Math.sin(a) * 46, 2, [col[1], col[2]], { speed: 1.2, life: 18, spread: Math.PI * 2, grav: 0, glow: true }); }
-      if (o.t === 92) { this.portalHit(o, 1.6); Game.shake = Math.max(Game.shake, 5); Sfx.play('dash'); }
-      if (o.t === 108) FX.burst(o.x, y, 22, [col[1], col[2], '#ffffff'], { speed: 2.6, life: 22, spread: Math.PI * 2, grav: 0, glow: true });
+      if (o.t === 98) { this.portalHit(o, 1.6); Game.shake = Math.max(Game.shake, 5); Sfx.play('dash'); }
+      if (o.t === 100) FX.burst(o.x, y, 22, [col[1], col[2], '#ffffff'], { speed: 2.6, life: 22, spread: Math.PI * 2, grav: 0, glow: true });
     }
     this.portals = this.portals.filter(o => o.t < 112);
   },
@@ -546,7 +555,7 @@ const Bar = {
       const d = Skills.def2();
       ico = `<img class="${d.icon ? 'art' : 'px'}" src="${d.icon || Icons.build('orb').src}">`; name = d.name;
       sub = `${CLASSES[CLS].name} • Habilidade da arma (E)`;
-      body = line('Recarga', `${d.cd} s • tempo até poder usar de novo`) + line('Custo', `${d.cost} Essência`) + line('Força', d.tip.forca) + line('Alcance', d.tip.alcance) + line('Atinge', d.tip.atinge) + line('Anel', 'o portal ganha a cor do elemento do anel equipado');
+      body = line('Recarga', `${d.cd} s • tempo até poder usar de novo`) + line('Custo', `${d.cost} Essência`) + line('Força', d.tip.forca) + line('Alcance', d.tip.alcance) + line('Atinge', d.tip.atinge) + line('Anel', 'a esfera ganha a cor do elemento do anel equipado');
     } else if (k === 'e') {
       ico = `<img class="px lock" src="${Icons.build('lock').src}">`; name = 'Habilidade da arma';
       sub = 'Bloqueada • em breve';
