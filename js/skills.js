@@ -40,11 +40,10 @@ const SKILLS = {
   },
 };
 // ============================================================
-//  Habilidade E (slot da arma). Hoje: Mago (Esfera Arcana) e Andarilho (Impacto Esmagador) (pedido do usuário em 2026-12-10, referência
+//  Habilidade E (slot da arma). Todas as classes têm: Mago (Esfera Arcana), Andarilho (Impacto Esmagador), Arqueiro (Flecha Cristalina) e Sacerdote (Julgamento Sagrado) (pedido do usuário em 2026-12-10, referência
 //  gif_mago-explosao-arcana1.gif): o mago carrega o cajado com um círculo mágico nos pés, solta uma explosão à
 //  frente e cria uma esfera de energia ligada ao cajado por raios, que explode no fim (o portal de runas da
 //  1ª versão virou esfera a pedido do usuário).
-//  Arqueiro e Sacerdote continuam com o slot E travado.
 // ============================================================
 const SKILLS2 = {
   mago: {
@@ -62,6 +61,26 @@ const SKILLS2 = {
     tip: {
       forca: 'crava a espada no chão: onda de fogo pelo chão, 2,6x em cada inimigo que ela passar',
       alcance: 'em linha reta pelo chão, à frente (até ~200 px)', atinge: 'todos no caminho da onda',
+    },
+  },
+  arqueiro: {
+    // 2026-12-10 (referência: vídeo do usuário com uma arqueira puxando uma flecha de cristal de gelo no arco).
+    // Versão própria do jogo: carrega o arco com cristais e um círculo de gelo, solta uma flecha de cristal gigante
+    // que atravessa todos no caminho e explode em gelo no fim, com cristais brotando do chão
+    id: 'cristal', name: 'Flecha Cristalina', cost: 35, cd: 16, icon: null,
+    tip: {
+      forca: 'flecha de cristal gigante: 2,4x em cada inimigo que ela atravessa e explosão de gelo de 1,6x no fim',
+      alcance: 'em linha reta à frente (até ~320 px)', atinge: 'todos no caminho + área da explosão',
+    },
+  },
+  sacerdote: {
+    // 2026-12-10 (referência gif_cajado_chuva_sagrada_v2.gif): ergue o cajado de cruz juntando luz, um raio desce do
+    // céu no alvo com uma fita dourada girando, uma cruz gigante desce no raio e explode num clarão; a cruz fica
+    // cravada no chão sobre um círculo sagrado com raios de luz subindo, pulsando dano e curando o Sacerdote
+    id: 'julgamento', name: 'Julgamento Sagrado', cost: 40, cd: 18, icon: null,
+    tip: {
+      forca: 'cruz de luz do céu: 3x no clarão + 4 pulsos de 0,5x da cruz cravada; cura 10% da vida do Sacerdote',
+      alcance: 'no inimigo mais perto (até ~240 px)', atinge: 'todos em volta da cruz',
     },
   },
 };
@@ -83,6 +102,7 @@ const SkillFX = {
     cut1: [478, 184, 545, 262], cut2: [231, 189, 291, 246], star: [184, 341, 247, 377],
     boom1: [234, 422, 300, 482], boom2: [737, 414, 834, 489], runeP: [653, 495, 713, 555],
     runeB: [464, 495, 528, 555], pillar: [777, 494, 834, 555],
+    iceBoom: [308, 419, 393, 485], shard: [176, 270, 207, 326],
   },
   FIRE: [[120, 30, 0], [255, 110, 20], [255, 200, 90], [255, 255, 230]],
   GOLD: [[140, 80, 10], [255, 190, 60], [255, 236, 160], [255, 255, 240]],
@@ -112,7 +132,7 @@ const SkillFX = {
       this.pc.runeGold = rc(this.pc.runeB, this.GOLD);
       this.pc.pillarGold = rc(this.pc.pillar, this.GOLD);
       this.ready = true;
-      try { SKILLS2.mago.icon = this.portalIcon(); SKILLS2.andarilho.icon = this.waveIcon(); if (typeof Bar !== 'undefined') Bar._key = null; } catch (e) { console.warn('ícone do Portal', e); }
+      try { SKILLS2.mago.icon = this.portalIcon(); SKILLS2.andarilho.icon = this.waveIcon(); SKILLS2.arqueiro.icon = this.arrowIcon(); SKILLS2.sacerdote.icon = this.holyIcon(); if (typeof Bar !== 'undefined') Bar._key = null; } catch (e) { console.warn('ícone do Portal', e); }
     };
     im.src = 'img/vfx/prancha-b.webp?v=1';
   },
@@ -402,11 +422,221 @@ const SkillFX = {
     }
     ctx.restore();
   },
+  // ---------- Flecha Cristalina (Arqueiro, E) ----------
+  acol(el) { return el && el !== 'none' ? this.PCOL[el] : this.PCOL.gelo; },
+  // ícone do slot E do Arqueiro (pixel art 64 px ampliada 2x): flecha de cristal na diagonal com brilho de gelo
+  arrowIcon() {
+    const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    let gr = g.createRadialGradient(36, 28, 2, 36, 28, 32); gr.addColorStop(0, '#9ae0ff99'); gr.addColorStop(1, '#3a8cff00');
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    // anel de gelo atrás
+    g.strokeStyle = '#12304a'; g.lineWidth = 5; g.beginPath(); g.arc(34, 30, 20, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#5ac8ff'; g.lineWidth = 3; g.beginPath(); g.arc(34, 30, 20, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#e8faff'; g.lineWidth = 1; g.beginPath(); g.arc(34, 30, 18.5, 0, Math.PI * 2); g.stroke();
+    // flecha de cristal (de baixo-esquerda para cima-direita)
+    g.save(); g.translate(32, 32); g.rotate(-Math.PI / 4);
+    const crystal = (x0, x1, h, fill, line) => { g.fillStyle = fill; g.strokeStyle = line; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + (x1 - x0) * .3, -h); g.lineTo(x1, 0); g.lineTo(x0 + (x1 - x0) * .3, h); g.closePath(); g.fill(); g.stroke(); };
+    g.fillStyle = '#12304a'; g.fillRect(-28, -2.5, 40, 5);                  // haste (contorno)
+    g.fillStyle = '#9adcff'; g.fillRect(-27, -1.5, 38, 3);
+    g.fillStyle = '#ffffff'; g.fillRect(-27, -1.5, 38, 1);
+    crystal(6, 30, 7, '#c8f2ff', '#12304a');                                  // ponta grande
+    g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(9, 0); g.lineTo(13, -4); g.lineTo(26, 0); g.closePath(); g.fill();
+    for (const [x, y] of [[-26, -6], [-26, 6], [-20, -5], [-20, 5]]) { g.fillStyle = '#5ac8ff'; g.strokeStyle = '#12304a'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x - 5, y); g.lineTo(x + 3, y * .6); g.closePath(); g.fill(); g.stroke(); }
+    g.restore();
+    // estilhaços e brilhos
+    g.fillStyle = '#e8faff'; for (const [x, y] of [[10, 44], [16, 54], [6, 36], [52, 12], [56, 22]]) g.fillRect(x, y, 2, 2);
+    g.fillStyle = '#ffffff'; for (const [x, y] of [[50, 6], [12, 26]]) { g.fillRect(x, y - 2, 1, 5); g.fillRect(x - 2, y, 5, 1); }
+    const o = document.createElement('canvas'); o.width = o.height = 128; const og = o.getContext('2d');
+    og.imageSmoothingEnabled = false; og.drawImage(c, 0, 0, 128, 128);
+    return o.toDataURL();
+  },
+  // a flecha de cristal (ponta em x = 0, virada para +x), comprimento L
+  crystalArrow(ctx, L, col, t) {
+    const H = L * .16;
+    // halo
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const hg = ctx.createRadialGradient(-L * .35, 0, 0, -L * .35, 0, L * .7); hg.addColorStop(0, col[1] + 'aa'); hg.addColorStop(1, col[0] + '00');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(-L * .35, 0, L * .75, H * 2.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    // haste
+    ctx.fillStyle = '#0e2238'; ctx.fillRect(-L, -H * .32 - 1, L * .7, H * .64 + 2);
+    const sg = ctx.createLinearGradient(0, -H * .32, 0, H * .32); sg.addColorStop(0, '#ffffff'); sg.addColorStop(.5, col[2]); sg.addColorStop(1, col[1]);
+    ctx.fillStyle = sg; ctx.fillRect(-L, -H * .32, L * .7, H * .64);
+    // ponta de cristal grande, com facetas
+    const tip = (x0, x1, h) => { ctx.beginPath(); ctx.moveTo(x1, 0); ctx.lineTo(x0 + (x1 - x0) * .35, -h); ctx.lineTo(x0, 0); ctx.lineTo(x0 + (x1 - x0) * .35, h); ctx.closePath(); };
+    ctx.fillStyle = '#0e2238'; tip(-L * .38, 2, H * 1.15); ctx.fill();
+    const tg = ctx.createLinearGradient(0, -H, 0, H); tg.addColorStop(0, '#ffffff'); tg.addColorStop(.45, col[2]); tg.addColorStop(1, col[1]);
+    ctx.fillStyle = tg; tip(-L * .36, 0, H); ctx.fill();
+    ctx.fillStyle = '#ffffffcc'; ctx.beginPath(); ctx.moveTo(-L * .3, 0); ctx.lineTo(-L * .22, -H * .6); ctx.lineTo(-L * .03, 0); ctx.closePath(); ctx.fill();
+    // penas de cristal atrás
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#0e2238'; ctx.beginPath(); ctx.moveTo(-L * .72, 0); ctx.lineTo(-L * 1.02, s * H * 1.3); ctx.lineTo(-L * .9, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = col[1]; ctx.beginPath(); ctx.moveTo(-L * .74, 0); ctx.lineTo(-L * .99, s * H * 1.1); ctx.lineTo(-L * .9, 0); ctx.closePath(); ctx.fill();
+    }
+    // brilho que corre pela ponta
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .5 + .5 * Math.sin(t * .8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(-L * .1, -1, L * .1, 2); ctx.restore();
+  },
+  drawArrow(ctx, o, cx, cy) {
+    const p = Game.player, t = o.t, col = this.acol(o.el), d = o.dir, dark = o.el === 'sombrio';
+    ctx.save();
+    // 1) carga: cristais se juntando no arco + círculo de gelo à frente
+    if (o.phase === 'charge') {
+      const bx = Math.round(p.cx + d * 10 - cx), by = Math.round(p.cy - 2 - cy), q = Math.min(1, t / 22);
+      ctx.globalCompositeOperation = dark ? 'source-over' : 'lighter';
+      ctx.save(); ctx.translate(bx + d * 8, by); ctx.scale(.3, 1); ctx.rotate(t * .1); ctx.globalAlpha = q;
+      this.put(ctx, this.get('runeB', o.el === 'none' ? null : o.el), 44 * (.4 + .6 * q)); ctx.restore();
+      for (let i = 0; i < 6; i++) {
+        const an = i / 6 * Math.PI * 2 + t * .15, r = 26 * (1 - q) + 3;
+        ctx.save(); ctx.translate(bx + Math.cos(an) * r, by + Math.sin(an) * r); ctx.rotate(an); ctx.globalAlpha = .9;
+        this.put(ctx, this.get('shard', o.el || 'gelo'), 9); ctx.restore();
+      }
+      const gl = ctx.createRadialGradient(bx, by, 0, bx, by, 6 + q * 10); gl.addColorStop(0, '#ffffff'); gl.addColorStop(.4, col[1] + 'cc'); gl.addColorStop(1, col[0] + '00');
+      ctx.globalAlpha = 1; ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(bx, by, 6 + q * 10, 0, Math.PI * 2); ctx.fill();
+      if (t > 8) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.translate(bx + d * 18 * q, by); if (d < 0) ctx.scale(-1, 1); ctx.globalAlpha = q; this.crystalArrow(ctx, 30 * q, col, t); ctx.restore(); }
+    }
+    // 2) a flecha voando + rastro
+    if (o.phase === 'fly') {
+      const x = Math.round(o.x - cx), y = Math.round(o.y - cy);
+      ctx.globalCompositeOperation = dark ? 'source-over' : 'lighter';
+      const len = Math.min(140, o.dist), tg = ctx.createLinearGradient(x - d * len, 0, x, 0);
+      tg.addColorStop(0, col[0] + '00'); tg.addColorStop(.7, col[1] + '88'); tg.addColorStop(1, col[2]);
+      ctx.fillStyle = tg; ctx.fillRect(Math.min(x, x - d * len), y - 4, len, 8);
+      ctx.fillStyle = '#ffffffaa'; ctx.fillRect(Math.min(x, x - d * len * .6), y - 1, len * .6, 2);
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.translate(x, y); if (d < 0) ctx.scale(-1, 1); this.crystalArrow(ctx, 40, col, t); ctx.restore();
+    }
+    // estilhaços caindo do rastro
+    ctx.globalCompositeOperation = dark ? 'source-over' : 'lighter';
+    for (const s of o.shards) { ctx.save(); ctx.translate(Math.round(s.x - cx), Math.round(s.y - cy)); ctx.rotate(s.r); ctx.globalAlpha = Math.min(1, s.life / 10); this.put(ctx, this.get('shard', o.el || 'gelo'), s.h); ctx.restore(); }
+    // 3) explosão de gelo + cristais brotando do chão
+    if (o.phase === 'boom') {
+      const b = o.bt, x = Math.round(o.bx - cx), y = Math.round(o.by - cy), q = b / 34;
+      ctx.save(); ctx.translate(x, y); ctx.globalAlpha = q < .5 ? 1 : (1 - q) / .5;
+      this.put(ctx, this.get('iceBoom', o.el === 'none' ? null : o.el), 40 + 40 * Math.min(1, q * 3)); ctx.restore();
+      if (o.fy != null) {
+        const gy = Math.round(o.fy - cy);
+        ctx.save(); ctx.translate(x, gy); ctx.scale(1, .3); ctx.globalAlpha = (1 - q) * .9;
+        const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, 50); rg.addColorStop(0, col[2]); rg.addColorStop(.5, col[1] + '88'); rg.addColorStop(1, col[0] + '00');
+        ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        ctx.globalCompositeOperation = 'source-over';
+        for (const [dx, hh, rot] of [[-26, 18, -.35], [-12, 28, -.15], [0, 34, 0], [13, 26, .18], [27, 17, .4]]) {
+          const grow = Math.min(1, b / 6), h = hh * grow * (b > 24 ? Math.max(0, 1 - (b - 24) / 10) : 1);
+          if (h < 1) continue;
+          ctx.save(); ctx.translate(x + dx, gy); ctx.rotate(rot); ctx.globalAlpha = .95; this.put(ctx, this.get('shard', o.el || 'gelo'), h, 1, 1); ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  },
+  // ---------- Julgamento Sagrado (Sacerdote, E) ----------
+  // cores: sem anel é a luz dourada; com anel, a cor do elemento
+  hcol(el) { return el && el !== 'none' ? this.PCOL[el] : ['#c07a10', '#ffc840', '#fff4c8']; },
+  // cruz ornamentada (pontas em trevo), base em (0, 0), altura h, virada para cima
+  holyCross(ctx, h, col) {
+    // haste longa, braço largo a 30% do topo, pontas com bolinhas pequenas (cruz ornamentada) e joia no centro
+    const w = h * .13, arm = h * .8, ay = -h * .7, r = w * .62, top = -h + r;
+    const shape = (k) => {
+      ctx.beginPath();
+      ctx.rect(-w / 2 - k, top - k, w + k * 2, -top + k * 2);                       // haste
+      ctx.rect(-arm / 2 + r - k, ay - w / 2 - k, arm - r * 2 + k * 2, w + k * 2);    // braço
+      for (const [x, y] of [[0, top], [-arm / 2 + r, ay], [arm / 2 - r, ay]]) { ctx.moveTo(x + r + k, y); ctx.arc(x, y, r + k, 0, Math.PI * 2); }
+      ctx.moveTo(w * 1.1 + k, ay); ctx.arc(0, ay, w * 1.1 + k, 0, Math.PI * 2);    // medalhão do centro
+    };
+    ctx.fillStyle = '#3a2400'; shape(1.6); ctx.fill();
+    const g = ctx.createLinearGradient(-arm / 2, 0, arm / 2, 0); g.addColorStop(0, col[1]); g.addColorStop(.5, col[2]); g.addColorStop(1, col[1]);
+    ctx.fillStyle = g; shape(0); ctx.fill();
+    ctx.fillStyle = '#ffffffcc'; ctx.fillRect(-w * .14, top, w * .28, -top - 2); ctx.fillRect(-arm / 2 + r, ay - w * .14, arm - r * 2, w * .28);
+    ctx.fillStyle = col[0]; ctx.beginPath(); ctx.arc(0, ay, w * .62, 0, Math.PI * 2); ctx.fill();          // joia do centro
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-w * .16, ay - w * .16, w * .22, 0, Math.PI * 2); ctx.fill();
+  },
+  // ícone do slot E do Sacerdote (pixel art 64 px ampliada 2x): cruz dourada dentro do raio de luz, com raios
+  holyIcon() {
+    const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    let gr = g.createRadialGradient(32, 30, 2, 32, 30, 32); gr.addColorStop(0, '#fff0b0cc'); gr.addColorStop(1, '#ffb02000');
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    // raio de luz descendo
+    gr = g.createLinearGradient(20, 0, 44, 0); gr.addColorStop(0, '#ffc84000'); gr.addColorStop(.5, '#fff8dcee'); gr.addColorStop(1, '#ffc84000');
+    g.fillStyle = gr; g.fillRect(20, 0, 24, 58);
+    // raios em volta
+    g.strokeStyle = '#ffd860'; g.lineWidth = 1.5;
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; g.beginPath(); g.moveTo(32 + Math.cos(a) * 20, 30 + Math.sin(a) * 20); g.lineTo(32 + Math.cos(a) * 29, 30 + Math.sin(a) * 29); g.stroke(); }
+    // círculo no chão
+    g.strokeStyle = '#3a2400'; g.lineWidth = 4; g.beginPath(); g.ellipse(32, 56, 22, 5, 0, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#ffc840'; g.lineWidth = 2; g.beginPath(); g.ellipse(32, 56, 22, 5, 0, 0, Math.PI * 2); g.stroke();
+    // a cruz
+    g.save(); g.translate(32, 56); this.holyCross(g, 50, ['#c07a10', '#ffc840', '#fff4c8']); g.restore();
+    g.fillStyle = '#ffffff'; for (const [x, y] of [[8, 12], [56, 14], [10, 44], [55, 42]]) { g.fillRect(x, y - 2, 1, 5); g.fillRect(x - 2, y, 5, 1); }
+    const o = document.createElement('canvas'); o.width = o.height = 128; const og = o.getContext('2d');
+    og.imageSmoothingEnabled = false; og.drawImage(c, 0, 0, 128, 128);
+    return o.toDataURL();
+  },
+  drawHoly(ctx, o, cx, cy) {
+    const p = Game.player, t = o.t, col = this.hcol(o.el), dark = o.el === 'sombrio';
+    const X = Math.round(o.x - cx), GY = Math.round(o.gy - cy), TOP = GY - 230;
+    ctx.save(); ctx.globalCompositeOperation = dark ? 'source-over' : 'lighter';
+    // 1) carga: luz se juntando na ponta do cajado
+    if (t < 26) {
+      const sx = Math.round(p.cx + p.facing * 6 - cx), sy = Math.round(p.y - 8 - cy), q = Math.min(1, t / 20);
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 6 + q * 12); g.addColorStop(0, '#ffffff'); g.addColorStop(.4, col[1] + 'cc'); g.addColorStop(1, col[0] + '00');
+      ctx.globalAlpha = t > 20 ? (26 - t) / 6 : 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, 6 + q * 12, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const an = i / 5 * Math.PI * 2 - t * .2, r = 24 * (1 - q) + 4;
+        ctx.save(); ctx.translate(sx + Math.cos(an) * r, sy + Math.sin(an) * r); ctx.rotate(t * .3); this.put(ctx, o.el ? this.get('star', o.el) : this.pc.starGold, 8); ctx.restore();
+      }
+    }
+    // 2) o raio de luz descendo do céu (com a fita girando em volta)
+    if (t >= 16 && t < 70) {
+      const grow = Math.min(1, (t - 16) / 8), fall = Math.min(1, (t - 16) / 6), out = t > 58 ? (70 - t) / 12 : 1;
+      const bot = TOP + (GY - TOP) * fall, w = (6 + 16 * grow) * (1 + Math.sin(t * .7) * .06);
+      ctx.globalAlpha = out;
+      const g = ctx.createLinearGradient(X - w, 0, X + w, 0); g.addColorStop(0, col[1] + '00'); g.addColorStop(.3, col[1] + 'aa'); g.addColorStop(.5, '#ffffff'); g.addColorStop(.7, col[1] + 'aa'); g.addColorStop(1, col[1] + '00');
+      ctx.fillStyle = g; ctx.fillRect(X - w, TOP, w * 2, bot - TOP);
+      // fita em espiral
+      ctx.strokeStyle = col[2]; ctx.lineWidth = 2; ctx.beginPath();
+      for (let y = bot; y > TOP; y -= 3) { const ph = y * .07 + t * .35, x = X + Math.sin(ph) * (w + 6); y === bot ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      ctx.stroke();
+      // brilho no chão
+      ctx.save(); ctx.translate(X, GY); ctx.scale(1, .28);
+      const gg = ctx.createRadialGradient(0, 0, 0, 0, 0, 60 * grow); gg.addColorStop(0, col[2]); gg.addColorStop(.5, col[1] + '88'); gg.addColorStop(1, col[0] + '00');
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 0, 60 * grow, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    // 3) a cruz gigante desce no raio
+    if (t >= 30 && t < 56) {
+      const q = Math.min(1, (t - 30) / 26), e = q * q, y = TOP + 60 + (GY - TOP - 60) * e;
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, (t - 30) / 5); ctx.translate(X, Math.round(y)); this.holyCross(ctx, 58, col); ctx.restore();
+    }
+    // 4) clarão do impacto
+    if (t >= 56 && t < 74) {
+      const q = (t - 56) / 18;
+      const g = ctx.createRadialGradient(X, GY - 24, 0, X, GY - 24, 30 + q * 80); g.addColorStop(0, '#ffffff'); g.addColorStop(.35, col[2] + 'cc'); g.addColorStop(1, col[1] + '00');
+      ctx.globalAlpha = 1 - q; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, GY - 24, 30 + q * 80, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(X, GY - 20); ctx.rotate(q); this.put(ctx, o.el ? this.get('star', o.el) : this.pc.starGold, 50 + 60 * q); ctx.restore();
+    }
+    // 5) a cruz cravada no chão, círculo sagrado girando e raios de luz subindo
+    if (t >= 56) {
+      const out = t > 108 ? Math.max(0, 1 - (t - 108) / 16) : 1, rq = Math.min(1, (t - 56) / 10);
+      ctx.save(); ctx.translate(X, GY); ctx.scale(1, .3); ctx.rotate(t * .03); ctx.globalAlpha = out;
+      this.put(ctx, o.el ? this.get('runeB', o.el) : this.pc.runeGold, 100 * (.5 + .5 * rq)); ctx.restore();
+      for (let i = 0; i < 5; i++) {
+        const k = (t * 1.6 + i * 29) % 70, dx = Math.sin(i * 2.3) * 34, h = 30 + (i % 3) * 10;
+        ctx.globalAlpha = out * Math.min(1, (70 - k) / 20) * .7;
+        const g = ctx.createLinearGradient(0, GY - k - h, 0, GY - k); g.addColorStop(0, col[1] + '00'); g.addColorStop(1, col[2]);
+        ctx.fillStyle = g; ctx.fillRect(X + dx - 1.5, GY - k - h, 3, h);
+      }
+      const pulse = 1 + Math.sin(t * .4) * .08, hg = ctx.createRadialGradient(X, GY - 34, 0, X, GY - 34, 40 * pulse);
+      hg.addColorStop(0, col[2] + 'aa'); hg.addColorStop(1, col[1] + '00');
+      ctx.globalAlpha = out; ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(X, GY - 34, 40 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = out; ctx.translate(X, GY + 2); this.holyCross(ctx, 58, col); ctx.restore();
+    }
+    ctx.restore();
+  },
   draw(ctx, cx, cy) {
-    if (typeof Skills !== 'undefined' && (Skills.portals.length || Skills.waves.length) && this.ready) {
+    if (typeof Skills !== 'undefined' && (Skills.portals.length || Skills.waves.length || Skills.arrows.length || Skills.holies.length) && this.ready) {
       ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       for (const o of Skills.portals) this.drawPortal(ctx, o, cx, cy);
       for (const o of Skills.waves) this.drawWave(ctx, o, cx, cy);
+      for (const o of Skills.arrows) this.drawArrow(ctx, o, cx, cy);
+      for (const o of Skills.holies) this.drawHoly(ctx, o, cx, cy);
       ctx.restore();
     }
     if (!this.list.length) return;
@@ -469,6 +699,8 @@ const Skills = {
   cd2T: 0,         // recarga restante da E
   portals: [],     // Esfera Arcana (Mago, E) ativas
   waves: [],       // Impacto Esmagador (Andarilho, E) correndo pelo chão
+  arrows: [],      // Flecha Cristalina (Arqueiro, E)
+  holies: [],      // Julgamento Sagrado (Sacerdote, E)
   defT: 0,         // Corte Giratório: defesa ativa
   buffT: 0,        // Bênção da Luz: dano extra ativo
   rain: [],        // Chuva de Flechas: flechas que ainda vão cair
@@ -477,11 +709,13 @@ const Skills = {
   // usados por Stats.dmg e Game.hurtPlayer
   dmgMult() { return this.buffT > 0 ? 1.3 : 1; },
   defense() { return this.defT > 0 ? .4 : 0; },
-  reset() { this.cdT = 0; this.cd2T = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; this.portals.length = 0; this.waves.length = 0; },
+  reset() { this.cdT = 0; this.cd2T = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; this.portals.length = 0; this.waves.length = 0; this.arrows.length = 0; this.holies.length = 0; },
   def2() { return SKILLS2[CLS] || null; },
   // E no AUTO da hunt: Mago com alvo à vista; Andarilho com inimigo à frente, no mesmo chão
   worth2(p) {
     if (CLS === 'mago') return !!this.nearest(p, 200, true);
+    if (CLS === 'sacerdote') return !!this.nearest(p, 240, false);
+    if (CLS === 'arqueiro') { const e = this.nearest(p, 260, true); return !!e && Math.abs(e.cy - p.cy) < 22; }
     if (CLS === 'andarilho') return this.foes().some(e => Math.abs(e.cx - p.cx) < 170 && Math.abs((e.y + e.h) - (p.y + p.h)) < 30);
     return false;
   },
@@ -506,6 +740,101 @@ const Skills = {
     this.portals.push({ x: p.cx + dir * dist, gy: p.y + p.h, dir, t: 0, el: SkillFX.ringEl() });
     if (this.portals.length > 3) this.portals.shift();
     Sfx.play('ui');
+  },
+  // ---------- Julgamento Sagrado (Sacerdote, E) ----------
+  cast_julgamento(p) {
+    const t = this.nearest(p, 240, false);
+    const dir = t ? Math.sign(t.cx - p.cx) || p.facing : p.facing;
+    p.facing = dir;
+    const x = t ? t.cx : p.cx + dir * 90;
+    const gy = this.floorAt(x, (t ? t.y : p.y) - 4, 240) ?? p.y + p.h;
+    this.holies.push({ x, gy, t: 0, el: SkillFX.ringEl() });
+    if (this.holies.length > 3) this.holies.shift();
+    Sfx.play('ui');
+  },
+  holyHit(o, mult) {
+    let first = true;
+    for (const e of this.foes()) {
+      if (Math.abs(e.cx - o.x) > 42 + e.w / 2 || e.y + e.h < o.gy - 70 || e.y > o.gy + 6) continue;
+      Game.hitEnemy(e, { mult, dir: Math.sign(e.cx - o.x) || 1, ranged: true, noSoul: !first, angle: -Math.PI / 2 });
+      first = false;
+    }
+  },
+  updateHolies() {
+    const p = Game.player;
+    for (const o of this.holies) {
+      o.t++;
+      const col = SkillFX.hcol(o.el);
+      if (o.t < 22 && o.t % 3 === 0) FX.burst(p.cx + p.facing * 6, p.y - 8, 2, [col[1], col[2]], { speed: 1, life: 14, spread: Math.PI * 2, grav: -.02, glow: true });
+      if (o.t === 16) Sfx.play('dash');
+      if (o.t === 56) {
+        this.holyHit(o, 3);
+        Game.shake = Math.max(Game.shake, 8); Sfx.play('djump');
+        FX.burst(o.x, o.gy - 20, 34, [col[0], col[1], col[2], '#ffffff'], { speed: 3.6, life: 30, spread: Math.PI * 2, grav: -.02, glow: true });
+        const mx = Stats.maxHp(), heal = Math.round(mx * .1);
+        if (p.hp > 0 && p.hp < mx) { p.hp = Math.min(mx, p.hp + heal); FX.num(p.cx, p.y - 12, '+' + fmt(heal), '#7dff9a'); }
+      }
+      if (o.t > 56 && o.t <= 104 && (o.t - 56) % 12 === 0) this.holyHit(o, .5);
+      if (o.t > 56 && o.t < 110 && o.t % 4 === 0) FX.burst(o.x + (Math.random() - .5) * 60, o.gy - 4, 2, [col[1], col[2]], { speed: 1, life: 22, spread: .6, grav: -.06, glow: true });
+    }
+    this.holies = this.holies.filter(o => o.t < 126);
+  },
+  // ---------- Flecha Cristalina (Arqueiro, E) ----------
+  cast_cristal(p) {
+    const t = this.nearest(p, 260, true);
+    const dir = t ? Math.sign(t.cx - p.cx) || p.facing : p.facing;
+    p.facing = dir;
+    this.arrows.push({ phase: 'charge', t: 0, dir, el: SkillFX.ringEl(), x: 0, y: 0, dist: 0, hit: new Set(), shards: [], bt: 0, bx: 0, by: 0, fy: null });
+    if (this.arrows.length > 3) this.arrows.shift();
+    Sfx.play('ui');
+  },
+  arrowBoom(o) {
+    o.phase = 'boom'; o.bt = 0; o.bx = o.x; o.by = o.y;
+    o.fy = this.floorAt(o.x, o.y - 4, 60);
+    const col = SkillFX.acol(o.el);
+    Game.shake = Math.max(Game.shake, 6); Sfx.play('djump');
+    FX.burst(o.x, o.y, 28, [col[0], col[1], col[2], '#ffffff'], { speed: 3.2, life: 26, spread: Math.PI * 2, grav: .05, glow: true });
+    let first = true;
+    for (const e of this.foes()) {
+      if (Math.hypot(e.cx - o.x, e.cy - o.y) > 44 + e.w / 2) continue;
+      Game.hitEnemy(e, { mult: 1.6, dir: Math.sign(e.cx - o.x) || o.dir, ranged: true, noSoul: !first, angle: Math.atan2(e.cy - o.y, e.cx - o.x) });
+      first = false;
+    }
+  },
+  updateArrows() {
+    const p = Game.player;
+    for (const o of this.arrows) {
+      o.t++;
+      const col = SkillFX.acol(o.el);
+      if (o.phase === 'charge') {
+        if (o.t % 3 === 0) FX.burst(p.cx + o.dir * 10, p.cy - 2, 2, [col[1], col[2]], { speed: 1.2, life: 12, spread: Math.PI * 2, grav: 0, glow: true });
+        if (o.t >= 24) {
+          o.phase = 'fly'; o.x = p.cx + o.dir * 14; o.y = p.cy - 2; o.dist = 0;
+          Game.shake = Math.max(Game.shake, 4); Sfx.play('dash');
+          FX.burst(o.x, o.y, 16, [col[1], col[2], '#ffffff'], { speed: 2.6, life: 16, spread: Math.PI * .5, grav: 0, glow: true });
+        }
+      } else if (o.phase === 'fly') {
+        for (let k = 0; k < 2; k++) {   // 2 passos de 4 px por quadro (não atravessa parede fina)
+          o.x += o.dir * 4; o.dist += 4;
+          if (World.isSolid(Math.floor(o.x / T), Math.floor(o.y / T)) || o.dist >= 320) { this.arrowBoom(o); break; }
+          let first = o.hit.size === 0;
+          for (const e of this.foes()) {
+            if (o.hit.has(e) || Math.abs(e.cx - o.x) > e.w / 2 + 10 || Math.abs(e.cy - o.y) > e.h / 2 + 8) continue;
+            o.hit.add(e);
+            Game.hitEnemy(e, { mult: 2.4, dir: o.dir, ranged: true, noSoul: !first, angle: o.dir > 0 ? 0 : Math.PI });
+            first = false;
+            FX.burst(e.cx, e.cy, 12, [col[1], col[2], '#ffffff'], { speed: 2.6, life: 18, spread: Math.PI * 2, grav: .05, glow: true });
+          }
+        }
+        if (o.phase === 'fly' && o.t % 2 === 0) o.shards.push({ x: o.x - o.dir * 20, y: o.y + (Math.random() - .5) * 6, vx: -o.dir * Math.random(), vy: -.5 + Math.random(), r: Math.random() * 6, vr: (Math.random() - .5) * .3, h: 5 + Math.random() * 4, life: 24 });
+      } else if (o.phase === 'boom') {
+        o.bt++;
+        if (o.bt === 6 && o.fy != null) FX.burst(o.bx, o.fy - 4, 14, [col[1], col[2], '#ffffff'], { speed: 2, life: 20, spread: Math.PI, grav: .1, glow: true });
+      }
+      for (const s of o.shards) { s.x += s.vx; s.y += s.vy; s.vy += .12; s.r += s.vr; s.life--; }
+      o.shards = o.shards.filter(s => s.life > 0);
+    }
+    this.arrows = this.arrows.filter(o => o.phase !== 'boom' || o.bt < 34 || o.shards.length);
   },
   // ---------- Impacto Esmagador (Andarilho, E) ----------
   cast_impacto(p) {
@@ -690,7 +1019,7 @@ const Skills = {
 
   // a cada quadro de jogo
   update() {
-    SkillFX.update(); this.updatePortals(); this.updateWaves();
+    SkillFX.update(); this.updatePortals(); this.updateWaves(); this.updateArrows(); this.updateHolies();
     if (this.cdT > 0) this.cdT--;
     if (this.cd2T > 0) this.cd2T--;
     if (this.defT > 0) { this.defT--; if (this.defT % 12 === 0) FX.burst(Game.player.cx, Game.player.cy, 2, ['#bfe8ff', '#ffffff'], { speed: .8, life: 14, spread: Math.PI * 2, grav: 0, glow: true }); }
@@ -748,7 +1077,7 @@ const Bar = {
     if (force || key !== this._key) {
       this._key = key;
       const q = el.querySelector('[data-k="q"] img'); q.src = this.iconQ(); q.className = SKILLS[CLS] && SKILLS[CLS].icon ? 'art' : 'px';
-      // E: liberada só para quem tem a habilidade (hoje Mago e Andarilho); as outras classes seguem com o cadeado
+      // E: liberada só para quem tem a habilidade (hoje as 4 classes); as outras classes seguem com o cadeado
       const es = el.querySelector('[data-k="e"] .sb-slot'), ei = es.querySelector('img');
       es.classList.toggle('locked', !d2);
       if (d2 && d2.icon) { ei.src = d2.icon; ei.className = 'art'; } else { ei.src = Icons.build(d2 ? 'orb' : 'lock').src; ei.className = 'px'; }
