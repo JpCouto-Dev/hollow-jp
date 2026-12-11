@@ -407,6 +407,13 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 #t-name { width: 220px; padding: 7px 10px; border-radius: 7px; border: 1px solid #5a4220; background: #17120c; color: var(--gold-hi); font: inherit; font-size: 14px; outline: none; }
 #t-name:focus { border-color: var(--gold); }
 #t-pick.hidden { display: none; }
+/* escolher outfit (tela de criar/renomear personagem) */
+.t-outfit { margin-top: 10px; }
+.t-outfit.hidden { display: none; }
+.t-out-h { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); text-align: center; margin-bottom: 6px; }
+.t-out-l { display: flex; justify-content: center; gap: 10px; }
+.t-out-l .t-cls { width: 170px; }
+.t-out-l .t-cls small { font-size: 10.5px; color: #b8a888; line-height: 1.25; }
 .t-cls { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 8px; border-radius: 10px; border: 1px solid #3a2c18; background: linear-gradient(#1c160e, #110d08); color: var(--txt); cursor: pointer; text-align: center; transition: border-color .15s, transform .15s; }
 .t-cls:hover { border-color: var(--gold-dk); transform: translateY(-2px); }
 .t-cls.sel { border-color: var(--gold); box-shadow: 0 0 18px #d9b26a44; }

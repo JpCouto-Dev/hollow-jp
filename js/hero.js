@@ -126,7 +126,12 @@ const Hero = {
 
   // ----- animações quadro a quadro (Prancha A, em hero-anim.js) -----
   hasAnim(cls) { return typeof HERO_ANIM !== 'undefined' && !!HERO_ANIM[cls]; },
-  anim(cls, shadow) {
+  anim(cls, shadow, outfit) {
+    // outfit (visual alternativo, js/outfits.js): quadros repintados a partir dos normais; a sombra é a mesma
+    if (!shadow && typeof Outfits !== 'undefined') {
+      const o = Outfits.key(cls, outfit === undefined ? (cls === CLS ? Outfits.of() : '') : outfit);
+      if (o) { const k = 'anim:' + cls + '#' + o; return this.cache[k] || (this.cache[k] = Outfits.build(cls, o, this.anim(cls, false, ''))); }
+    }
     const key = 'anim:' + cls + (shadow ? ':s' : '');
     if (this.cache[key]) return this.cache[key];
     const D = HERO_ANIM[cls], rgb = {};
@@ -308,10 +313,10 @@ Object.assign(Art, {
     }
     c.restore();
   },
-  portrait(c, size, cls = CLS) {
+  portrait(c, size, cls = CLS, outfit) {
     c.clearRect(0, 0, size, size);
     if (Hero.hasAnim(cls)) {
-      const Q = Hero.anim(cls).idle[0], s = Math.min(Q.w, 34);
+      const Q = Hero.anim(cls, false, outfit).idle[0], s = Math.min(Q.w, 34);
       c.save(); c.imageSmoothingEnabled = false;
       c.drawImage(Q.cv, Math.max(0, Q.ax - s / 2), -1, s, s, 0, 0, size, size);
       c.restore(); return;

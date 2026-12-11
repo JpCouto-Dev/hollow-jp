@@ -183,7 +183,8 @@ const UI = {
       setSlot(b.dataset.slot); Sfx.play('ui'); this.showTitle();
     });
     // criar / renomear personagem
-    $('t-pick').addEventListener('click', e => { const b = e.target.closest('[data-cls]'); if (!b) return; this._newCls = b.dataset.cls; Sfx.play('ui'); this.renderPick(); });
+    $('t-pick').addEventListener('click', e => { const b = e.target.closest('[data-cls]'); if (!b) return; if (this._newCls !== b.dataset.cls) this._newOutfit = ''; this._newCls = b.dataset.cls; Sfx.play('ui'); this.renderPick(); });
+    $('t-outfit').addEventListener('click', e => { const b = e.target.closest('[data-outfit]'); if (!b) return; this._newOutfit = b.dataset.outfit; Sfx.play('ui'); this.renderPick(); });
     $('t-create-ok').addEventListener('click', () => this.confirmCreate());
     $('t-create-cancel').addEventListener('click', () => this.closeCreate());
     $('t-ren').addEventListener('click', () => { if (SLOT) this.openCreate(true); });
@@ -1040,14 +1041,14 @@ Os ${Slots.list.length} personagens que estão agora neste navegador serão troc
     for (const sl of Slots.list) {
       const sv = readSave(sl.id), c = CLASSES[sl.cls];
       html += `<button class="t-cls ${sl.id === SLOT ? 'sel' : ''}" data-slot="${sl.id}">
-        <canvas width="96" height="96" data-por="${sl.cls}"></canvas>
+        <canvas width="96" height="96" data-por="${sl.cls}" data-out="${sl.outfit || ''}"></canvas>
         <b>${sl.name}</b><em>${c.icon} ${c.name}</em>
         <span class="t-save">${sv ? `Nível ${sv.level} · ◆ ${fmt(sv.frags)}` : 'Novo'}</span>
       </button>`;
     }
     if (Slots.list.length < MAX_SLOTS) html += `<button class="t-cls t-add" data-slot="+"><i>+</i><b>Novo</b><em>personagem</em></button>`;
     $('t-classes').innerHTML = html;
-    document.querySelectorAll('#t-classes canvas').forEach(cv => Art.portrait(cv.getContext('2d'), 96, cv.dataset.por));
+    document.querySelectorAll('#t-classes canvas').forEach(cv => Art.portrait(cv.getContext('2d'), 96, cv.dataset.por, cv.dataset.out || ''));
     const sl = Slots.get(), has = !!readSave();
     $('t-continue').disabled = !sl;
     $('t-continue').textContent = sl ? (has ? `Continuar com ${sl.name}` : `Começar com ${sl.name}`) : 'Continuar';
@@ -1062,9 +1063,10 @@ Os ${Slots.list.length} personagens que estão agora neste navegador serão troc
     if (!rename && Slots.list.length >= MAX_SLOTS) return this.toast(`Máximo de ${MAX_SLOTS} personagens. Apague um para criar outro.`, 'warn');
     this._rename = !!rename;
     this._newCls = rename ? CLS : (this._newCls || 'andarilho');
+    this._newOutfit = rename ? (Slots.get().outfit || '') : (this._newOutfit || '');
     $('title').classList.add('creating');
-    $('t-create-h').textContent = rename ? 'Renomear personagem' : 'Novo personagem';
-    $('t-create-ok').textContent = rename ? 'Salvar nome' : 'Criar e jogar';
+    $('t-create-h').textContent = rename ? (Outfits.LIST[CLS] ? 'Nome e outfit do personagem' : 'Renomear personagem') : 'Novo personagem';
+    $('t-create-ok').textContent = rename ? (Outfits.LIST[CLS] ? 'Salvar' : 'Salvar nome') : 'Criar e jogar';
     $('t-name').value = rename ? Slots.get().name : '';
     $('t-name').maxLength = NAME_MAX;
     $('t-pick').classList.toggle('hidden', !!rename);
@@ -1081,12 +1083,22 @@ Os ${Slots.list.length} personagens que estão agora neste navegador serão troc
     $('t-pick').innerHTML = html;
     document.querySelectorAll('#t-pick canvas').forEach(cv => Art.portrait(cv.getContext('2d'), 96, cv.dataset.por));
     $('t-name').placeholder = CLASSES[this._newCls].name;
+    // escolher outfit (só das classes que têm outfit; por enquanto o Guerreiro)
+    const OL = Outfits.LIST[this._newCls], box = $('t-outfit');
+    box.classList.toggle('hidden', !OL);
+    if (OL) {
+      if (!OL.some(o => o.id === this._newOutfit)) this._newOutfit = '';
+      box.innerHTML = '<div class="t-out-h">Escolher outfit</div><div class="t-out-l">' + OL.map(o => `<button class="t-cls ${o.id === this._newOutfit ? 'sel' : ''}" data-outfit="${o.id}" title="${o.desc}">
+        <canvas width="96" height="96" data-out="${o.id}"></canvas><b>${o.name}</b><small>${o.desc}</small></button>`).join('') + '</div>';
+      box.querySelectorAll('canvas').forEach(cv => Art.portrait(cv.getContext('2d'), 96, this._newCls, cv.dataset.out));
+    }
   },
   confirmCreate() {
     const name = Slots.clean($('t-name').value);
-    if (this._rename) { Slots.rename(SLOT, name || Slots.get().name); this.showTitle(); return; }
+    if (this._rename) { Slots.rename(SLOT, name || Slots.get().name); if (Outfits.LIST[CLS]) { Slots.get().outfit = this._newOutfit || ''; Slots.save(); } this.showTitle(); return; }
     const sl = Slots.create(this._newCls, name);
     if (!sl) return this.toast(`Máximo de ${MAX_SLOTS} personagens`, 'warn');
+    if (Outfits.LIST[this._newCls] && this._newOutfit) { sl.outfit = this._newOutfit; Slots.save(); }
     this.closeCreate();
     this.startFromTitle(false);
   },

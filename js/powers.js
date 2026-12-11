@@ -38,6 +38,8 @@ const Powers = {
   },
   // sem anel: cores de antes (branco com brilho azul claro)
   NONE: [[40, 90, 220], [126, 200, 255], [223, 244, 255], [255, 255, 255]],
+  // Mago com o outfit Feiticeira Estelar, sem anel: rosa
+  ROSA: [[150, 30, 110], [255, 110, 200], [255, 200, 236], [255, 255, 255]],
   // Sacerdote sem anel: luz dourada
   LUZ: [[150, 90, 20], [255, 196, 70], [255, 238, 170], [255, 255, 255]],
 
@@ -51,6 +53,8 @@ const Powers = {
       // sem anel: formas do fogo recoloridas pelo brilho
       this.img.none = {};
       for (const t in this.img.fogo) this.img.none[t] = this.img.fogo[t].map(c => this.recolor(c, this.NONE));
+      this.img.rosa = {};
+      for (const t in this.img.fogo) this.img.rosa[t] = this.img.fogo[t].map(c => this.recolor(c, this.ROSA));
       this.img.luz = {};
       for (const t in this.img.fogo) this.img.luz[t] = this.img.fogo[t].map(c => this.recolor(c, this.LUZ));
       this.ready = true;
@@ -76,7 +80,7 @@ const Powers = {
   },
   // peça do anel equipado (ou a versão sem anel)
   pick(t) {
-    const r = typeof Rings !== 'undefined' && Rings.equipped(), set = r ? this.img[r.el] : CLS === 'sacerdote' ? this.img.luz : this.img.none;
+    const r = typeof Rings !== 'undefined' && Rings.equipped(), set = r ? this.img[r.el] : CLS === 'sacerdote' ? this.img.luz : (CLS === 'mago' && typeof Outfits !== 'undefined' && Outfits.of() === 'estelar') ? this.img.rosa : this.img.none;
     const k = r ? r.r : 1;
     return set && set[t] ? { im: set[t][k], k, el: r ? r.el : 'none' } : null;
   },

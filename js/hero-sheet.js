@@ -86,6 +86,7 @@ const HeroSheet = {
     const W = im.width, H = im.height, [c, g] = this.canvas(W, H);
     g.drawImage(im, 0, 0);
     const id = g.getImageData(0, 0, W, H), d = id.data;
+    this._src = { d, W, H };   // guardada para os outfits repintarem no tamanho original
     // a prancha nova já vem com fundo transparente (o clearChecker apagaria as partes claras da roupa)
     for (const cls in this.CLS) {
       const C = this.CLS[cls], s = C.h / (C.idle[0][3] - C.idle[0][1]);
@@ -97,6 +98,7 @@ const HeroSheet = {
       const old = Hero.hasAnim(cls) ? Hero.anim(cls, false) : null;
       out._fx = old ? old._fx : {};
       Hero.cache['anim:' + cls] = out;
+      for (const k in Hero.cache) if (k.startsWith('anim:' + cls + '#')) delete Hero.cache[k];   // outfits refeitos com a prancha nova
       Hero.cache['anim:' + cls + ':s'] = this.shadowOf(out);
     }
     // quadros de pulo, queda, pouso e golpes para cima/baixo da prancha nova
@@ -109,6 +111,13 @@ const HeroSheet = {
     if (typeof UI !== 'undefined') UI.dirty = true;
     // a prancha 2 (olhar para cima/baixo) era da arte antiga: com a prancha nova fica de fora, para não
     // misturar os dois desenhos (build2 continua aqui caso venha uma prancha nova dessas poses)
+  },
+  // quadros de uma classe com as cores de outra prancha (outfit): mesmas caixas, mesma máscara
+  framesFrom(cls, d2) {
+    const S = this._src, C = this.CLS[cls]; if (!S || !C) return null;
+    const s = C.h / (C.idle[0][3] - C.idle[0][1]), out = {};
+    for (const a in C) if (a !== 'h') out[a] = C[a].map(b => this.frame(S.d, S.W, b, s, /^atk|^up$|^down$|^fall$|^jump$|^land$/.test(a), false, d2));
+    return out;
   },
   // olhar para cima/baixo e pulo olhando para cima/baixo (prancha 2)
   build2(im) {
@@ -163,7 +172,9 @@ const HeroSheet = {
   },
 
   // recorta um quadro: tira o brilho azul (golpes), fica com o boneco (maior mancha) e reduz
-  frame(d, W, [x0, y0, x1, y1], s, fx, all) {
+  // d2 (opcional): a prancha com outras cores (outfit); o formato vem de d, as cores de d2
+  frame(d, W, [x0, y0, x1, y1], s, fx, all, d2) {
+    const dc = d2 || d;
     const w = x1 - x0, h = y1 - y0, on = new Uint8Array(w * h), fxm = new Uint8Array(w * h), px = (x, y) => ((y0 + y) * W + x0 + x) * 4;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = px(x, y); if (d[i + 3] < 128) continue;
@@ -207,7 +218,7 @@ const HeroSheet = {
       const xa = Math.floor(x / s), xb = Math.min(w, Math.max(xa + 1, Math.floor((x + 1) / s)));
       for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) {
         tot++; const p = yy * w + xx; if (all ? !on[p] : lab[p] !== best) continue;
-        const i = px(xx, yy); r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
+        const i = px(xx, yy); r += dc[i]; gg += dc[i + 1]; b += dc[i + 2]; n++;
       }
       if (!tot || n / tot < .45) continue;
       const k = (y * w2 + x) * 4; o[k] = r / n; o[k + 1] = gg / n; o[k + 2] = b / n; o[k + 3] = 255;
