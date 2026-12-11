@@ -627,6 +627,14 @@ const SkillFX = {
     ctx.drawImage(im, Math.round(x - w / 2), Math.round(by - h), w, h);
     return true;
   },
+  // cruz inclinada (ângulo a) com a base em (x, by); sink = quanto a ponta de baixo entra no chão (a parte
+  // abaixo de clipY não aparece, como se estivesse enterrada)
+  tiltHoly(ctx, x, by, h, el, a, sink, clipY) {
+    ctx.save();
+    if (clipY != null) { ctx.beginPath(); ctx.rect(x - 200, clipY - 400, 400, 400); ctx.clip(); }
+    ctx.translate(x, by + sink); ctx.rotate(a || 0); this.putHoly(ctx, 0, 0, h, el);
+    ctx.restore();
+  },
   // ícone do slot E do Sacerdote: a cruz com um brilho dourado suave atrás
   holyIcon() {
     const src = this._crossSrc;
@@ -664,7 +672,7 @@ const SkillFX = {
       // poeira de luz caindo dentro da coluna
       ctx.fillStyle = col[2];
       for (let i = 0; i < 10; i++) { const y = TOP + ((t * 5 + i * 37) % (bot - TOP + 1)), x = X + Math.sin(i * 3.1) * w * .8; ctx.globalAlpha = out * .7; ctx.fillRect(Math.round(x), Math.round(y), 1, 2); }
-      ctx.save(); ctx.translate(X, GY); ctx.scale(1, .25); ctx.globalAlpha = out;
+      ctx.save(); ctx.translate(X, GY); ctx.scale(1, .13); ctx.globalAlpha = out;
       const gg = ctx.createRadialGradient(0, 0, 0, 0, 0, 50 * grow); gg.addColorStop(0, col[2] + 'cc'); gg.addColorStop(.5, col[1] + '55'); gg.addColorStop(1, col[0] + '00');
       ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(0, 0, 50 * grow, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
@@ -672,35 +680,41 @@ const SkillFX = {
     if (t >= 30 && t < 56) {
       const q = Math.min(1, (t - 30) / 26), e = q * q, y = TOP + 70 + (GY - TOP - 70) * e;
       ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.min(1, (t - 30) / 6);
-      this.putHoly(ctx, X, Math.round(y), CH, o.el); ctx.restore();
+      this.tiltHoly(ctx, X, Math.round(y), CH, o.el, o.tilt, 0, null); ctx.restore();
     }
     // 4) impacto: clarão curto e uma onda de luz rente ao chão
     if (t >= 56 && t < 76) {
       const q = (t - 56) / 20;
       const g = ctx.createRadialGradient(X, GY - 24, 0, X, GY - 24, 24 + q * 50); g.addColorStop(0, col[2]); g.addColorStop(.4, col[1] + '88'); g.addColorStop(1, col[1] + '00');
       ctx.globalAlpha = Math.max(0, 1 - q * 1.4); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, GY - 24, 24 + q * 50, 0, Math.PI * 2); ctx.fill();
-      ctx.save(); ctx.translate(X, GY); ctx.scale(1, .22); ctx.globalAlpha = 1 - q;
+      ctx.save(); ctx.translate(X, GY); ctx.scale(1, .12); ctx.globalAlpha = 1 - q;
       ctx.strokeStyle = col[2]; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 10 + q * 80, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
     // 5) a cruz cravada: círculo sagrado no chão, aura suave, luz subindo e brilho nos rubis
     if (t >= 56) {
-      const out = t > 108 ? Math.max(0, 1 - (t - 108) / 16) : 1, rq = Math.min(1, (t - 56) / 10), ccy = GY + 2 - CH * .63;
-      ctx.save(); ctx.translate(X, GY); ctx.scale(1, .28); ctx.rotate(t * .02); ctx.globalAlpha = out * .9;
-      this.put(ctx, o.el ? this.get('runeB', o.el) : this.pc.runeGold, 90 * (.5 + .5 * rq)); ctx.restore();
-      const pulse = 1 + Math.sin(t * .25) * .06, hg = ctx.createRadialGradient(X, ccy, 0, X, ccy, 38 * pulse);
+      const out = t > 108 ? Math.max(0, 1 - (t - 108) / 16) : 1, rq = Math.min(1, (t - 56) / 10), SINK = 7;
+      const ccx = X + Math.sin(o.tilt) * CH * .63, ccy = GY + SINK - Math.cos(o.tilt) * CH * .63;
+      // círculo sagrado desenhado no chão: elipse larga e baixa (visão de lado)
+      ctx.save(); ctx.translate(X, GY); ctx.scale(1, .13); ctx.rotate(t * .02); ctx.globalAlpha = out * .9;
+      this.put(ctx, o.el ? this.get('runeB', o.el) : this.pc.runeGold, 118 * (.5 + .5 * rq)); ctx.restore();
+      const pulse = 1 + Math.sin(t * .25) * .06, hg = ctx.createRadialGradient(ccx, ccy, 0, ccx, ccy, 38 * pulse);
       hg.addColorStop(0, col[1] + '88'); hg.addColorStop(1, col[1] + '00');
-      ctx.globalAlpha = out; ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(X, ccy, 38 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = out; ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(ccx, ccy, 38 * pulse, 0, Math.PI * 2); ctx.fill();
       for (let i = 0; i < 6; i++) {
         const k = (t * 1.2 + i * 23) % 64, dx = Math.sin(i * 2.3) * 26;
         ctx.globalAlpha = out * Math.min(1, (64 - k) / 20) * .8; ctx.fillStyle = col[2];
         ctx.fillRect(Math.round(X + dx), Math.round(GY - 4 - k), 1, 3);
       }
       ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = out;
-      this.putHoly(ctx, X, GY + 2, CH, o.el); ctx.restore();
+      this.tiltHoly(ctx, X, GY, CH, o.el, o.tilt, SINK, GY + 1); ctx.restore();
+      // terra rachada onde a ponta entrou
+      ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = out; ctx.fillStyle = '#1a120c';
+      for (const [dx, w] of [[-7, 4], [-3, 6], [3, 5], [7, 3]]) ctx.fillRect(X + dx - (w >> 1), GY, w, 1);
+      ctx.fillRect(X - 9, GY - 1, 2, 1); ctx.fillRect(X + 8, GY - 1, 2, 1); ctx.restore();
       // brilho no rubi do centro (pisca devagar)
       const gl = (Math.sin(t * .18) + 1) / 2;
       ctx.globalAlpha = out * gl; ctx.fillStyle = '#ffffff';
-      ctx.fillRect(X - 2, Math.round(ccy) - 1, 1, 1); ctx.fillRect(X - 1, Math.round(ccy) - 2, 1, 1);
+      ctx.fillRect(Math.round(ccx) - 2, Math.round(ccy) - 1, 1, 1); ctx.fillRect(Math.round(ccx) - 1, Math.round(ccy) - 2, 1, 1);
     }
     ctx.restore();
   },
@@ -840,7 +854,7 @@ const Skills = {
     p.facing = dir;
     const x = t ? t.cx : p.cx + dir * 90;
     const gy = this.floorAt(x, (t ? t.y : p.y) - 4, 240) ?? p.y + p.h;
-    this.holies.push({ x, gy, t: 0, el: SkillFX.ringEl() });
+    this.holies.push({ x, gy, t: 0, el: SkillFX.ringEl(), tilt: (Math.sign(x - p.cx) || p.facing) * 15 * Math.PI / 180 });
     if (this.holies.length > 3) this.holies.shift();
     Sfx.play('ui');
   },
@@ -861,6 +875,7 @@ const Skills = {
       if (o.t === 16) Sfx.play('dash');
       if (o.t === 56) {
         this.holyHit(o, 3);
+        FX.burst(o.x, o.gy - 2, 12, ['#5a4028', '#3a2818', '#8a6a48'], { speed: 2.2, life: 22, spread: Math.PI, grav: .2 });   // terra do impacto
         Game.shake = Math.max(Game.shake, 8); Sfx.play('djump');
         FX.burst(o.x, o.gy - 20, 34, [col[0], col[1], col[2], '#ffffff'], { speed: 3.6, life: 30, spread: Math.PI * 2, grav: -.02, glow: true });
         const mx = Stats.maxHp(), heal = Math.round(mx * .1);
