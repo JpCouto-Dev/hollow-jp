@@ -23,9 +23,10 @@ const Inv = {
   multi: false, pick: new Set(), lootView: false, _log: null, // modo Selecionar: vários itens para vender/descartar de uma vez
 
   favs() { if (!S.invFav || typeof S.invFav !== 'object') S.invFav = {}; return S.invFav; },
-  ic(name, cls = '') {
+  // over: troca de cores (ex.: a pedra do anel na cor do elemento, Icons.GEM)
+  ic(name, cls = '', over) {
     if (!Icons.ART[name]) return '';
-    const b = Icons.build(name);
+    const b = Icons.build(name, over || undefined);
     return `<img class="pxi ${cls}" src="${b.src}" style="--pw:${b.w};--ph:${b.h}" alt="" draggable="false">`;
   },
 
@@ -207,7 +208,7 @@ const Inv = {
       if (k === 'anel') {
         const r = Rings.equipped();
         eq += `<div class="inv-eqc ${this.sel === 'eq:anel' ? 'sel' : ''}" data-ieq="anel" title="${r ? Rings.name(r) + ' · ' + RING_RARITIES[r.r].name : 'Anel: vazio'} · clique para invocar anéis">
-          <small>${n}</small><div class="inv-eqb" style="${r ? '--rc:' + RING_RARITIES[r.r].color : ''}">${this.ic('ring', r ? '' : 'ghosted')}${r ? `<i class="inv-el">${RING_ELEMENTS[r.el].icon}</i>` : ''}</div></div>`;
+          <small>${n}</small><div class="inv-eqb" style="${r ? '--rc:' + RING_RARITIES[r.r].color : ''}">${this.ic('ring', r ? '' : 'ghosted', r && Icons.GEM[r.el])}${r ? `<i class="inv-el">${RING_ELEMENTS[r.el].icon}</i>` : ''}</div></div>`;
         continue;
       }
       const it = k === 'bota' ? null : g.equip[k];
@@ -222,7 +223,7 @@ const Inv = {
       grid += `<div class="inv-cell ${!this.multi && e.key === this.sel ? 'sel' : ''} ${e.r >= 0 ? 'rr' : ''} ${pk}" data-isel="${e.key}" style="${e.rc ? '--rc:' + e.rc : ''}" title="${e.name}">
         ${e.fav ? '<i class="inv-fav">★</i>' : ''}${e.eq ? '<i class="inv-badge">E</i>' : ''}${e.up ? '<i class="inv-up">▲</i>' : ''}
         ${this.multi && pk !== 'nopick' ? `<i class="inv-check">${pk === 'picked' ? '✔' : ''}</i>` : ''}
-        <div class="inv-ci">${this.ic(e.icon)}</div><b>${e.name}</b><em>x${fmt(e.qty || 1)}</em></div>`;
+        <div class="inv-ci">${this.ic(e.icon, '', e.kind === 'ring' && e.ref && Icons.GEM[e.ref.el])}</div><b>${e.name}</b><em>x${fmt(e.qty || 1)}</em></div>`;
     }
     for (let i = pg.length; i < INV_PER; i++) grid += '<div class="inv-cell empty"></div>';
     // páginas: < 1 2 3 > (no máximo 5 números à vista)
@@ -276,7 +277,7 @@ const Inv = {
   detail(e) {
     if (!e) return '<div class="inv-dh">Detalhe do Item</div><div class="inv-empty">Nada aqui ainda.</div>';
     const fav = `<button class="inv-star ${e.fav ? 'on' : ''}" data-iact="fav" title="${e.fav ? 'Tirar dos Favoritos' : 'Pôr nos Favoritos'}">${this.ic('star')}</button>`;
-    const art = `<div class="inv-art" style="--rc:${e.rc || '#d9b26a'}"><div class="inv-glow"></div>${this.ic(e.icon, 'big')}<span class="sp s1"></span><span class="sp s2"></span><span class="sp s3"></span><span class="sp s4"></span></div>`;
+    const art = `<div class="inv-art" style="--rc:${e.rc || '#d9b26a'}"><div class="inv-glow"></div>${this.ic(e.icon, 'big', e.kind === 'ring' && e.ref && Icons.GEM[e.ref.el])}<span class="sp s1"></span><span class="sp s2"></span><span class="sp s3"></span><span class="sp s4"></span></div>`;
     let h = `<div class="inv-dh">Detalhe do Item</div>${fav}${art}<div class="inv-name" style="${e.rc ? 'color:' + e.rc : ''}">${e.name}</div>`;
     if (e.kind === 'gear') {
       const it = e.ref, rr = RARITIES[it.r], n = this.nota(it);
@@ -315,7 +316,7 @@ const Inv = {
         <button class="inv-btn gold" data-iact="summon10" ${g >= RING_COST10 ? '' : 'disabled'}><span>10x · ${RING_COST10} ✦</span></button>
       </div>
       <div class="inv-odds">${RING_RARITIES.map(r => `<span style="color:${r.color}">${r.name} ${(r.chance / tot * 100).toFixed(1).replace('.0', '').replace('.', ',')}%</span>`).join(' · ')}<br>10x garante uma Rara ou melhor</div>
-      ${last.length ? `<div class="inv-last"><small>Última invocação</small><div>${last.map(r => `<button class="inv-pull" data-isel="ring:${r.id}" style="--rc:${RING_RARITIES[r.r].color}" title="${Rings.name(r)} · ${RING_RARITIES[r.r].name}">${this.ic('ring')}<i>${RING_ELEMENTS[r.el].icon}</i></button>`).join('')}</div></div>` : ''}
+      ${last.length ? `<div class="inv-last"><small>Última invocação</small><div>${last.map(r => `<button class="inv-pull" data-isel="ring:${r.id}" style="--rc:${RING_RARITIES[r.r].color}" title="${Rings.name(r)} · ${RING_RARITIES[r.r].name}">${this.ic('ring', '', Icons.GEM[r.el])}<i>${RING_ELEMENTS[r.el].icon}</i></button>`).join('')}</div></div>` : ''}
     </div>`;
   },
   statsGrid(it) {
