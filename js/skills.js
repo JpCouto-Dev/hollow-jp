@@ -784,10 +784,10 @@ const Skills = {
   dmgMult() { return this.buffT > 0 ? 1.3 : 1; },
   defense() { return this.defT > 0 ? .4 : 0; },
   // AUTO (pedido do usuário, 2026-12-11): skill pronta tem prioridade; depois dela o ataque básico espera
-  // meio segundo (atkLock, em quadros) e só então volta
-  atkLock: 0, LOCK: 30,
+  // 1 segundo (atkLock, em quadros) e só então volta
+  atkLock: 0, LOCK: 60,
   // chamado na hora do golpe básico: true = o golpe não sai. No AUTO, Q ou E carregada sai NO LUGAR do golpe
-  // (prioridade das skills); e até meio segundo depois de uma skill o golpe básico continua parado
+  // (prioridade das skills); e até 1 segundo depois de uma skill o golpe básico continua parado
   instead() {
     if (this.atkLock > 0) return true;
     if (!S.auto || Game.mode !== 'play') return false;
@@ -1144,7 +1144,7 @@ const Skills = {
     if (Input.realHit('skill2')) { this.use2(true); return; }
     // hunt com o AUTO ligado: usa sozinho. AUTO desligado ou chefe: só quando o jogador mandar (Q / clique)
     const p = Game.player;
-    // confere todo quadro (prioridade sobre o golpe básico); uma skill por vez, com meio segundo entre elas
+    // confere todo quadro (prioridade sobre o golpe básico); uma skill por vez, com 1 segundo entre elas
     if (S.auto && this.inHunt() && this.atkLock === 0 && p.state === 'normal') {
       if (this.ready() && this.worth(p)) this.use(false);
       else if (this.ready2() && this.worth2(p)) this.use2(false);
