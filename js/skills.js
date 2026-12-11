@@ -786,6 +786,15 @@ const Skills = {
   // AUTO (pedido do usuário, 2026-12-11): skill pronta tem prioridade; depois dela o ataque básico espera
   // meio segundo (atkLock, em quadros) e só então volta
   atkLock: 0, LOCK: 30,
+  // chamado na hora do golpe básico: true = o golpe não sai. No AUTO, Q ou E carregada sai NO LUGAR do golpe
+  // (prioridade das skills); e até meio segundo depois de uma skill o golpe básico continua parado
+  instead() {
+    if (this.atkLock > 0) return true;
+    if (!S.auto || Game.mode !== 'play') return false;
+    if (this.ready() && this.use(false)) return true;
+    if (this.ready2() && this.use2(false)) return true;
+    return false;
+  },
   reset() { this.atkLock = 0; this.cdT = 0; this.cd2T = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; this.portals.length = 0; this.waves.length = 0; this.arrows.length = 0; this.holies.length = 0; },
   def2() { return SKILLS2[CLS] || null; },
   // E no AUTO da hunt: Mago com alvo à vista; Andarilho com inimigo à frente, no mesmo chão
