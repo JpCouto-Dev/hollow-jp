@@ -230,9 +230,9 @@ const Hero = {
 };
 
 const HERO_ZOOM = 1.2; // tamanho dos heróis na tela (1 = original)
-// heróis e outfits mais altos (pedido do usuário em 2026-12-11: +15%). Entra na redução da prancha
+// heróis e outfits mais altos (pedido do usuário em 2026-12-11: +15% e depois mais 15% = 1,15 × 1,15). Entra na redução da prancha
 // (HeroSheet.SIZE), então o pixel art continua nítido; a caixa de colisão não muda
-const HERO_SIZE = 1.15;
+const HERO_SIZE = 1.3225;
 const HERO_LIFT = Math.round((HERO_ZOOM * HERO_SIZE - 1) * 26); // nome e barra de vida sobem junto com a cabeça
 // quadro ampliado 3x sem misturar pixels: reduzido com suavização até o tamanho final,
 // os pixels ficam do mesmo tamanho (sem a escada torta de uma escala quebrada)
