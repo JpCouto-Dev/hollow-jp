@@ -68,7 +68,7 @@ const Outfits = {
     const B = S.boxes || Array.from({ length: S.n }, (_, i) => [Math.round(i * im.width / S.n), 0, Math.round((i + 1) * im.width / S.n), fh]);
     // escala: a altura do boneco no 1º quadro vira S.h (meio-pixels, como os outros heróis)
     let t = fh, b = 0; for (let y = 0; y < fh; y++) for (let x = B[0][0]; x < B[0][2]; x++) if (d[(y * im.width + x) * 4 + 3] > 128) { if (y < t) t = y; if (y > b) b = y; }
-    const s = S.h / Math.max(1, b - t + 1);
+    const s = S.h * HeroSheet.SIZE / Math.max(1, b - t + 1);
     const frames = B.map((bx, i) => HeroSheet.frame(d, im.width, bx, s * ((S.sc && S.sc[i]) || 1), false, false));
     if (S.hood) this.alignHood(frames, S.hood.half || []);
     if (S.look) { const q = this.lookHead(d, im.width, B[S.look.from], S.look, s * ((S.sc && S.sc[S.look.from]) || 1), frames[S.look.from]); if (q) frames.push(q); }

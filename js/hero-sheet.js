@@ -12,6 +12,8 @@ const HeroSheet = {
   // prancha nova (pedido do usuário em 2026-12-10): img/herois/herois.webp, 1535x1024, já com fundo
   // transparente, com as 4 classes (Guerreiro = andarilho, Mago, Arqueiro, Sacerdote)
   SRC: 'img/herois/herois.webp?v=1',
+  // tamanho de todos os heróis e outfits (HERO_SIZE em js/hero.js): entra na redução da prancha
+  SIZE: typeof HERO_SIZE !== 'undefined' ? HERO_SIZE : 1,
   NEW: true,
   CLS: {
     andarilho: {
@@ -89,7 +91,7 @@ const HeroSheet = {
     this._src = { d, W, H };   // guardada para os outfits repintarem no tamanho original
     // a prancha nova já vem com fundo transparente (o clearChecker apagaria as partes claras da roupa)
     for (const cls in this.CLS) {
-      const C = this.CLS[cls], s = C.h / (C.idle[0][3] - C.idle[0][1]);
+      const C = this.CLS[cls], s = C.h * this.SIZE / (C.idle[0][3] - C.idle[0][1]);
       const out = {};
       for (const a in C) if (a !== 'h') out[a] = C[a].map(b => this.frame(d, W, b, s, /^atk|^up$|^down$|^fall$|^jump$|^land$/.test(a)));
       // os golpes (3 sequências) usam os quadros de ataque que existirem
@@ -115,7 +117,7 @@ const HeroSheet = {
   // quadros de uma classe com as cores de outra prancha (outfit): mesmas caixas, mesma máscara
   framesFrom(cls, d2) {
     const S = this._src, C = this.CLS[cls]; if (!S || !C) return null;
-    const s = C.h / (C.idle[0][3] - C.idle[0][1]), out = {};
+    const s = C.h * this.SIZE / (C.idle[0][3] - C.idle[0][1]), out = {};
     for (const a in C) if (a !== 'h') out[a] = C[a].map(b => this.frame(S.d, S.W, b, s, /^atk|^up$|^down$|^fall$|^jump$|^land$/.test(a), false, d2));
     return out;
   },
@@ -126,7 +128,7 @@ const HeroSheet = {
     const id = g.getImageData(0, 0, W, H), d = id.data;
     this.clearChecker(d, W, H);
     for (const cls in this.CLS2) {
-      const C = this.CLS2[cls], s = this.CLS[cls].h / (C.lookUp[0][3] - C.lookUp[0][1]);
+      const C = this.CLS2[cls], s = this.CLS[cls].h * this.SIZE / (C.lookUp[0][3] - C.lookUp[0][1]);
       const out = Hero.cache['anim:' + cls], sh = Hero.cache['anim:' + cls + ':s'];
       if (!out) continue;
       const add = {};
@@ -537,7 +539,7 @@ HeroSheet.loadSac3 = function (out) {
     try {
       const W = im.width, H = im.height, [c, g] = this.canvas(W, H);
       g.drawImage(im, 0, 0);
-      const d = g.getImageData(0, 0, W, H).data, C = this.SAC3, s = this.SAC.h / (C.lookUp[0][3] - C.lookUp[0][1]), add = {};
+      const d = g.getImageData(0, 0, W, H).data, C = this.SAC3, s = this.SAC.h * this.SIZE / (C.lookUp[0][3] - C.lookUp[0][1]), add = {};
       for (const a in C) add[a] = C[a].map(b => this.frame(d, W, b, s, false, false));
       Object.assign(out, add);
       const sh = Hero.cache['anim:sacerdote:s']; if (sh) Object.assign(sh, this.shadowOf(add));
@@ -555,7 +557,7 @@ HeroSheet.loadSac = function () {
     try {
       const W = im.width, H = im.height, [c, g] = this.canvas(W, H);
       g.drawImage(im, 0, 0);
-      const d = g.getImageData(0, 0, W, H).data, C = this.SAC, s = C.h / (C.idle[0][3] - C.idle[0][1]), out = {};
+      const d = g.getImageData(0, 0, W, H).data, C = this.SAC, s = C.h * this.SIZE / (C.idle[0][3] - C.idle[0][1]), out = {};
       // prancha nova: as faíscas douradas do livro nos golpes saem (o efeito é o do anel)
       for (const a in C) if (a !== 'h') out[a] = C[a].map(b => this.frame(d, W, b, s, this.NEW && /^atk|^up$|^down$/.test(a) ? 'gold' : false, !!this.SAC_ALL[a]));
       // corrida: as botinhas da prancha quase não mudam entre os quadros (parecia deslizar); refaz os passos
