@@ -261,10 +261,19 @@ const HeroSheet = {
   const base = Hero.animFrame.bind(Hero);
   Hero.animFrame = function (cls, p, shadow) {
     const F = this.anim(cls, shadow);
-    if (shadow || !HeroSheet.look || !F.lookUp) return base(cls, p, shadow);
+    if (shadow || (!F._pose && (!HeroSheet.look || !F.lookUp))) return base(cls, p, shadow);   // outfit com poses próprias não depende da prancha 2
     const t = p.anim || 0, air = !p.onGround, me = p === Game.player;
     const up = me && Input.held('up'), down = me && Input.held('down');
     const cyc = (L, sp) => L[Math.floor(t / sp) % L.length];
+    // outfit com desenho próprio (Outfits.SHEET): golpes, pulo e queda seguem as poses dele (_pose);
+    // daqui só sai olhar para cima/baixo segurando a tecla (parado ou no ar)
+    if (F._pose) {
+      if (!(p.atkT > 0) && !(p._land > 0)) {
+        if (air) { if (up) return cyc(F.jumpUp, 5); if (down) return cyc(F.jumpDown, 5); }
+        else if (!(me ? p._moving : Math.abs(p.vx) > .1)) { if (up) return cyc(F.lookUp, 8); if (down) return cyc(F.lookDown, 8); }
+      }
+      return base(cls, p, shadow);
+    }
     // Sacerdote: no pulo duplo, encolhido girando (prancha 3)
     if (cls === 'sacerdote' && F.flip && air && !(p.atkT > 0) && p._djF !== undefined) {
       const k = Math.floor((Game.frame - p._djF) / 4);

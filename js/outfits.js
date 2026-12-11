@@ -31,12 +31,13 @@ const Outfits = {
   // queda com a capa subindo. Quadros da tira (largura variável, boxes): 0 parado, 1-3 corrida, 4 subindo,
   // 5 no alto, 6 mirando, 7 flecha solta, 8 pouso, 9 mira p/ cima, 10 mira p/ baixo, 11 queda (1º GIF),
   // 12 puxando o arco (1º), 13 mirando (1º). sc = ajuste de escala dos quadros do 1º GIF (boneco 2% maior).
-  // pose = qual quadro o jogo usa em cada situação (no lugar de Hero.POSE da classe)
+  // pose = qual quadro o jogo usa em cada situação (no lugar de Hero.POSE da classe).
+  // Segurando cima/baixo (parado ou no ar) usa os quadros 9 (mira para cima) e 10 (olha para baixo)
   SHEET: {
     verde: { cls: 'arqueiro', src: 'img/herois/arqueiro-verde.png?v=2', h: 43,
       boxes: [[0, 0, 110, 146], [110, 0, 239, 146], [239, 0, 365, 146], [365, 0, 507, 146], [507, 0, 624, 146], [624, 0, 749, 146], [749, 0, 895, 146], [895, 0, 1080, 146], [1080, 0, 1207, 146], [1207, 0, 1310, 146], [1310, 0, 1417, 146], [1417, 0, 1525, 146], [1525, 0, 1684, 146], [1684, 0, 1878, 146]],
       sc: { 11: 123 / 126, 12: 123 / 126, 13: 123 / 126 },
-      poses: { idle: [0], run: [1, 2, 3], atk0: [12, 13, 7], atk1: [12, 6, 7], jump: [4, 5], fall: [11], land: [8], up: [9], down: [10] },
+      poses: { idle: [0], run: [1, 2, 3], atk0: [12, 13, 7], atk1: [12, 6, 7], jump: [4, 5], fall: [11], land: [8], up: [9], down: [10], lookUp: [9], lookDown: [10], jumpUp: [9], jumpDown: [10] },
       pose: { up: ['up', 0], down: ['down', 0], land: ['land', 0], fall: [0], rise: [0], apex: [1], row: 4 },
       hood: { half: [9] } },   // alinha os quadros pelo capuz verde (o 9, inclinado para trás, só pela metade)
   },
