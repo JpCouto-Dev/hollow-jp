@@ -39,6 +39,22 @@ const SKILLS = {
     },
   },
 };
+// ============================================================
+//  Habilidade E (slot da arma). Por enquanto só o Mago tem (pedido do usuário em 2026-12-10, referência
+//  gif_mago-explosao-arcana1.gif): o mago carrega o cajado com um círculo mágico nos pés, solta uma explosão à
+//  frente e abre um portal de runas de pé, com vórtice e raios do cajado até ele, que fecha num redemoinho.
+//  As outras classes continuam com o slot E travado.
+// ============================================================
+const SKILLS2 = {
+  mago: {
+    id: 'portal', name: 'Portal Arcano', cost: 40, cd: 18, icon: null, // ícone desenhado quando a prancha carrega
+    tip: {
+      forca: 'abre um portal de runas: explosão na abertura, 5 pulsos enquanto fica aberto e um golpe forte ao fechar (5,6x no total)',
+      alcance: 'à frente do Mago, no inimigo mais perto', atinge: 'todos dentro do portal',
+    },
+  },
+};
+
 // reserva: só se alguma classe ficar sem arquivo de ícone (em 2026-12-10 as 4 já têm o seu em img/skills)
 const SKILL_ICON_FALLBACK = { andarilho: 'sword', mago: 'orb', sacerdote: 'spark', arqueiro: 'bow' };
 
@@ -85,6 +101,7 @@ const SkillFX = {
       this.pc.runeGold = rc(this.pc.runeB, this.GOLD);
       this.pc.pillarGold = rc(this.pc.pillar, this.GOLD);
       this.ready = true;
+      try { SKILLS2.mago.icon = this.portalIcon(); if (typeof Bar !== 'undefined') Bar._key = null; } catch (e) { console.warn('ícone do Portal', e); }
     };
     im.src = 'img/vfx/prancha-b.webp?v=1';
   },
@@ -93,7 +110,144 @@ const SkillFX = {
   update() { for (const o of this.list) o.t++; this.list = this.list.filter(o => o.t < o.max); },
   // desenha a peça centrada em (0, 0) com altura h; sy achata (círculo deitado no chão)
   put(c, im, h, sy = 1, ay = .5) { const w = im.width * h / im.height; c.drawImage(im, -w / 2, -h * ay * sy, w, h * sy); },
+  // cores do portal: [escuro, meio, claro] (sem anel: roxo arcano, como na referência)
+  PCOL: {
+    none: ['#5a1fd0', '#b070ff', '#f2e0ff'], fogo: ['#c02800', '#ff8a20', '#fff0b0'], gelo: ['#1a5ad0', '#6cc8ff', '#e8faff'],
+    eletrico: ['#b08a00', '#ffe040', '#fffbe0'], sombrio: ['#3a0a6a', '#9a40f0', '#e6c8ff'],
+  },
+  // ícone do slot E (pixel art, fundo transparente, no estilo dos ícones da Q): portal de runas de pé com o
+  // vórtice no meio, raios saindo e o cajado do Mago com o orbe na frente. Desenhado em 64 px e ampliado 2x sem
+  // suavizar, para ficar com cara de pixel.
+  portalIcon() {
+    const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    const ell = (rx, ry) => { g.beginPath(); g.ellipse(32, 30, rx, ry, 0, 0, Math.PI * 2); };
+    // brilho de fundo
+    let gr = g.createRadialGradient(32, 30, 2, 32, 30, 31); gr.addColorStop(0, '#d8b0ffaa'); gr.addColorStop(.6, '#7a3cff44'); gr.addColorStop(1, '#7a3cff00');
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    // vórtice dentro do portal
+    gr = g.createRadialGradient(32, 30, 0, 32, 30, 20); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.25, '#e6ccff'); gr.addColorStop(.6, '#9450ff'); gr.addColorStop(1, '#3a1290');
+    g.fillStyle = gr; ell(15, 21); g.fill();
+    g.strokeStyle = '#f4e8ff'; g.lineWidth = 1.3;
+    for (let i = 0; i < 3; i++) { g.beginPath(); for (let k = 0; k <= 10; k++) { const an = i * 2.09 + k * .42, r = 1.5 + k * 1.45; const x = 32 + Math.cos(an) * r * .72, y = 30 + Math.sin(an) * r; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    // aro do portal: contorno escuro, roxo, filete claro
+    g.lineWidth = 7; g.strokeStyle = '#12061f'; ell(20, 27); g.stroke();
+    g.lineWidth = 4.5; g.strokeStyle = '#6a2ee0'; ell(20, 27); g.stroke();
+    g.lineWidth = 1.4; g.strokeStyle = '#c9a0ff'; ell(18.5, 25.5); g.stroke();
+    // runas no aro
+    g.fillStyle = '#fff4c0';
+    for (let i = 0; i < 10; i++) { const an = i / 10 * Math.PI * 2 + .3, x = 32 + Math.cos(an) * 20, y = 30 + Math.sin(an) * 27; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); if (i % 2) g.fillRect(Math.round(x), Math.round(y) - 2, 1, 4); }
+    // raios saindo do portal
+    const bolt = pts => { for (const [w, cl] of [[3, '#8a4cff'], [1.2, '#ffffff']]) { g.lineWidth = w; g.strokeStyle = cl; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); } };
+    bolt([[46, 14], [52, 10], [50, 6], [58, 3]]);
+    bolt([[48, 40], [54, 42], [52, 47], [60, 50]]);
+    bolt([[18, 12], [13, 9], [15, 5], [8, 3]]);
+    // cajado na diagonal (embaixo à esquerda) com o orbe brilhando
+    g.lineCap = 'round';
+    g.lineWidth = 5; g.strokeStyle = '#140a06'; g.beginPath(); g.moveTo(6, 60); g.lineTo(22, 40); g.stroke();
+    g.lineWidth = 3; g.strokeStyle = '#7a4a22'; g.beginPath(); g.moveTo(6, 60); g.lineTo(22, 40); g.stroke();
+    g.lineWidth = 1; g.strokeStyle = '#b07a3e'; g.beginPath(); g.moveTo(7, 58); g.lineTo(21, 41); g.stroke();
+    gr = g.createRadialGradient(24, 37, 0, 24, 37, 9); gr.addColorStop(0, '#ffffffee'); gr.addColorStop(.5, '#b070ff88'); gr.addColorStop(1, '#7a3cff00');
+    g.fillStyle = gr; g.beginPath(); g.arc(24, 37, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#12061f'; g.beginPath(); g.arc(24, 37, 4.6, 0, Math.PI * 2); g.fill();
+    gr = g.createRadialGradient(23, 36, 0, 24, 37, 4); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.5, '#c890ff'); gr.addColorStop(1, '#5a1fd0');
+    g.fillStyle = gr; g.beginPath(); g.arc(24, 37, 3.6, 0, Math.PI * 2); g.fill();
+    // estrelinhas
+    g.fillStyle = '#ffffff';
+    for (const [x, y] of [[9, 24], [55, 25], [42, 56], [28, 4]]) { g.fillRect(x, y - 2, 1, 5); g.fillRect(x - 2, y, 5, 1); }
+    // ampliado 2x, sem suavizar
+    const o = document.createElement('canvas'); o.width = o.height = 128; const og = o.getContext('2d');
+    og.imageSmoothingEnabled = false; og.drawImage(c, 0, 0, 128, 128);
+    return o.toDataURL();
+  },
+  // raio em zigue-zague de (x0, y0) até (x1, y1)
+  bolt(ctx, x0, y0, x1, y1, seed, col) {
+    const n = 7, pts = [[x0, y0]]; let r = seed;
+    const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280 - .5;
+    for (let i = 1; i < n; i++) { const q = i / n; pts.push([x0 + (x1 - x0) * q + rnd() * 10, y0 + (y1 - y0) * q + rnd() * 14]); }
+    pts.push([x1, y1]);
+    for (const [w, a, c] of [[3.5, .35, col[1]], [1.4, 1, col[2]]]) {
+      ctx.globalAlpha *= a; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
+      pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.globalAlpha /= a;
+    }
+  },
+  drawPortal(ctx, o, cx, cy) {
+    const p = Game.player, col = this.PCOL[o.el] || this.PCOL.none, t = o.t;
+    const X = Math.round(o.x - cx), GY = Math.round(o.gy - cy), Y = GY - 38;
+    const tipX = Math.round(p.cx + o.dir * 10 - cx), tipY = Math.round(p.y + 3 - cy);
+    ctx.save(); ctx.globalCompositeOperation = o.el === 'sombrio' ? 'source-over' : 'lighter';
+    // 1) círculo mágico nos pés do Mago (abre na carga, some quando o portal abre)
+    if (t < 40) {
+      const a = t < 8 ? t / 8 : t > 30 ? (40 - t) / 10 : 1;
+      ctx.save(); ctx.translate(Math.round(p.cx - cx), Math.round(p.y + p.h - cy)); ctx.globalAlpha = a; ctx.scale(1, .3); ctx.rotate(t * .07);
+      this.put(ctx, this.get('runeP', o.el), 62 * (.5 + .5 * Math.min(1, t / 10))); ctx.restore();
+    }
+    // 2) a ponta do cajado brilha (carga) e solta raios até o portal
+    if (t < 96) {
+      const gl = t < 24 ? 4 + t * .35 : 7 + Math.sin(t * .8) * 1.5, gr = ctx.createRadialGradient(tipX, tipY, 0, tipX, tipY, gl * 2);
+      gr.addColorStop(0, col[2]); gr.addColorStop(.35, col[1] + 'cc'); gr.addColorStop(1, col[0] + '00');
+      ctx.globalAlpha = t > 86 ? (96 - t) / 10 : 1; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(tipX, tipY, gl * 2, 0, Math.PI * 2); ctx.fill();
+      if (t < 24) { ctx.save(); ctx.translate(tipX, tipY); ctx.rotate(t * .2); this.put(ctx, this.get('star', o.el), 10 + t * .7); ctx.restore(); }
+      ctx.globalAlpha = 1;
+    }
+    // 3) explosão na abertura
+    if (t >= 22 && t < 40) {
+      const e = (t - 22) / 18; ctx.save(); ctx.translate(X, Y); ctx.globalAlpha = e < .4 ? 1 : (1 - e) / .6;
+      this.put(ctx, this.get('boom1', o.el), 40 + 46 * Math.min(1, e * 2.2)); ctx.restore();
+    }
+    // 4) o portal de pé (abre, pulsa, fecha num redemoinho)
+    if (t >= 26) {
+      const open = Math.min(1, (t - 26) / 10), close = t > 92 ? Math.min(1, (t - 92) / 18) : 0;
+      const sx = open * (1 - close * .9), sy = open * (1 + close * .25), fade = 1 - close;
+      // anel no chão embaixo do portal
+      ctx.save(); ctx.translate(X, GY); ctx.globalAlpha = .9 * fade; ctx.scale(1, .28); ctx.rotate(-t * .05);
+      this.put(ctx, this.get('runeP', o.el), 84 * open); ctx.restore();
+      ctx.save(); ctx.translate(X, Y); ctx.globalAlpha = fade;
+      // vórtice: brilho oval + espirais girando
+      const pulse = 1 + Math.sin(t * .5) * .05;
+      const vg = ctx.createRadialGradient(0, 0, 0, 0, 0, 38);
+      vg.addColorStop(0, col[2]); vg.addColorStop(.3, col[1] + 'dd'); vg.addColorStop(.75, col[0] + '88'); vg.addColorStop(1, col[0] + '00');
+      ctx.save(); ctx.globalAlpha = fade * .7; ctx.scale(sx * .62 * pulse, sy * pulse); ctx.fillStyle = vg; ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.scale(sx * .62, sy); ctx.strokeStyle = col[2]; ctx.lineWidth = 1.6; ctx.globalAlpha = fade * .8;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); const a0 = i * Math.PI / 2 - t * .16;
+        for (let k = 0; k <= 14; k++) { const a = a0 + k * .32, r = 3 + k * 2.2; const x = Math.cos(a) * r, y = Math.sin(a) * r; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke();
+      }
+      ctx.restore();
+      // anel de runas de pé (o círculo rúnico visto de lado), girando
+      ctx.save(); ctx.globalAlpha = fade; ctx.scale(sx * .66, sy); ctx.rotate(t * .045);
+      this.put(ctx, this.get('runeP', o.el), 92); ctx.restore();
+      // aro externo com marcas de runa
+      ctx.save(); ctx.scale(sx * .66, sy); ctx.strokeStyle = col[1]; ctx.lineWidth = 2; ctx.globalAlpha = fade * .9;
+      ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 2.4; ctx.strokeStyle = col[2];
+      for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 - t * .03; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 46, Math.sin(a) * 46); ctx.lineTo(Math.cos(a) * (i % 3 ? 50 : 54), Math.sin(a) * (i % 3 ? 50 : 54)); ctx.stroke(); }
+      ctx.restore();
+      ctx.restore();
+      // raios: do cajado até o portal e pulando no aro
+      if (t < 92) {
+        const seed = Math.floor(t / 3) * 131 + 7;
+        ctx.globalAlpha = Math.min(1, (t - 26) / 6);
+        this.bolt(ctx, tipX, tipY, X - o.dir * 14 * sx, Y, seed, col);
+        if (t % 6 < 4) this.bolt(ctx, X, Y - 44 * sy, X + 26 * sx, Y + 20 * sy, seed + 51, col);
+        if (t % 9 < 5) this.bolt(ctx, X - 24 * sx, Y - 18 * sy, X + 10 * sx, Y + 46 * sy, seed + 97, col);
+        ctx.globalAlpha = 1;
+      }
+      // fechando: redemoinho que gira e some
+      if (close > 0) {
+        ctx.save(); ctx.translate(X, Y); ctx.globalAlpha = 1 - close; ctx.rotate(close * Math.PI * 3 * o.dir);
+        this.put(ctx, this.get('cut2', o.el || 'sombrio'), 50 + 30 * close); ctx.rotate(Math.PI); this.put(ctx, this.get('cut1', o.el || 'sombrio'), 46 + 30 * close);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  },
   draw(ctx, cx, cy) {
+    if (typeof Skills !== 'undefined' && Skills.portals.length && this.ready) {
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      for (const o of Skills.portals) this.drawPortal(ctx, o, cx, cy);
+      ctx.restore();
+    }
     if (!this.list.length) return;
     const p = Game.player;
     ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.globalCompositeOperation = 'lighter';
@@ -151,6 +305,8 @@ SkillFX.load();
 
 const Skills = {
   cdT: 0,          // recarga restante da Q, em quadros (60 por segundo de jogo)
+  cd2T: 0,         // recarga restante da E
+  portals: [],     // Portal Arcano (Mago, E) abertos
   defT: 0,         // Corte Giratório: defesa ativa
   buffT: 0,        // Bênção da Luz: dano extra ativo
   rain: [],        // Chuva de Flechas: flechas que ainda vão cair
@@ -159,7 +315,51 @@ const Skills = {
   // usados por Stats.dmg e Game.hurtPlayer
   dmgMult() { return this.buffT > 0 ? 1.3 : 1; },
   defense() { return this.defT > 0 ? .4 : 0; },
-  reset() { this.cdT = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; },
+  reset() { this.cdT = 0; this.cd2T = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; this.portals.length = 0; },
+  def2() { return SKILLS2[CLS] || null; },
+  ready2() { const d = this.def2(); return !!d && this.cd2T <= 0 && S.essence >= d.cost; },
+  // E: tecla E ou clique no slot
+  use2(manual) {
+    const p = Game.player, d = this.def2();
+    if (!d) { if (manual) UI.toast('Habilidade da arma: ainda não disponível para esta classe', 'warn'); return false; }
+    if (Game.mode !== 'play' || !p || p.state !== 'normal') return false;
+    if (this.cd2T > 0) { if (manual) UI.toast(`${d.name}: recarga ${(this.cd2T / 60).toFixed(1)} s`, 'warn'); return false; }
+    if (S.essence < d.cost) { if (manual) UI.toast(`${d.name}: precisa de ${d.cost} de Essência`, 'warn'); return false; }
+    S.essence -= d.cost; this.cd2T = d.cd * 60; UI.dirty = true;
+    this['cast_' + d.id](p);
+    Bar.flash('e');
+    return true;
+  },
+  cast_portal(p) {
+    const t = this.nearest(p, 200, true);
+    const dir = t ? Math.sign(t.cx - p.cx) || p.facing : p.facing;
+    p.facing = dir;
+    const dist = t ? Math.max(56, Math.min(150, Math.abs(t.cx - p.cx))) : 84;
+    this.portals.push({ x: p.cx + dir * dist, gy: p.y + p.h, dir, t: 0, el: SkillFX.ringEl() });
+    if (this.portals.length > 3) this.portals.shift();
+    Sfx.play('ui');
+  },
+  // golpe do portal em todos que estão dentro dele
+  portalHit(o, mult) {
+    let first = true; const y = o.gy - 38;
+    for (const e of this.foes()) {
+      if (Math.abs(e.cx - o.x) > 34 + e.w / 2 || Math.abs(e.cy - y) > 48 + e.h / 2) continue;
+      Game.hitEnemy(e, { mult, dir: Math.sign(e.cx - o.x) || o.dir, ranged: true, noSoul: !first, angle: Math.atan2(e.cy - y, e.cx - o.x) });
+      first = false;
+    }
+  },
+  updatePortals() {
+    for (const o of this.portals) {
+      o.t++;
+      const col = SkillFX.PCOL[o.el] || SkillFX.PCOL.none, y = o.gy - 38;
+      if (o.t === 22) { this.portalHit(o, 1); Game.shake = Math.max(Game.shake, 6); Sfx.play('djump'); FX.burst(o.x, y, 30, [col[0], col[1], col[2], '#ffffff'], { speed: 3.4, life: 26, spread: Math.PI * 2, grav: 0, glow: true }); }
+      if (o.t >= 36 && o.t <= 84 && (o.t - 36) % 12 === 0) this.portalHit(o, .6);
+      if (o.t > 26 && o.t < 92 && o.t % 5 === 0) { const a = Math.random() * Math.PI * 2; FX.burst(o.x + Math.cos(a) * 30, y + Math.sin(a) * 46, 2, [col[1], col[2]], { speed: 1.2, life: 18, spread: Math.PI * 2, grav: 0, glow: true }); }
+      if (o.t === 92) { this.portalHit(o, 1.6); Game.shake = Math.max(Game.shake, 5); Sfx.play('dash'); }
+      if (o.t === 108) FX.burst(o.x, y, 22, [col[1], col[2], '#ffffff'], { speed: 2.6, life: 22, spread: Math.PI * 2, grav: 0, glow: true });
+    }
+    this.portals = this.portals.filter(o => o.t < 112);
+  },
 
   inHunt() { return !Game.arena && HUNTS.includes(World.id); },
   foes() { return Game.enemies.filter(e => !e.dead && !e.untargetable); },
@@ -251,15 +451,20 @@ const Skills = {
 
   // a cada quadro de jogo
   update() {
-    SkillFX.update();
+    SkillFX.update(); this.updatePortals();
     if (this.cdT > 0) this.cdT--;
+    if (this.cd2T > 0) this.cd2T--;
     if (this.defT > 0) { this.defT--; if (this.defT % 12 === 0) FX.burst(Game.player.cx, Game.player.cy, 2, ['#bfe8ff', '#ffffff'], { speed: .8, life: 14, spread: Math.PI * 2, grav: 0, glow: true }); }
     if (this.buffT > 0) { this.buffT--; if (this.buffT % 12 === 0) FX.burst(Game.player.cx, Game.player.cy, 2, ['#ffd870', '#fff4c8'], { speed: .8, life: 14, spread: Math.PI * 2, grav: -.03, glow: true }); }
     for (let i = this.rain.length - 1; i >= 0; i--) if (--this.rain[i].t <= 0) { this.drop(this.rain[i]); this.rain.splice(i, 1); }
     if (Input.realHit('skill')) { this.use(true); return; }
+    if (Input.realHit('skill2')) { this.use2(true); return; }
     // hunt com o AUTO ligado: usa sozinho. AUTO desligado ou chefe: só quando o jogador mandar (Q / clique)
     const p = Game.player;
-    if (S.auto && this.inHunt() && Game.frame % 6 === 0 && p.state === 'normal' && this.ready() && this.worth(p)) this.use(false);
+    if (S.auto && this.inHunt() && Game.frame % 6 === 0 && p.state === 'normal') {
+      if (this.ready() && this.worth(p)) this.use(false);
+      else if (CLS === 'mago' && this.ready2() && this.nearest(p, 200, true)) this.use2(false);
+    }
   },
 };
 
@@ -285,6 +490,7 @@ const Bar = {
     el.addEventListener('pointerdown', e => e.stopPropagation());
     el.querySelector('.sb-hide').addEventListener('click', () => { this.hidden = !this.hidden; Store.set('musgo_skillbar', this.hidden ? 'off' : 'on'); this.tip(null); this.paint(); });
     el.querySelector('[data-k="q"] .sb-slot').addEventListener('click', () => Skills.use(true));
+    el.querySelector('[data-k="e"] .sb-slot').addEventListener('click', () => { if (Skills.def2()) Skills.use2(true); });
     el.querySelectorAll('.sb-col').forEach(c => {
       c.addEventListener('mouseenter', () => this.tip(c.dataset.k));
       c.addEventListener('mouseleave', () => this.tip(null));
@@ -299,11 +505,14 @@ const Bar = {
     el.style.visibility = playing ? '' : 'hidden';
     if (SLOT !== this._slot) { this._slot = SLOT; Skills.reset(); force = true; } // trocou de personagem: recarga zerada
     el.classList.toggle('off', this.hidden);
-    const r = Rings.equipped(), key = CLS + '|' + (r ? r.id + ':' + r.r + r.el : '-');
+    const r = Rings.equipped(), d2 = Skills.def2(), key = CLS + '|' + (r ? r.id + ':' + r.r + r.el : '-') + '|' + !!(d2 && d2.icon);
     if (force || key !== this._key) {
       this._key = key;
       const q = el.querySelector('[data-k="q"] img'); q.src = this.iconQ(); q.className = SKILLS[CLS] && SKILLS[CLS].icon ? 'art' : 'px';
-      el.querySelector('[data-k="e"] img').src = Icons.build('lock').src;
+      // E: liberada só para quem tem a habilidade (hoje o Mago); as outras classes seguem com o cadeado
+      const es = el.querySelector('[data-k="e"] .sb-slot'), ei = es.querySelector('img');
+      es.classList.toggle('locked', !d2);
+      if (d2 && d2.icon) { ei.src = d2.icon; ei.className = 'art'; } else { ei.src = Icons.build(d2 ? 'orb' : 'lock').src; ei.className = 'px'; }
       const ps = el.querySelector('[data-k="p"] .sb-slot'), pi = ps.querySelector('img');
       pi.src = Icons.build('ring').src; pi.className = 'px';
       ps.classList.toggle('empty', !r);
@@ -315,8 +524,12 @@ const Bar = {
     if (qs._cd !== cd) { qs._cd = cd; qs.querySelector('.sb-cd').textContent = cd; qs.classList.toggle('cd', !!cd); }
     const low = !cd && S.essence < Skills.def().cost;
     if (qs._low !== low) { qs._low = low; qs.classList.toggle('low', low); }
+    const es = el.querySelector('[data-k="e"] .sb-slot');
+    const cd2 = d2 && Skills.cd2T > 0 ? (Skills.cd2T / 60).toFixed(1) : '', low2 = !!d2 && !cd2 && S.essence < d2.cost;
+    if (es._cd !== cd2) { es._cd = cd2; es.querySelector('.sb-cd').textContent = cd2; es.classList.toggle('cd', !!cd2); }
+    if (es._low !== low2) { es._low = low2; es.classList.toggle('low', low2); }
   },
-  flash() { const s = this.el && this.el.querySelector('[data-k="q"] .sb-slot'); if (!s) return; s.classList.remove('fire'); void s.offsetWidth; s.classList.add('fire'); },
+  flash(k = 'q') { const s = this.el && this.el.querySelector(`[data-k="${k}"] .sb-slot`); if (!s) return; s.classList.remove('fire'); void s.offsetWidth; s.classList.add('fire'); },
   // descrição do slot (modelo "Psy Impact"): card escuro, borda dourada, ícone e nome em cima
   tip(k) {
     this.tipFor = k;
@@ -329,6 +542,11 @@ const Bar = {
       ico = `<img class="${d.icon ? 'art' : 'px'}" src="${this.iconQ()}">`; name = d.name;
       sub = `${CLASSES[CLS].name} • Habilidade de classe`;
       body = line('Recarga', `${d.cd} s • tempo até poder usar de novo`) + line('Custo', `${d.cost} Essência`) + line('Força', d.tip.forca) + line('Alcance', d.tip.alcance) + line('Atinge', d.tip.atinge);
+    } else if (k === 'e' && Skills.def2()) {
+      const d = Skills.def2();
+      ico = `<img class="${d.icon ? 'art' : 'px'}" src="${d.icon || Icons.build('orb').src}">`; name = d.name;
+      sub = `${CLASSES[CLS].name} • Habilidade da arma (E)`;
+      body = line('Recarga', `${d.cd} s • tempo até poder usar de novo`) + line('Custo', `${d.cost} Essência`) + line('Força', d.tip.forca) + line('Alcance', d.tip.alcance) + line('Atinge', d.tip.atinge) + line('Anel', 'o portal ganha a cor do elemento do anel equipado');
     } else if (k === 'e') {
       ico = `<img class="px lock" src="${Icons.build('lock').src}">`; name = 'Habilidade da arma';
       sub = 'Bloqueada • em breve';
