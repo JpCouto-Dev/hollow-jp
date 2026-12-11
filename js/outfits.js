@@ -26,10 +26,19 @@ const Outfits = {
   key(cls, outfit) { return outfit && this.LIST[cls] && this.LIST[cls].some(o => o.id === outfit) ? outfit : ''; },
 
   // ---------- outfits com desenho próprio (tira de quadros em img/herois) ----------
-  // anda = quadros da corrida; as outras poses usam o quadro da tira que mais combina com elas
+  // Capuz da Mata: o melhor das duas referências (GIFs de 12 quadros). Do 2º GIF: parado, corrida (a mais
+  // limpa), pulo, soltar a flecha, pouso agachado e mirar para cima/baixo. Do 1º: puxar e mirar o arco e a
+  // queda com a capa subindo. Quadros da tira (largura variável, boxes): 0 parado, 1-3 corrida, 4 subindo,
+  // 5 no alto, 6 mirando, 7 flecha solta, 8 pouso, 9 mira p/ cima, 10 mira p/ baixo, 11 queda (1º GIF),
+  // 12 puxando o arco (1º), 13 mirando (1º). sc = ajuste de escala dos quadros do 1º GIF (boneco 2% maior).
+  // pose = qual quadro o jogo usa em cada situação (no lugar de Hero.POSE da classe)
   SHEET: {
-    verde: { cls: 'arqueiro', src: 'img/herois/arqueiro-verde.png?v=1', n: 8, h: 43,
-      poses: { idle: [0], run: [0, 1, 2, 3, 4, 5, 6, 7], atk0: [7, 0, 1], atk1: [6, 7, 0], jump: [3], fall: [5], down: [5], land: [0] } },
+    verde: { cls: 'arqueiro', src: 'img/herois/arqueiro-verde.png?v=2', h: 43,
+      boxes: [[0, 0, 110, 146], [110, 0, 239, 146], [239, 0, 365, 146], [365, 0, 507, 146], [507, 0, 624, 146], [624, 0, 749, 146], [749, 0, 895, 146], [895, 0, 1080, 146], [1080, 0, 1207, 146], [1207, 0, 1310, 146], [1310, 0, 1417, 146], [1417, 0, 1525, 146], [1525, 0, 1684, 146], [1684, 0, 1878, 146]],
+      sc: { 11: 123 / 126, 12: 123 / 126, 13: 123 / 126 },
+      poses: { idle: [0], run: [1, 2, 3], atk0: [12, 13, 7], atk1: [12, 6, 7], jump: [4, 5], fall: [11], land: [8], up: [9], down: [10] },
+      pose: { up: ['up', 0], down: ['down', 0], land: ['land', 0], fall: [0], rise: [0], apex: [1], row: 4 },
+      hood: { half: [9] } },   // alinha os quadros pelo capuz verde (o 9, inclinado para trás, só pela metade)
   },
   img: {},
   load() {
@@ -47,17 +56,35 @@ const Outfits = {
   },
   buildSheet(outfit, base) {
     const S = this.SHEET[outfit], im = this.img[outfit]; if (!im) return null;
-    const fw = im.width / S.n, fh = im.height, [c, g] = HeroSheet.canvas(im.width, fh);
+    const fh = im.height, [c, g] = HeroSheet.canvas(im.width, fh);
     g.drawImage(im, 0, 0);
     const d = g.getImageData(0, 0, im.width, fh).data;
+    const B = S.boxes || Array.from({ length: S.n }, (_, i) => [Math.round(i * im.width / S.n), 0, Math.round((i + 1) * im.width / S.n), fh]);
     // escala: a altura do boneco no 1º quadro vira S.h (meio-pixels, como os outros heróis)
-    let t = fh, b = 0; for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) if (d[(y * im.width + x) * 4 + 3] > 128) { if (y < t) t = y; if (y > b) b = y; }
-    const s = S.h / Math.max(1, b - t + 1), frames = [];
-    for (let i = 0; i < S.n; i++) frames.push(HeroSheet.frame(d, im.width, [Math.round(i * fw), 0, Math.round((i + 1) * fw), fh], s, false, false));
+    let t = fh, b = 0; for (let y = 0; y < fh; y++) for (let x = B[0][0]; x < B[0][2]; x++) if (d[(y * im.width + x) * 4 + 3] > 128) { if (y < t) t = y; if (y > b) b = y; }
+    const s = S.h / Math.max(1, b - t + 1);
+    const frames = B.map((bx, i) => HeroSheet.frame(d, im.width, bx, s * ((S.sc && S.sc[i]) || 1), false, false));
+    if (S.hood) this.alignHood(frames, S.hood.half || []);
     const o = { _fx: base._fx };
+    if (S.pose) o._pose = S.pose;
     for (const a in S.poses) o[a] = S.poses[a].map(i => frames[i]);
     for (const a in base) if (!(a in o)) o[a] = base[a];
     return o;
+  },
+
+  // cada quadro do GIF tem o ponto de apoio num lugar do corpo; sem alinhar, o boneco pula de lado ao trocar
+  // de pose. Põe o meio do capuz (12 linhas de cima do verde) no mesmo lugar do 1º quadro (parado)
+  alignHood(frames, half) {
+    const hx = Q => {
+      const d = Q.cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, Q.w, Q.h).data, W = Q.w;
+      const gr = (x, y) => { const i = (y * W + x) * 4; return d[i + 3] > 128 && d[i + 1] > d[i] + 15 && d[i + 1] > d[i + 2] + 10; };
+      let top = -1; for (let y = 0; y < Q.h && top < 0; y++) for (let x = 0; x < W; x++) if (gr(x, y)) { top = y; break; }
+      let sx = 0, n = 0; for (let y = Math.max(0, top); y < top + 12 && y < Q.h; y++) for (let x = 0; x < W; x++) if (gr(x, y)) { sx += x; n++; }
+      return n ? sx / n : null;
+    };
+    const ref = hx(frames[0]); if (ref === null) return;
+    const r = ref - frames[0].ax;
+    frames.forEach((Q, i) => { if (!i) return; const h = hx(Q); if (h === null) return; const want = Math.round(h - r); Q.ax = half.includes(i) ? Math.round((Q.ax + want) / 2) : want; });
   },
 
   // ---------- pintura ----------

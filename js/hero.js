@@ -183,7 +183,7 @@ const Hero = {
     arqueiro: { up: ['jump', 1], down: ['fall', 2], land: ['jump', 5], fall: [0, 1], rise: [0, 1], apex: [2, 3, 4], row: 5 },
   },
   animFrame(cls, p, shadow) {
-    const F = this.anim(cls, shadow), t = p.anim || 0, P = this.POSE[cls] || this.POSE.andarilho;
+    const F = this.anim(cls, shadow), t = p.anim || 0, P = F._pose || this.POSE[cls] || this.POSE.andarilho;   // outfit com desenho próprio pode trazer as suas poses
     const pick = (a, i) => { const L = F[a] || F.idle; return L[((i % L.length) + L.length) % L.length]; };
     const pickOf = (a, list, i) => pick(a, list[((i % list.length) + list.length) % list.length]);
     // parado: quadro fixo (os quadros de "parado" da prancha mexem as pernas e parecem passos; pedido do usuário)

@@ -933,6 +933,7 @@ body.framed #p-registro .ptimer { white-space: nowrap; font-size: 11px; }
 #update-bar { position: absolute; top: calc(var(--gy, 0px) + 10px); left: calc(var(--gx, 0px) + var(--gw, 100vw) / 2); transform: translateX(-50%); z-index: 2147483000; display: flex; align-items: center; gap: 12px;
   padding: 8px 10px 8px 16px; border-radius: 10px; border: 2px solid var(--gold); background: linear-gradient(#2a2116f4, #17120cf4);
   box-shadow: 0 0 24px #d9b26a55, 0 6px 20px #000c; color: var(--gold-hi); font-weight: 700; animation: toastIn .3s ease-out; white-space: nowrap; }
+#update-bar.upd-title { position: fixed; top: auto; bottom: 16px; left: 50%; }
 #update-bar #upd-go { padding: 5px 14px; border-radius: 6px; border: 1px solid #8ad0ff; background: linear-gradient(#3a8a4a, #1e5a2a); color: #fff; font-weight: 700; }
 #update-bar #upd-go:hover { filter: brightness(1.15); }
 #update-bar #upd-later { width: 24px; height: 24px; border-radius: 5px; border: 1px solid #4a3a22; background: #120e0a; color: var(--txt); }
