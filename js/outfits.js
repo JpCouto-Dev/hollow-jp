@@ -12,6 +12,10 @@ const Outfits = {
       { id: '', name: 'Padrão', desc: 'Cabelo azul-escuro, armadura clara e capa azul' },
       { id: 'cavaleira', name: 'Cavaleira Real', desc: 'Cabelo loiro, vestido azul-real sob a armadura prateada e botas de aço' },
     ],
+    arqueiro: [
+      { id: '', name: 'Padrão', desc: 'Capuz verde, túnica e arco curto' },
+      { id: 'verde', name: 'Capuz da Mata', desc: 'Capuz verde com borda dourada, capa esvoaçante e arco longo' },
+    ],
     mago: [
       { id: '', name: 'Padrão', desc: 'Chapéu e manto azul-índigo, cajado de madeira' },
       { id: 'estelar', name: 'Feiticeira Estelar', desc: 'Cabelo longo rosa-lilás, chapéu e manto perolados com dourado e joias roxas' },
@@ -20,6 +24,41 @@ const Outfits = {
   // outfit do personagem atual (ou de um personagem do título)
   of(slot) { const sl = slot || (typeof Slots !== 'undefined' && Slots.get()); return (sl && sl.outfit) || ''; },
   key(cls, outfit) { return outfit && this.LIST[cls] && this.LIST[cls].some(o => o.id === outfit) ? outfit : ''; },
+
+  // ---------- outfits com desenho próprio (tira de quadros em img/herois) ----------
+  // anda = quadros da corrida; as outras poses usam o quadro da tira que mais combina com elas
+  SHEET: {
+    verde: { cls: 'arqueiro', src: 'img/herois/arqueiro-verde.png?v=1', n: 8, h: 43,
+      poses: { idle: [0], run: [0, 1, 2, 3, 4, 5, 6, 7], atk0: [7, 0, 1], atk1: [6, 7, 0], jump: [3], fall: [5], down: [5], land: [0] } },
+  },
+  img: {},
+  load() {
+    for (const id in this.SHEET) {
+      const S = this.SHEET[id], im = new Image();
+      im.onload = () => {
+        this.img[id] = im;
+        for (const k in Hero.cache) if (k.startsWith('anim:' + S.cls + '#' + id)) delete Hero.cache[k];
+        // retratos da tela de entrada que já estavam desenhados com o visual padrão
+        document.querySelectorAll('canvas[data-out="' + id + '"]').forEach(cv => Art.portrait(cv.getContext('2d'), cv.width, S.cls, id));
+        if (typeof UI !== 'undefined') UI.dirty = true;
+      };
+      im.src = S.src;
+    }
+  },
+  buildSheet(outfit, base) {
+    const S = this.SHEET[outfit], im = this.img[outfit]; if (!im) return null;
+    const fw = im.width / S.n, fh = im.height, [c, g] = HeroSheet.canvas(im.width, fh);
+    g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, im.width, fh).data;
+    // escala: a altura do boneco no 1º quadro vira S.h (meio-pixels, como os outros heróis)
+    let t = fh, b = 0; for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) if (d[(y * im.width + x) * 4 + 3] > 128) { if (y < t) t = y; if (y > b) b = y; }
+    const s = S.h / Math.max(1, b - t + 1), frames = [];
+    for (let i = 0; i < S.n; i++) frames.push(HeroSheet.frame(d, im.width, [Math.round(i * fw), 0, Math.round((i + 1) * fw), fh], s, false, false));
+    const o = { _fx: base._fx };
+    for (const a in S.poses) o[a] = S.poses[a].map(i => frames[i]);
+    for (const a in base) if (!(a in o)) o[a] = base[a];
+    return o;
+  },
 
   // ---------- pintura ----------
   hsl(r, g, b) {
@@ -184,6 +223,7 @@ const Outfits = {
   // gera (uma vez) o conjunto de animações do outfit. Com a prancha grande carregada, repinta nela
   // (sombreado suave) e só depois reduz, como os quadros normais; senão, repinta os quadros já reduzidos
   build(cls, outfit, base) {
+    if (this.SHEET[outfit]) return this.buildSheet(outfit, base);   // null enquanto a imagem não carregou
     let fr = null;
     const S = typeof HeroSheet !== 'undefined' && HeroSheet._src, C = S && HeroSheet.CLS[cls];
     if (C) {
@@ -203,3 +243,4 @@ const Outfits = {
     return o;
   },
 };
+Outfits.load();

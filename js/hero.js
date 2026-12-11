@@ -130,7 +130,7 @@ const Hero = {
     // outfit (visual alternativo, js/outfits.js): quadros repintados a partir dos normais; a sombra é a mesma
     if (!shadow && typeof Outfits !== 'undefined') {
       const o = Outfits.key(cls, outfit === undefined ? (cls === CLS ? Outfits.of() : '') : outfit);
-      if (o) { const k = 'anim:' + cls + '#' + o; return this.cache[k] || (this.cache[k] = Outfits.build(cls, o, this.anim(cls, false, ''))); }
+      if (o) { const k = 'anim:' + cls + '#' + o, b = this.cache[k] || Outfits.build(cls, o, this.anim(cls, false, '')); if (b) return (this.cache[k] = b); }
     }
     const key = 'anim:' + cls + (shadow ? ':s' : '');
     if (this.cache[key]) return this.cache[key];
