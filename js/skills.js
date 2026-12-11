@@ -40,11 +40,11 @@ const SKILLS = {
   },
 };
 // ============================================================
-//  Habilidade E (slot da arma). Por enquanto só o Mago tem (pedido do usuário em 2026-12-10, referência
+//  Habilidade E (slot da arma). Hoje: Mago (Esfera Arcana) e Andarilho (Impacto Esmagador) (pedido do usuário em 2026-12-10, referência
 //  gif_mago-explosao-arcana1.gif): o mago carrega o cajado com um círculo mágico nos pés, solta uma explosão à
 //  frente e cria uma esfera de energia ligada ao cajado por raios, que explode no fim (o portal de runas da
 //  1ª versão virou esfera a pedido do usuário).
-//  As outras classes continuam com o slot E travado.
+//  Arqueiro e Sacerdote continuam com o slot E travado.
 // ============================================================
 const SKILLS2 = {
   mago: {
@@ -52,6 +52,16 @@ const SKILLS2 = {
     tip: {
       forca: 'cria uma esfera de energia ligada ao cajado por raios: explosão ao surgir, 5 pulsos e explode no fim (5,6x no total)',
       alcance: 'à frente do Mago, no inimigo mais perto', atinge: 'todos dentro da esfera',
+    },
+  },
+  andarilho: {
+    // 2026-12-10 (referência gif_espada_impacto_esmagador.gif): ergue a espada, desce num golpe de fogo, crava no
+    // chão e solta uma onda de fogo rasgando o chão para a frente (labaredas, pedras e poeira), que acerta cada
+    // inimigo uma vez; no fim, uma explosão de brasas no herói
+    id: 'impacto', name: 'Impacto Esmagador', cost: 35, cd: 16, icon: null,
+    tip: {
+      forca: 'crava a espada no chão: onda de fogo pelo chão, 2,6x em cada inimigo que ela passar',
+      alcance: 'em linha reta pelo chão, à frente (até ~200 px)', atinge: 'todos no caminho da onda',
     },
   },
 };
@@ -102,7 +112,7 @@ const SkillFX = {
       this.pc.runeGold = rc(this.pc.runeB, this.GOLD);
       this.pc.pillarGold = rc(this.pc.pillar, this.GOLD);
       this.ready = true;
-      try { SKILLS2.mago.icon = this.portalIcon(); if (typeof Bar !== 'undefined') Bar._key = null; } catch (e) { console.warn('ícone do Portal', e); }
+      try { SKILLS2.mago.icon = this.portalIcon(); SKILLS2.andarilho.icon = this.waveIcon(); if (typeof Bar !== 'undefined') Bar._key = null; } catch (e) { console.warn('ícone do Portal', e); }
     };
     im.src = 'img/vfx/prancha-b.webp?v=1';
   },
@@ -251,10 +261,135 @@ const SkillFX = {
     }
     ctx.restore();
   },
+  // ---------- Impacto Esmagador (Andarilho, E) ----------
+  // cores da onda: [escuro, meio, claro]; sem anel é fogo (como na referência)
+  wcol(el) { return el && el !== 'none' ? this.PCOL[el] : this.PCOL.fogo; },
+  // ícone do slot E do Andarilho (pixel art 64 px ampliada 2x): espada cravada no chão rachado com labaredas e pedras
+  waveIcon() {
+    const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    // brilho de fundo
+    let gr = g.createRadialGradient(32, 46, 2, 32, 46, 34); gr.addColorStop(0, '#ffb04088'); gr.addColorStop(1, '#ff400000');
+    g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    // labaredas saindo do chão para os lados
+    const flame = (x, w, h, lean) => {
+      gr = g.createLinearGradient(0, 50, 0, 50 - h); gr.addColorStop(0, '#fff2a0'); gr.addColorStop(.35, '#ff9a20'); gr.addColorStop(.8, '#d83400'); gr.addColorStop(1, '#d8340000');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x - w, 50); g.quadraticCurveTo(x - w * .7, 50 - h * .55, x + lean, 50 - h); g.quadraticCurveTo(x + w * .7, 50 - h * .55, x + w, 50); g.closePath(); g.fill();
+    };
+    flame(10, 5, 16, -3); flame(19, 6, 24, -2); flame(45, 6, 24, 2); flame(54, 5, 16, 3); flame(32, 9, 20, 0);
+    // chão rachado
+    g.fillStyle = '#3a2614'; g.fillRect(2, 50, 60, 10);
+    g.fillStyle = '#6a4a2a'; g.fillRect(2, 50, 60, 2);
+    g.strokeStyle = '#ffcf60'; g.lineWidth = 1.2; g.beginPath();
+    g.moveTo(32, 51); g.lineTo(24, 55); g.lineTo(17, 54); g.lineTo(9, 58); g.moveTo(32, 51); g.lineTo(40, 56); g.lineTo(48, 54); g.lineTo(56, 58); g.moveTo(32, 51); g.lineTo(31, 59); g.stroke();
+    // espada grande cravada (ponta para baixo)
+    const sw = (col, x0, y0, x1, y1, w) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+    g.lineCap = 'butt';
+    sw('#14100c', 32, 8, 32, 52, 11);           // contorno da lâmina
+    sw('#9aa6b4', 32, 10, 32, 51, 8);            // lâmina
+    sw('#e8f0f8', 30, 10, 30, 50, 2);            // fio claro
+    sw('#5a6470', 34.5, 10, 34.5, 50, 1.5);      // sombra
+    g.fillStyle = '#14100c'; g.fillRect(19, 5, 26, 7);   // guarda (contorno)
+    g.fillStyle = '#c8962e'; g.fillRect(20, 6, 24, 5);   // guarda dourada
+    g.fillStyle = '#ffe08a'; g.fillRect(20, 6, 24, 1);
+    g.fillStyle = '#14100c'; g.fillRect(29, -1, 6, 7);   // cabo
+    g.fillStyle = '#6a3a1a'; g.fillRect(30, 0, 4, 6);
+    // pedras voando e brasas
+    g.fillStyle = '#14100c'; for (const [x, y, s] of [[8, 38, 5], [55, 34, 5], [14, 28, 4], [50, 24, 4]]) g.fillRect(x - 1, y - 1, s + 2, s + 2);
+    g.fillStyle = '#7a5a36'; for (const [x, y, s] of [[8, 38, 5], [55, 34, 5], [14, 28, 4], [50, 24, 4]]) g.fillRect(x, y, s, s);
+    g.fillStyle = '#ffd060'; for (const [x, y] of [[22, 18], [43, 14], [6, 20], [58, 44], [40, 30]]) g.fillRect(x, y, 2, 2);
+    const o = document.createElement('canvas'); o.width = o.height = 128; const og = o.getContext('2d');
+    og.imageSmoothingEnabled = false; og.drawImage(c, 0, 0, 128, 128);
+    return o.toDataURL();
+  },
+  // uma labareda (gota de fogo) com base no chão em (x, gy)
+  flame(ctx, x, gy, w, h, lean, col) {
+    if (h < 1) return;
+    const gr = ctx.createLinearGradient(0, gy, 0, gy - h);
+    gr.addColorStop(0, col[2]); gr.addColorStop(.35, col[1]); gr.addColorStop(.8, col[0] + 'cc'); gr.addColorStop(1, col[0] + '00');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x - w, gy);
+    ctx.quadraticCurveTo(x - w * .7, gy - h * .55, x + lean, gy - h); ctx.quadraticCurveTo(x + w * .7, gy - h * .55, x + w, gy); ctx.closePath(); ctx.fill();
+  },
+  drawWave(ctx, o, cx, cy) {
+    const p = Game.player, t = o.t, col = this.wcol(o.el), d = o.dir, GY = Math.round(o.gy - cy);
+    const dark = o.el === 'sombrio';
+    ctx.save();
+    // poeira e pedras (cor de terra, por baixo do fogo)
+    ctx.globalCompositeOperation = 'source-over';
+    for (const q of o.dust) {
+      const a = q.life / q.max; ctx.globalAlpha = a * .8;
+      const g = ctx.createRadialGradient(q.x - cx, q.y - cy, 0, q.x - cx, q.y - cy, q.r);
+      g.addColorStop(0, '#b09878'); g.addColorStop(.6, '#8a7458aa'); g.addColorStop(1, '#8a745800');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x - cx, q.y - cy, q.r, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const r of o.rocks) {
+      ctx.globalAlpha = Math.min(1, r.life / 8); const x = Math.round(r.x - cx), y = Math.round(r.y - cy);
+      ctx.fillStyle = '#1a120a'; ctx.fillRect(x, y + 1, r.s, r.s);   // sombra embaixo
+      ctx.fillStyle = r.c; ctx.fillRect(x, y, r.s, r.s);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = dark ? 'source-over' : 'lighter';
+    // 1) carga: a espada erguida brilha
+    if (t < 16) {
+      const hx = Math.round(p.cx - d * 3 - cx), hy = Math.round(p.y - 10 - cy), r = 5 + t * .9;
+      const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r); g.addColorStop(0, col[2]); g.addColorStop(.4, col[1] + 'aa'); g.addColorStop(1, col[0] + '00');
+      ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(t * .25); this.put(ctx, this.get('star', o.el || 'fogo'), 8 + t * .8); ctx.restore();
+    }
+    // 2) o golpe descendo: corte de fogo de cima para a frente-baixo
+    if (t >= 12 && t < 24) {
+      const q = (t - 12) / 12; ctx.save(); ctx.translate(Math.round(p.cx - cx), Math.round(p.cy - 4 - cy)); if (d < 0) ctx.scale(-1, 1);
+      ctx.rotate(-1.4 + q * 2.2); ctx.globalAlpha = q < .6 ? 1 : (1 - q) / .4; ctx.translate(16, 0);
+      this.put(ctx, this.get('cut1', o.el || 'fogo'), 58); ctx.restore();
+    }
+    // 3) impacto da espada no chão: clarão + rachadura
+    if (t >= 20 && t < 40) {
+      const q = (t - 20) / 20, ix = Math.round(o.x0 - cx);
+      ctx.save(); ctx.translate(ix, GY - 6); ctx.globalAlpha = q < .3 ? 1 : (1 - q) / .7;
+      this.put(ctx, this.get('star', o.el || 'fogo'), 30 + 36 * Math.min(1, q * 3)); ctx.restore();
+      ctx.save(); ctx.translate(ix, GY); ctx.scale(1, .3); ctx.globalAlpha = (1 - q) * .9;
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 40); g.addColorStop(0, col[2]); g.addColorStop(.5, col[1] + '99'); g.addColorStop(1, col[0] + '00');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 40, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    // rachadura brilhando no chão, do impacto até a frente da onda
+    if (t >= 20) {
+      const a = t < 70 ? 1 : Math.max(0, 1 - (t - 70) / 30);
+      ctx.globalAlpha = a * .9; ctx.strokeStyle = col[2]; ctx.lineWidth = 1.5; ctx.beginPath();
+      const x0 = o.x0, x1 = o.front, n = Math.max(1, Math.floor(Math.abs(x1 - x0) / 7));
+      for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = o.gy - 1 + ((i * 37) % 5 - 2) * .6; i ? ctx.lineTo(x - cx, y - cy) : ctx.moveTo(x - cx, y - cy); }
+      ctx.stroke();
+    }
+    // 4) a onda: labaredas ao longo do rastro, mais altas perto da frente
+    if (t >= 20 && t < 100) {
+      const len = Math.abs(o.front - o.x0), fade = t < 70 ? 1 : Math.max(0, 1 - (t - 70) / 30);
+      for (let s = 0; s <= len; s += 7) {
+        const x = o.x0 + d * s, back = len - s;                 // back = distância atrás da frente
+        const near = Math.max(0, 1 - back / 120);               // perto da frente = mais forte
+        const flick = .7 + .3 * Math.sin(t * .6 + s * .37);
+        const h = (8 + 26 * near) * flick * fade * (o.stop && t > o.stopT + 6 ? Math.max(.25, 1 - (t - o.stopT) / 40) : 1);
+        ctx.globalAlpha = Math.min(1, .45 + near);
+        this.flame(ctx, Math.round(x - cx), GY, 5 + near * 3, h, d * (2 + near * 4) + Math.sin(t * .4 + s) * 2, col);
+      }
+      // a ponta da onda: labareda grande
+      if (!o.stop || t < o.stopT + 12) {
+        ctx.globalAlpha = fade;
+        const fx = Math.round(o.front - cx), hh = 42 + Math.sin(t * .9) * 5;
+        this.flame(ctx, fx, GY, 11, hh, d * 7, col);
+        this.flame(ctx, fx - d * 6, GY, 8, hh * .75, d * 4, col);
+        ctx.save(); ctx.translate(fx, GY - 10); ctx.rotate(t * .3); this.put(ctx, this.get('star', o.el || 'fogo'), 18); ctx.restore();
+      }
+    }
+    // 5) explosão final de brasas no herói
+    if (t >= 74 && t < 96) {
+      const q = (t - 74) / 22; ctx.save(); ctx.translate(Math.round(p.cx - cx), Math.round(p.cy - cy)); ctx.globalAlpha = q < .4 ? 1 : (1 - q) / .6;
+      this.put(ctx, this.get('star', o.el || 'fogo'), 24 + 30 * Math.min(1, q * 2.5)); ctx.restore();
+    }
+    ctx.restore();
+  },
   draw(ctx, cx, cy) {
-    if (typeof Skills !== 'undefined' && Skills.portals.length && this.ready) {
+    if (typeof Skills !== 'undefined' && (Skills.portals.length || Skills.waves.length) && this.ready) {
       ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       for (const o of Skills.portals) this.drawPortal(ctx, o, cx, cy);
+      for (const o of Skills.waves) this.drawWave(ctx, o, cx, cy);
       ctx.restore();
     }
     if (!this.list.length) return;
@@ -316,6 +451,7 @@ const Skills = {
   cdT: 0,          // recarga restante da Q, em quadros (60 por segundo de jogo)
   cd2T: 0,         // recarga restante da E
   portals: [],     // Esfera Arcana (Mago, E) ativas
+  waves: [],       // Impacto Esmagador (Andarilho, E) correndo pelo chão
   defT: 0,         // Corte Giratório: defesa ativa
   buffT: 0,        // Bênção da Luz: dano extra ativo
   rain: [],        // Chuva de Flechas: flechas que ainda vão cair
@@ -324,8 +460,14 @@ const Skills = {
   // usados por Stats.dmg e Game.hurtPlayer
   dmgMult() { return this.buffT > 0 ? 1.3 : 1; },
   defense() { return this.defT > 0 ? .4 : 0; },
-  reset() { this.cdT = 0; this.cd2T = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; this.portals.length = 0; },
+  reset() { this.cdT = 0; this.cd2T = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; this.portals.length = 0; this.waves.length = 0; },
   def2() { return SKILLS2[CLS] || null; },
+  // E no AUTO da hunt: Mago com alvo à vista; Andarilho com inimigo à frente, no mesmo chão
+  worth2(p) {
+    if (CLS === 'mago') return !!this.nearest(p, 200, true);
+    if (CLS === 'andarilho') return this.foes().some(e => Math.abs(e.cx - p.cx) < 170 && Math.abs((e.y + e.h) - (p.y + p.h)) < 30);
+    return false;
+  },
   ready2() { const d = this.def2(); return !!d && this.cd2T <= 0 && S.essence >= d.cost; },
   // E: tecla E ou clique no slot
   use2(manual) {
@@ -347,6 +489,58 @@ const Skills = {
     this.portals.push({ x: p.cx + dir * dist, gy: p.y + p.h, dir, t: 0, el: SkillFX.ringEl() });
     if (this.portals.length > 3) this.portals.shift();
     Sfx.play('ui');
+  },
+  // ---------- Impacto Esmagador (Andarilho, E) ----------
+  cast_impacto(p) {
+    const t = this.nearest(p, 200, false);
+    const dir = t ? Math.sign(t.cx - p.cx) || p.facing : p.facing;
+    p.facing = dir;
+    const x0 = p.cx + dir * 16;
+    this.waves.push({ x0, front: x0, gy: p.y + p.h, dir, t: 0, el: SkillFX.ringEl(), hit: new Set(), rocks: [], dust: [], stop: false, stopT: 0 });
+    if (this.waves.length > 3) this.waves.shift();
+    Sfx.play('ui');
+  },
+  updateWaves() {
+    const RANGE = 200;
+    for (const o of this.waves) {
+      o.t++;
+      const col = SkillFX.wcol(o.el), p = Game.player;
+      if (o.t < 14 && o.t % 3 === 0) FX.burst(p.cx - o.dir * 3, p.y - 8, 2, [col[1], col[2]], { speed: 1, life: 14, spread: Math.PI * 2, grav: -.03, glow: true });
+      if (o.t === 20) {
+        Game.shake = Math.max(Game.shake, 8); Sfx.play('djump');
+        FX.burst(o.x0, o.gy - 4, 26, [col[0], col[1], col[2], '#ffffff'], { speed: 3.2, life: 24, spread: Math.PI, grav: .12, glow: true });
+        for (let i = 0; i < 8; i++) o.rocks.push({ x: o.x0 + (Math.random() - .5) * 16, y: o.gy - 3, vx: (Math.random() - .5) * 3, vy: -2.5 - Math.random() * 2.5, s: 1 + (Math.random() * 2 | 0), c: Math.random() < .5 ? '#6a4a2a' : '#8a6a44', life: 40 });
+      }
+      // a frente da onda corre pelo chão; para numa parede ou num buraco
+      if (o.t > 20 && o.t <= 70 && !o.stop) {
+        const nx = o.front + o.dir * 4.4, tx = Math.floor(nx / T);
+        const wall = World.isSolid(tx, Math.floor((o.gy - 6) / T)), hole = !World.isSolid(tx, Math.floor((o.gy + 3) / T));
+        if (wall || hole || Math.abs(nx - o.x0) > RANGE) { o.stop = true; o.stopT = o.t; }
+        else o.front = nx;
+        // cada inimigo que a frente alcança leva o golpe (uma vez só)
+        let first = o.hit.size === 0;
+        for (const e of this.foes()) {
+          if (o.hit.has(e)) continue;
+          const behind = (o.front - e.cx) * o.dir, footY = e.y + e.h;
+          if (behind < -(e.w / 2 + 8) || Math.abs(e.cx - o.x0) > Math.abs(o.front - o.x0) + e.w / 2 + 8) continue;
+          if (footY < o.gy - 44 || e.y > o.gy + 4) continue;
+          o.hit.add(e);
+          Game.hitEnemy(e, { mult: 2.6, dir: o.dir, ranged: true, noSoul: !first, angle: -Math.PI / 2 + o.dir * .5 });
+          first = false;
+          FX.burst(e.cx, e.cy, 10, [col[1], col[2], '#ffffff'], { speed: 2.4, life: 18, spread: Math.PI * 2, grav: 0, glow: true });
+        }
+        // pedras e poeira saindo da frente
+        if (o.t % 2 === 0) o.rocks.push({ x: o.front, y: o.gy - 3, vx: o.dir * (.5 + Math.random() * 1.5), vy: -1.8 - Math.random() * 2.2, s: 1 + (Math.random() * 2 | 0), c: Math.random() < .5 ? '#6a4a2a' : '#8a6a44', life: 34 });
+        if (o.t % 3 === 0) o.dust.push({ x: o.front - o.dir * 6, y: o.gy - 7, r: 8, vr: .7, vy: -.3, life: 44, max: 44 });
+        if (o.t % 4 === 0) FX.burst(o.front, o.gy - 8, 3, [col[1], col[2]], { speed: 1.4, life: 16, spread: Math.PI, grav: -.04, glow: true });
+      }
+      if (o.t === 74) { Game.shake = Math.max(Game.shake, 4); FX.burst(p.cx, p.cy, 22, [col[1], col[2], '#ffffff'], { speed: 2.6, life: 26, spread: Math.PI * 2, grav: -.03, glow: true }); }
+      for (const r of o.rocks) { r.x += r.vx; r.y += r.vy; r.vy += .22; r.life--; if (r.y > o.gy - 2 && r.vy > 0) { r.y = o.gy - 2; r.vy *= -.3; r.vx *= .6; r.life -= 4; } }
+      o.rocks = o.rocks.filter(r => r.life > 0);
+      for (const q of o.dust) { q.r += q.vr; q.y += q.vy; q.life--; }
+      o.dust = o.dust.filter(q => q.life > 0);
+    }
+    this.waves = this.waves.filter(o => o.t < 104 || o.rocks.length || o.dust.length);
   },
   // golpe do portal em todos que estão dentro dele
   portalHit(o, mult) {
@@ -460,7 +654,7 @@ const Skills = {
 
   // a cada quadro de jogo
   update() {
-    SkillFX.update(); this.updatePortals();
+    SkillFX.update(); this.updatePortals(); this.updateWaves();
     if (this.cdT > 0) this.cdT--;
     if (this.cd2T > 0) this.cd2T--;
     if (this.defT > 0) { this.defT--; if (this.defT % 12 === 0) FX.burst(Game.player.cx, Game.player.cy, 2, ['#bfe8ff', '#ffffff'], { speed: .8, life: 14, spread: Math.PI * 2, grav: 0, glow: true }); }
@@ -472,7 +666,7 @@ const Skills = {
     const p = Game.player;
     if (S.auto && this.inHunt() && Game.frame % 6 === 0 && p.state === 'normal') {
       if (this.ready() && this.worth(p)) this.use(false);
-      else if (CLS === 'mago' && this.ready2() && this.nearest(p, 200, true)) this.use2(false);
+      else if (this.ready2() && this.worth2(p)) this.use2(false);
     }
   },
 };
@@ -518,7 +712,7 @@ const Bar = {
     if (force || key !== this._key) {
       this._key = key;
       const q = el.querySelector('[data-k="q"] img'); q.src = this.iconQ(); q.className = SKILLS[CLS] && SKILLS[CLS].icon ? 'art' : 'px';
-      // E: liberada só para quem tem a habilidade (hoje o Mago); as outras classes seguem com o cadeado
+      // E: liberada só para quem tem a habilidade (hoje Mago e Andarilho); as outras classes seguem com o cadeado
       const es = el.querySelector('[data-k="e"] .sb-slot'), ei = es.querySelector('img');
       es.classList.toggle('locked', !d2);
       if (d2 && d2.icon) { ei.src = d2.icon; ei.className = 'art'; } else { ei.src = Icons.build(d2 ? 'orb' : 'lock').src; ei.className = 'px'; }
