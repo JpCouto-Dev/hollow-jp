@@ -1094,3 +1094,44 @@ Os ${Slots.list.length} personagens que estão agora neste navegador serão troc
     if (cont && readSave()) Game.continueGame(); else Game.newGame();
   },
 };
+
+// ============================================================
+//  ESC fecha os painéis na ordem inversa de abertura (pedido do usuário, 2026-12-11):
+//  cada ESC fecha o último painel aberto; com nenhum painel aberto, o ESC volta a abrir o menu de pausa.
+//  A tecla P continua pausando direto. A ordem é guardada observando quando cada painel aparece ou some,
+//  então vale para qualquer jeito de abrir (botões da barra, atalhos, Inventário, Admin...).
+// ============================================================
+const PanelStack = {
+  list: [],   // ids dos painéis abertos, do mais antigo para o mais novo
+  init() {
+    const stage = document.getElementById('stage'); if (!stage) return;
+    const sync = p => {
+      if (!p.classList || !p.classList.contains('panel') || !p.id) return;
+      const open = !p.classList.contains('hidden'), i = this.list.indexOf(p.id);
+      if (open && i < 0) this.list.push(p.id);
+      else if (!open && i >= 0) this.list.splice(i, 1);
+    };
+    stage.querySelectorAll('section.panel').forEach(sync);
+    new MutationObserver(ms => { for (const m of ms) { if (m.type === 'attributes') sync(m.target); else m.addedNodes.forEach(n => n.nodeType === 1 && sync(n)); } })
+      .observe(stage, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true });
+    // pega o ESC antes do jogo (fase de captura): se tiver painel aberto, fecha o último e o jogo nem vê a tecla
+    addEventListener('keydown', e => {
+      if (e.code !== 'Escape' || e.repeat || Input.capture) return;
+      if (typeof Game === 'undefined' || Game.mode !== 'play') return;
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (this.closeLast()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  },
+  closeLast() {
+    while (this.list.length) {
+      const p = document.getElementById(this.list[this.list.length - 1]);
+      if (!p || p.classList.contains('hidden')) { this.list.pop(); continue; }
+      p.classList.add('hidden');            // o observador tira da lista
+      UI.saveLayout(p, { hidden: true }); UI.updateNav(); UI.dirty = true;
+      Sfx.play('ui');
+      return true;
+    }
+    return false;
+  },
+};
+PanelStack.init();
