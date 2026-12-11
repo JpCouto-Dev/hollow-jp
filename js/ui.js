@@ -376,8 +376,9 @@ const UI = {
     if ((p.id === 'p-auto' || p.id === 'p-registro') && !(this.layout[p.id] || {}).col2) this.layout[p.id] = { col2: 1 };
     const L = this.layout[p.id] || {};
     p.style.cssText = L.pos || p.dataset.pos;
-    // o Mapa não fica mais aberto como painel: sempre começa fechado (abre por Tab, M ou o botão da barra)
-    p.classList.toggle('hidden', p.id === 'p-mapa' ? true : (L.hidden ?? DEFAULT_HIDDEN.includes(p.id)));
+    // ao iniciar o jogo só o Perfil vem aberto; todos os outros começam fechados (pedido do usuário, 2026-12-11).
+    // Posição, tamanho, minimizado e trava de cada painel continuam salvos do jeito que o jogador deixou
+    p.classList.toggle('hidden', p.id !== 'p-perfil');
     p.classList.toggle('min', !!L.min);
     const sc = L.scale || DEFAULT_SCALE[p.id];
     // no lugar padrão (centralizado com translateX) diminui a partir do meio de cima; arrastado, do canto
