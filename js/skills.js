@@ -1184,7 +1184,7 @@ const Bar = {
       es.classList.toggle('locked', !d2);
       if (d2 && d2.icon) { ei.src = d2.icon; ei.className = 'art'; } else { ei.src = Icons.build(d2 ? 'orb' : 'lock').src; ei.className = 'px'; }
       const ps = el.querySelector('[data-k="p"] .sb-slot'), pi = ps.querySelector('img');
-      pi.src = Icons.build('ring').src; pi.className = 'px';
+      pi.src = Icons.ring(r && r.el).src; pi.className = 'px';
       ps.classList.toggle('empty', !r);
       ps.style.setProperty('--rc', r ? RING_RARITIES[r.r].color : '#6b5530');
       if (this.tipFor) this.tip(this.tipFor);
@@ -1223,7 +1223,7 @@ const Bar = {
       body = line('Como funciona', 'muda conforme a arma equipada') + line('Situação', 'ainda não disponível');
     } else {
       const r = Rings.equipped();
-      ico = `<img class="px" src="${Icons.build('ring').src}">`;
+      ico = `<img class="px" src="${Icons.ring(Rings.equipped() && Rings.equipped().el).src}">`;
       if (r) {
         const R = RING_RARITIES[r.r], E = RING_ELEMENTS[r.el];
         name = Rings.name(r); sub = `Passiva • Anel ${R.name}`;

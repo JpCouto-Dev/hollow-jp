@@ -83,13 +83,15 @@ const Icons = {
     '💪': 'arm', '🌀': 'swirl', '🍀': 'clover', '🔮': 'orb', '🏹': 'bow', '🍃': 'leaf', '🌙': 'moon',
   },
   url: {},
-  build(name) {
-    if (this.url[name]) return this.url[name];
+  // over: troca de cores da paleta só para este desenho (ex.: a pedra do anel na cor do elemento)
+  build(name, over) {
+    const key = over ? name + '|' + Object.entries(over).join(',') : name;
+    if (this.url[key]) return this.url[key];
     const rows = this.ART[name], h = rows.length, w = Math.max(...rows.map(r => r.length));
     const W = w + 2, H = h + 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const g = cv.getContext('2d'), solid = new Uint8Array(W * H);
     rows.forEach((row, y) => [...row].forEach((ch, x) => {
-      const col = this.PAL[ch]; if (!col) return;
+      const col = (over && over[ch]) || this.PAL[ch]; if (!col) return;
       g.fillStyle = col; g.fillRect(x + 1, y + 1, 1, 1); solid[(y + 1) * W + x + 1] = 1;
     }));
     // contorno escuro em volta de tudo, como nos sprites dos heróis
@@ -98,8 +100,16 @@ const Icons = {
       if (solid[y * W + x]) continue;
       if ((x > 0 && solid[y * W + x - 1]) || (x < W - 1 && solid[y * W + x + 1]) || (y > 0 && solid[(y - 1) * W + x]) || (y < H - 1 && solid[(y + 1) * W + x])) g.fillRect(x, y, 1, 1);
     }
-    return (this.url[name] = { src: cv.toDataURL(), w: W, h: H });
+    return (this.url[key] = { src: cv.toDataURL(), w: W, h: H });
   },
+  // anel da barra de skill: a pedra muda de cor conforme o elemento do anel equipado (C = pedra, c = sombra, W = brilho)
+  GEM: {
+    fogo: { C: '#ff3a2a', c: '#a01818', W: '#ffd0b0' },
+    eletrico: { C: '#ffe040', c: '#b08a00', W: '#fffbe0' },
+    gelo: { C: '#5ab8ff', c: '#1a5ad0', W: '#e8faff' },
+    sombrio: { C: '#a050f0', c: '#4a1580', W: '#ecd0ff' },
+  },
+  ring(el) { return this.build('ring', this.GEM[el]); },
   RE: null,
   re() {
     if (this.RE) return this.RE;
