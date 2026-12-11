@@ -783,7 +783,10 @@ const Skills = {
   // usados por Stats.dmg e Game.hurtPlayer
   dmgMult() { return this.buffT > 0 ? 1.3 : 1; },
   defense() { return this.defT > 0 ? .4 : 0; },
-  reset() { this.cdT = 0; this.cd2T = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; this.portals.length = 0; this.waves.length = 0; this.arrows.length = 0; this.holies.length = 0; },
+  // AUTO (pedido do usuário, 2026-12-11): skill pronta tem prioridade; depois dela o ataque básico espera
+  // meio segundo (atkLock, em quadros) e só então volta
+  atkLock: 0, LOCK: 30,
+  reset() { this.atkLock = 0; this.cdT = 0; this.cd2T = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; this.portals.length = 0; this.waves.length = 0; this.arrows.length = 0; this.holies.length = 0; },
   def2() { return SKILLS2[CLS] || null; },
   // E no AUTO da hunt: Mago com alvo à vista; Andarilho com inimigo à frente, no mesmo chão
   worth2(p) {
@@ -807,7 +810,7 @@ const Skills = {
     if (Game.mode !== 'play' || !p || p.state !== 'normal') return false;
     if (this.cd2T > 0) { if (manual) UI.toast(`${d.name}: recarga ${(this.cd2T / 60).toFixed(1)} s`, 'warn'); return false; }
     if (S.essence < d.cost) { if (manual) UI.toast(`${d.name}: precisa de ${d.cost} de Essência`, 'warn'); return false; }
-    S.essence -= d.cost; this.cd2T = this.cdOf('e') * 60; UI.dirty = true;
+    S.essence -= d.cost; this.cd2T = this.cdOf('e') * 60; if (S.auto) this.atkLock = this.LOCK; UI.dirty = true;
     this['cast_' + d.id](p);
     Bar.flash('e');
     return true;
@@ -1059,7 +1062,7 @@ const Skills = {
     if (Game.mode !== 'play' || !p || p.state !== 'normal') return false;
     if (this.cdT > 0) { if (manual) UI.toast(`${d.name}: recarga ${(this.cdT / 60).toFixed(1)} s`, 'warn'); return false; }
     if (S.essence < d.cost) { if (manual) UI.toast(`${d.name}: precisa de ${d.cost} de Essência`, 'warn'); return false; }
-    S.essence -= d.cost; this.cdT = this.cdOf('q') * 60; UI.dirty = true;
+    S.essence -= d.cost; this.cdT = this.cdOf('q') * 60; if (S.auto) this.atkLock = this.LOCK; UI.dirty = true;
     this['cast_' + d.id](p);
     Bar.flash();
     return true;
@@ -1124,6 +1127,7 @@ const Skills = {
     SkillFX.update(); this.updatePortals(); this.updateWaves(); this.updateArrows(); this.updateHolies();
     if (this.cdT > 0) this.cdT--;
     if (this.cd2T > 0) this.cd2T--;
+    if (this.atkLock > 0) this.atkLock--;
     if (this.defT > 0) { this.defT--; if (this.defT % 12 === 0) FX.burst(Game.player.cx, Game.player.cy, 2, ['#bfe8ff', '#ffffff'], { speed: .8, life: 14, spread: Math.PI * 2, grav: 0, glow: true }); }
     if (this.buffT > 0) { this.buffT--; if (this.buffT % 12 === 0) FX.burst(Game.player.cx, Game.player.cy, 2, ['#ffd870', '#fff4c8'], { speed: .8, life: 14, spread: Math.PI * 2, grav: -.03, glow: true }); }
     for (let i = this.rain.length - 1; i >= 0; i--) if (--this.rain[i].t <= 0) { this.drop(this.rain[i]); this.rain.splice(i, 1); }
@@ -1131,7 +1135,8 @@ const Skills = {
     if (Input.realHit('skill2')) { this.use2(true); return; }
     // hunt com o AUTO ligado: usa sozinho. AUTO desligado ou chefe: só quando o jogador mandar (Q / clique)
     const p = Game.player;
-    if (S.auto && this.inHunt() && Game.frame % 6 === 0 && p.state === 'normal') {
+    // confere todo quadro (prioridade sobre o golpe básico); uma skill por vez, com meio segundo entre elas
+    if (S.auto && this.inHunt() && this.atkLock === 0 && p.state === 'normal') {
       if (this.ready() && this.worth(p)) this.use(false);
       else if (this.ready2() && this.worth2(p)) this.use2(false);
     }

@@ -527,7 +527,8 @@ class Player {
 
     // ataque
     // segurar J/X: continua atacando sozinho a cada recarga, até soltar (pedido do usuário)
-    if ((Input.hit('attack') || Input.held('attack')) && this.atkCD === 0 && !this.dashT) {
+    // depois de uma skill no AUTO, o golpe básico espera meio segundo (Skills.atkLock)
+    if ((Input.hit('attack') || Input.held('attack')) && this.atkCD === 0 && !this.dashT && !(typeof Skills !== 'undefined' && Skills.atkLock > 0)) {
       if (move) this.facing = move; // golpe novo pode virar, mesmo com o anterior ainda na tela (recarga < 12)
       this.atkT = 12; this.atkCD = Stats.atkCD() + Cls.cdExtra(); this.healT = 0;
       this.atkDir = U ? 'up' : (D && !this.onGround) ? 'down' : 'fwd';
