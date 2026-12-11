@@ -334,6 +334,11 @@ const World = {
   // para o empurrão de golpes/tiros não derrubar o personagem lá dentro (pedido do usuário).
   // Só abre quando o AUTO está indo a pé para o próximo mapa por esse buraco.
   pitLid(x, y) { const d = this.lids && this.lids.get(y * this.w + x); return !!d && (!!this.lvLock[d] || Bot.controlling() && Bot.openDoor !== d); },
+  // alçapão trancado por nível (tábuas com cadeado): para os bichos é chão firme, atravessam andando
+  // por cima (pedido do usuário em 2026-12-11; antes caíam no buraco mesmo com ele fechado)
+  lidShut(x, y) { const d = this.lids && this.lids.get(y * this.w + x); return !!d && !!this.lvLock[d]; },
+  // onde os bichos pisam além do chão normal: tampa do fosso de espinhos ou alçapão fechado
+  mobFloor(x, y) { return this.mobLids.has(y * this.w + x) || this.lidShut(x, y); },
   doorAt(b) {
     const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - .01) / T);
     const y0 = Math.floor(b.y / T), y1 = Math.floor((b.y + b.h - .01) / T);
@@ -368,7 +373,7 @@ function moveBody(b) {
     const ty = Math.floor((b.y + b.h - .01) / T);
     for (let tx = x0; tx <= x1; tx++) {
       const oneway = !b.ghost && !b.dropping && World.isOneWay(tx, ty) && prevBottom <= ty * T + .01;
-      const lid = (b === Game.player ? World.pitLid(tx, ty) : World.mobLids.has(ty * World.w + tx)) && prevBottom <= ty * T + .01;
+      const lid = (b === Game.player ? World.pitLid(tx, ty) : World.mobFloor(tx, ty)) && prevBottom <= ty * T + .01;
       if (World.isSolid(tx, ty) || oneway || lid) { b.y = ty * T - b.h; b.vy = 0; b.onGround = true; break; }
     }
   } else if (b.vy < 0) {
@@ -608,6 +613,7 @@ class Enemy {
     const tb = World.at(tx, tyB);
     // em cima da tampa do fosso de espinhos (caiu ali por empurrão): pode andar sobre ela para sair
     if (World.mobLids.has(ty * World.w + tx) && World.mobLids.has(ty * World.w + Math.floor(this.cx / T))) return false;
+    if (World.lidShut(tx, ty)) return false;   // alçapão fechado: chão firme, segue andando
     return (!World.isSolid(tx, ty) && !World.isOneWay(tx, ty)) || tb === '^' || World.isDoor(tb);
   }
   // ---- IA melhorada (pedido do usuário em 2026-12-10) ----
@@ -641,7 +647,7 @@ class Enemy {
       const tx = tx0 + dir * k;
       if (World.isSolid(tx, by) || World.isSolid(tx, by - 1)) return false; // parede no caminho
       if (World.mobLids.has(fy * World.w + tx)) return false; // fosso de espinhos: não tenta pular
-      if (World.isSolid(tx, fy) || World.isOneWay(tx, fy)) return World.at(tx, by) !== '^' && !World.isDoor(World.at(tx, by));
+      if (World.isSolid(tx, fy) || World.isOneWay(tx, fy) || World.lidShut(tx, fy)) return World.at(tx, by) !== '^' && !World.isDoor(World.at(tx, by));
     }
     return false;
   }
