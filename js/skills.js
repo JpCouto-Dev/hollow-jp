@@ -341,9 +341,19 @@ const SkillFX = {
       ctx.rotate(-1.4 + q * 2.2); ctx.globalAlpha = q < .6 ? 1 : (1 - q) / .4; ctx.translate(16, 0);
       this.put(ctx, this.get('cut1', o.el || 'fogo'), 58); ctx.restore();
     }
+    // 2b) lançado no ar / de cima de algo: o fogo cai do herói até o chão
+    if (o.air > 14 && t >= 14 && t < 26) {
+      const q = Math.min(1, (t - 14) / 6), ix = Math.round(o.x0 - cx), top = Math.round(p.cy - cy), bot = Math.round(o.gy0 - cy);
+      const head = top + (bot - top) * q, tail = top + (bot - top) * Math.max(0, q - .55);
+      ctx.globalAlpha = t < 20 ? 1 : Math.max(0, 1 - (t - 20) / 6);
+      const g = ctx.createLinearGradient(0, tail, 0, head); g.addColorStop(0, col[0] + '00'); g.addColorStop(.6, col[1]); g.addColorStop(1, col[2]);
+      ctx.fillStyle = g; ctx.fillRect(ix - 4, tail, 8, Math.max(1, head - tail));
+      ctx.fillStyle = col[2]; ctx.fillRect(ix - 1, tail, 2, Math.max(1, head - tail));
+      if (t < 20) { ctx.save(); ctx.translate(ix, head); ctx.rotate(t * .4); this.put(ctx, this.get('star', o.el || 'fogo'), 22); ctx.restore(); }
+    }
     // 3) impacto da espada no chão: clarão + rachadura
     if (t >= 20 && t < 40) {
-      const q = (t - 20) / 20, ix = Math.round(o.x0 - cx);
+      const GY = Math.round(o.gy0 - cy), q = (t - 20) / 20, ix = Math.round(o.x0 - cx);
       ctx.save(); ctx.translate(ix, GY - 6); ctx.globalAlpha = q < .3 ? 1 : (1 - q) / .7;
       this.put(ctx, this.get('star', o.el || 'fogo'), 30 + 36 * Math.min(1, q * 3)); ctx.restore();
       ctx.save(); ctx.translate(ix, GY); ctx.scale(1, .3); ctx.globalAlpha = (1 - q) * .9;
@@ -352,22 +362,29 @@ const SkillFX = {
     }
     // rachadura brilhando no chão, do impacto até a frente da onda
     if (t >= 20) {
-      const a = t < 70 ? 1 : Math.max(0, 1 - (t - 70) / 30);
+      const a = t < 90 ? 1 : Math.max(0, 1 - (t - 90) / 40);
       ctx.globalAlpha = a * .9; ctx.strokeStyle = col[2]; ctx.lineWidth = 1.5; ctx.beginPath();
-      const x0 = o.x0, x1 = o.front, n = Math.max(1, Math.floor(Math.abs(x1 - x0) / 7));
-      for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = o.gy - 1 + ((i * 37) % 5 - 2) * .6; i ? ctx.lineTo(x - cx, y - cy) : ctx.moveTo(x - cx, y - cy); }
+      o.pts.forEach((q, i) => { const y = q.gy - 1 + ((i * 37) % 5 - 2) * .6; i ? ctx.lineTo(q.x - cx, y - cy) : ctx.moveTo(q.x - cx, y - cy); });
       ctx.stroke();
     }
     // 4) a onda: labaredas ao longo do rastro, mais altas perto da frente
-    if (t >= 20 && t < 100) {
-      const len = Math.abs(o.front - o.x0), fade = t < 70 ? 1 : Math.max(0, 1 - (t - 70) / 30);
-      for (let s = 0; s <= len; s += 7) {
-        const x = o.x0 + d * s, back = len - s;                 // back = distância atrás da frente
+    // (depois que a onda para, o rastro fica queimando no chão um tempo e vai apagando)
+    if (t >= 20 && t < 130) {
+      const fade = t < 90 ? 1 : Math.max(0, 1 - (t - 90) / 40);
+      for (let i = 0; i < o.pts.length; i += 2) {
+        const q = o.pts[i], s = Math.abs(q.x - o.x0), back = Math.abs(o.front - q.x);   // back = distância atrás da frente
         const near = Math.max(0, 1 - back / 120);               // perto da frente = mais forte
         const flick = .7 + .3 * Math.sin(t * .6 + s * .37);
-        const h = (8 + 26 * near) * flick * fade * (o.stop && t > o.stopT + 6 ? Math.max(.25, 1 - (t - o.stopT) / 40) : 1);
+        const h = (8 + 26 * near) * flick * fade * (o.stop && t > o.stopT + 6 ? Math.max(.4, 1 - (t - o.stopT) / 40) : 1);
         ctx.globalAlpha = Math.min(1, .45 + near);
-        this.flame(ctx, Math.round(x - cx), GY, 5 + near * 3, h, d * (2 + near * 4) + Math.sin(t * .4 + s) * 2, col);
+        this.flame(ctx, Math.round(q.x - cx), Math.round(q.gy - cy), 5 + near * 3, h, d * (2 + near * 4) + Math.sin(t * .4 + s) * 2, col);
+        // degrau: fogo escorrendo do chão de cima até o de baixo
+        const nq = o.pts[i + 2];
+        if (nq && nq.gy - q.gy > 6 && near > .25) {
+          const gx = Math.round((q.x + nq.x) / 2 - cx), y0 = Math.round(q.gy - cy), y1 = Math.round(nq.gy - cy);
+          const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, col[1] + 'cc'); g.addColorStop(1, col[2]);
+          ctx.globalAlpha = fade * .85 * Math.min(1, (near - .25) * 2.5); ctx.fillStyle = g; ctx.fillRect(gx - 3 + Math.sin(t * .7), y0, 6, y1 - y0);
+        }
       }
       // a ponta da onda: labareda grande
       if (!o.stop || t < o.stopT + 12) {
@@ -496,9 +513,19 @@ const Skills = {
     const dir = t ? Math.sign(t.cx - p.cx) || p.facing : p.facing;
     p.facing = dir;
     const x0 = p.cx + dir * 16;
-    this.waves.push({ x0, front: x0, gy: p.y + p.h, dir, t: 0, el: SkillFX.ringEl(), hit: new Set(), rocks: [], dust: [], stop: false, stopT: 0 });
+    // no ar ou em cima de algo: o golpe desce até o chão embaixo (até ~320 px) e a onda corre por lá
+    const gy = this.floorAt(x0, p.y + p.h - 2, 320) ?? p.y + p.h;
+    this.waves.push({ x0, front: x0, gy, gy0: gy, air: gy - (p.y + p.h), pts: [{ x: x0, gy }], dir, t: 0, el: SkillFX.ringEl(), hit: new Set(), rocks: [], dust: [], stop: false, stopT: 0 });
     if (this.waves.length > 3) this.waves.shift();
     Sfx.play('ui');
+  },
+  // topo do primeiro chão (bloco ou plataforma) embaixo de (x, y), até maxDown px; null se não houver
+  floorAt(x, y, maxDown) {
+    const tx = Math.floor(x / T), y0 = Math.floor(y / T), y1 = Math.floor((y + maxDown) / T);
+    for (let ty = Math.max(0, y0); ty <= y1; ty++) {
+      if ((World.isSolid(tx, ty) || World.isOneWay(tx, ty)) && !World.isSolid(tx, ty - 1)) return ty * T;
+    }
+    return null;
   },
   updateWaves() {
     const RANGE = 200;
@@ -508,15 +535,24 @@ const Skills = {
       if (o.t < 14 && o.t % 3 === 0) FX.burst(p.cx - o.dir * 3, p.y - 8, 2, [col[1], col[2]], { speed: 1, life: 14, spread: Math.PI * 2, grav: -.03, glow: true });
       if (o.t === 20) {
         Game.shake = Math.max(Game.shake, 8); Sfx.play('djump');
-        FX.burst(o.x0, o.gy - 4, 26, [col[0], col[1], col[2], '#ffffff'], { speed: 3.2, life: 24, spread: Math.PI, grav: .12, glow: true });
-        for (let i = 0; i < 8; i++) o.rocks.push({ x: o.x0 + (Math.random() - .5) * 16, y: o.gy - 3, vx: (Math.random() - .5) * 3, vy: -2.5 - Math.random() * 2.5, s: 1 + (Math.random() * 2 | 0), c: Math.random() < .5 ? '#6a4a2a' : '#8a6a44', life: 40 });
+        FX.burst(o.x0, o.gy0 - 4, 26, [col[0], col[1], col[2], '#ffffff'], { speed: 3.2, life: 24, spread: Math.PI, grav: .12, glow: true });
+        for (let i = 0; i < 8; i++) o.rocks.push({ x: o.x0 + (Math.random() - .5) * 16, y: o.gy0 - 3, gy: o.gy0, vx: (Math.random() - .5) * 3, vy: -2.5 - Math.random() * 2.5, s: 1 + (Math.random() * 2 | 0), c: Math.random() < .5 ? '#6a4a2a' : '#8a6a44', life: 40 });
       }
-      // a frente da onda corre pelo chão; para numa parede ou num buraco
+      // a frente da onda corre pelo chão; desce degraus e plataformas (mesma distância na horizontal);
+      // para numa parede, num abismo sem chão ou no fim do alcance
+      if (o.t === 71 && !o.stop) { o.stop = true; o.stopT = 70; }
       if (o.t > 20 && o.t <= 70 && !o.stop) {
         const nx = o.front + o.dir * 4.4, tx = Math.floor(nx / T);
-        const wall = World.isSolid(tx, Math.floor((o.gy - 6) / T)), hole = !World.isSolid(tx, Math.floor((o.gy + 3) / T));
-        if (wall || hole || Math.abs(nx - o.x0) > RANGE) { o.stop = true; o.stopT = o.t; }
-        else o.front = nx;
+        const wall = World.isSolid(tx, Math.floor((o.gy - 6) / T));
+        const g2 = wall ? null : this.floorAt(nx, o.gy - 4, 160);
+        if (wall || g2 === null || Math.abs(nx - o.x0) > RANGE) { o.stop = true; o.stopT = o.t; }
+        else {
+          if (g2 > o.gy + 6) { // desceu: poeira e pedras onde o fogo cai
+            for (let i = 0; i < 4; i++) o.rocks.push({ x: nx, y: g2 - 3, gy: g2, vx: o.dir * Math.random() * 1.5, vy: -1.5 - Math.random() * 2, s: 1 + (Math.random() * 2 | 0), c: '#8a6a44', life: 30 });
+            o.dust.push({ x: nx, y: g2 - 7, r: 9, vr: .7, vy: -.3, life: 44, max: 44 });
+          }
+          o.front = nx; o.gy = g2; o.pts.push({ x: nx, gy: g2 });
+        }
         // cada inimigo que a frente alcança leva o golpe (uma vez só)
         let first = o.hit.size === 0;
         for (const e of this.foes()) {
@@ -530,17 +566,17 @@ const Skills = {
           FX.burst(e.cx, e.cy, 10, [col[1], col[2], '#ffffff'], { speed: 2.4, life: 18, spread: Math.PI * 2, grav: 0, glow: true });
         }
         // pedras e poeira saindo da frente
-        if (o.t % 2 === 0) o.rocks.push({ x: o.front, y: o.gy - 3, vx: o.dir * (.5 + Math.random() * 1.5), vy: -1.8 - Math.random() * 2.2, s: 1 + (Math.random() * 2 | 0), c: Math.random() < .5 ? '#6a4a2a' : '#8a6a44', life: 34 });
+        if (o.t % 2 === 0) o.rocks.push({ x: o.front, y: o.gy - 3, gy: o.gy, vx: o.dir * (.5 + Math.random() * 1.5), vy: -1.8 - Math.random() * 2.2, s: 1 + (Math.random() * 2 | 0), c: Math.random() < .5 ? '#6a4a2a' : '#8a6a44', life: 34 });
         if (o.t % 3 === 0) o.dust.push({ x: o.front - o.dir * 6, y: o.gy - 7, r: 8, vr: .7, vy: -.3, life: 44, max: 44 });
         if (o.t % 4 === 0) FX.burst(o.front, o.gy - 8, 3, [col[1], col[2]], { speed: 1.4, life: 16, spread: Math.PI, grav: -.04, glow: true });
       }
       if (o.t === 74) { Game.shake = Math.max(Game.shake, 4); FX.burst(p.cx, p.cy, 22, [col[1], col[2], '#ffffff'], { speed: 2.6, life: 26, spread: Math.PI * 2, grav: -.03, glow: true }); }
-      for (const r of o.rocks) { r.x += r.vx; r.y += r.vy; r.vy += .22; r.life--; if (r.y > o.gy - 2 && r.vy > 0) { r.y = o.gy - 2; r.vy *= -.3; r.vx *= .6; r.life -= 4; } }
+      for (const r of o.rocks) { r.x += r.vx; r.y += r.vy; r.vy += .22; r.life--; if (r.y > r.gy - 2 && r.vy > 0) { r.y = r.gy - 2; r.vy *= -.3; r.vx *= .6; r.life -= 4; } }
       o.rocks = o.rocks.filter(r => r.life > 0);
       for (const q of o.dust) { q.r += q.vr; q.y += q.vy; q.life--; }
       o.dust = o.dust.filter(q => q.life > 0);
     }
-    this.waves = this.waves.filter(o => o.t < 104 || o.rocks.length || o.dust.length);
+    this.waves = this.waves.filter(o => o.t < 134 || o.rocks.length || o.dust.length);
   },
   // golpe do portal em todos que estão dentro dele
   portalHit(o, mult) {
