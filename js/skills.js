@@ -499,7 +499,7 @@ const SkillFX = {
     for (const [x, y] of [[-.08, -.2], [-.3, .6], [-.55, -.1], [-.82, .7], [-.9, -.75], [-.45, .35]]) { const X = L * x, Y = H * y; g.fillRect(X - 2, Y - .5, 4, 1); g.fillRect(X - .5, Y - 2, 1, 4); }
   },
   // a flecha já pronta numa imagem (por cor), desenhada em 2x para ficar nítida
-  AL: 112, AH: 22,
+  AL: 112, AH: 22, ASC: .4,   // ASC: escala da flecha no jogo (a imagem é feita grande para ter detalhe)
   arrowImg(el) {
     const k = 'arrow-' + (el || 'none'); this._img = this._img || {};
     if (this._img[k]) return this._img[k];
@@ -510,6 +510,7 @@ const SkillFX = {
   },
   putArrow(ctx, x, y, dir, sc, el) {
     const im = this.arrowImg(el), L = this.AL, H = this.AH;
+    sc *= this.ASC;
     ctx.save(); ctx.translate(x, y); if (dir < 0) ctx.scale(-1, 1); ctx.scale(sc, sc);
     ctx.drawImage(im, -(L + 6), -(H + 6), L + 12, H * 2 + 12); ctx.restore();
   },
@@ -542,19 +543,19 @@ const SkillFX = {
       }
       const gl = ctx.createRadialGradient(bx, by, 0, bx, by, 8 + q * 14); gl.addColorStop(0, '#ffffff'); gl.addColorStop(.4, col[1] + 'cc'); gl.addColorStop(1, col[0] + '00');
       ctx.globalAlpha = 1; ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(bx, by, 8 + q * 14, 0, Math.PI * 2); ctx.fill();
-      if (t > 6) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = q; this.putArrow(ctx, bx + d * 14, by, d, .22 + .1 * q, o.el); ctx.restore(); }
+      if (t > 6) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = q; this.putArrow(ctx, bx + d * 12, by, d, .55 + .35 * q, o.el); ctx.restore(); }
     }
     // 2) a flecha gigante voando
     if (o.phase === 'fly') {
-      const x = Math.round(o.x - cx), y = Math.round(o.y - cy), sc = Math.min(1, .45 + o.ft * .11), L = this.AL * sc;
+      const x = Math.round(o.x - cx), y = Math.round(o.y - cy), sc = Math.min(1, .45 + o.ft * .11), L = this.AL * this.ASC * sc;
       // rastro de luz gelada atrás
       const len = Math.min(170, o.dist + L), tg = ctx.createLinearGradient(x - d * len, 0, x - d * L * .3, 0);
       tg.addColorStop(0, col[0] + '00'); tg.addColorStop(.6, col[1] + '66'); tg.addColorStop(1, col[2] + 'aa');
-      ctx.fillStyle = tg; ctx.fillRect(Math.min(x - d * len, x - d * L * .3), y - 9 * sc, Math.abs(len - L * .3), 18 * sc);
+      ctx.fillStyle = tg; ctx.fillRect(Math.min(x - d * len, x - d * L * .3), y - 4 * sc, Math.abs(len - L * .3), 8 * sc);
       // halo
       const hx = x - d * L * .45, hg = ctx.createRadialGradient(hx, y, 0, hx, y, L * .7);
       hg.addColorStop(0, col[1] + '99'); hg.addColorStop(1, col[0] + '00');
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(hx, y, L * .75, this.AH * 2 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(hx, y, L * .75, this.AH * this.ASC * 2 * sc, 0, 0, Math.PI * 2); ctx.fill();
       ctx.save(); ctx.globalCompositeOperation = 'source-over'; this.putArrow(ctx, x, y, d, sc, o.el); ctx.restore();
       // brilho correndo pela flecha
       ctx.globalAlpha = .5 + .5 * Math.sin(t * .9); ctx.fillStyle = '#ffffff';
@@ -944,14 +945,14 @@ const Skills = {
       if (o.phase === 'charge') {
         if (o.t % 3 === 0) FX.burst(p.cx + o.dir * 10, p.cy - 4, 2, [col[1], col[2]], { speed: 1.2, life: 12, spread: Math.PI * 2, grav: 0, glow: true });
         if (o.t >= 22) {
-          o.phase = 'fly'; o.ft = 0; o.x = p.cx + o.dir * 30; o.y = p.cy - 6; o.dist = 0;
+          o.phase = 'fly'; o.ft = 0; o.x = p.cx + o.dir * 24; o.y = p.cy - 3; o.dist = 0;
           Game.shake = Math.max(Game.shake, 5); Sfx.play('dash');
           FX.burst(p.cx + o.dir * 12, o.y, 18, [col[1], col[2], '#ffffff'], { speed: 2.8, life: 16, spread: Math.PI * .6, grav: 0, glow: true });
           this.frost(o, p.cx + o.dir * 12, o.y, 6, 1.2);
         }
       } else if (o.phase === 'fly') {
         o.ft++;
-        const reach = SkillFX.AH * .75;
+        const reach = Math.max(6, SkillFX.AH * SkillFX.ASC * .75);
         for (let k = 0; k < 2; k++) {   // 2 passos de 3 px por quadro (não atravessa parede fina)
           o.x += o.dir * 3; o.dist += 3;
           if (World.isSolid(Math.floor(o.x / T), Math.floor(o.y / T)) || o.dist >= 320) { this.arrowBoom(o); break; }
@@ -967,9 +968,9 @@ const Skills = {
           }
         }
         if (o.phase === 'fly') {
-          const tail = o.x - o.dir * SkillFX.AL * .7;
-          if (o.t % 2 === 0) o.mist.push({ x: tail, y: o.y + (Math.random() - .5) * 20, vx: -o.dir * .3, vy: -.15, r: 10 + Math.random() * 12, life: 26 });
-          if (o.t % 2 === 1) o.snow.push({ x: tail + (Math.random() - .5) * 30, y: o.y + (Math.random() - .5) * 26, vx: -o.dir * Math.random() * .6, vy: .2 + Math.random() * .4, s: 1.5 + Math.random() * 1.5, r: Math.random() * 3, vr: .05, life: 30 });
+          const tail = o.x - o.dir * SkillFX.AL * SkillFX.ASC * .7;
+          if (o.t % 2 === 0) o.mist.push({ x: tail, y: o.y + (Math.random() - .5) * 8, vx: -o.dir * .3, vy: -.15, r: 5 + Math.random() * 6, life: 24 });
+          if (o.t % 2 === 1) o.snow.push({ x: tail + (Math.random() - .5) * 16, y: o.y + (Math.random() - .5) * 12, vx: -o.dir * Math.random() * .6, vy: .2 + Math.random() * .4, s: 1.5 + Math.random() * 1.5, r: Math.random() * 3, vr: .05, life: 30 });
         }
       } else if (o.phase === 'boom') {
         o.bt++;
