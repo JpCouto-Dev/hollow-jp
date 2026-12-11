@@ -807,6 +807,14 @@ const Skills = {
     if (!S.auto || Game.mode !== 'play') return false;
     if (this.ready() && this.use(false)) return true;
     if (this.ready2() && this.use2(false)) return true;
+    // faltando 1 segundo ou menos para Q ou E carregar (e com Essência para ela), o golpe básico já para e espera
+    if (this.soon()) return true;
+    return false;
+  },
+  soon() {
+    const q = this.def(), e = this.def2();
+    if (q && this.cdT > 0 && this.cdT <= this.LOCK && S.essence >= q.cost) return true;
+    if (e && this.cd2T > 0 && this.cd2T <= this.LOCK && S.essence >= e.cost) return true;
     return false;
   },
   reset() { this.atkLock = 0; this.cdT = 0; this.cd2T = 0; this.defT = 0; this.buffT = 0; this.rain.length = 0; this.portals.length = 0; this.waves.length = 0; this.arrows.length = 0; this.holies.length = 0; },
