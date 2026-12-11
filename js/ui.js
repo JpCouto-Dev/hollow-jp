@@ -342,6 +342,8 @@ const UI = {
   setupPanel(p) {
     this.applyLayout(p);
     this.setupResize(p);
+    // clicar numa janela traz ela para a frente das outras
+    p.addEventListener('pointerdown', () => { if (!p.classList.contains('hidden')) this.front(p); }, true);
     const head = p.querySelector('.ph');
     head.addEventListener('mousedown', e => {
       if (e.target.closest('button') || p.classList.contains('locked') || p.id === 'p-mapa') return; // o mapa cobre a tela do jogo: não arrasta
@@ -404,7 +406,6 @@ const UI = {
     p.style.left = 'calc(var(--gx, 0px) + 8px)'; p.style.top = 'calc(var(--gy, 0px) + 8px)';
     p.style.transformOrigin = 'top left'; p.style.scale = +sc.toFixed(3);
     p.style.maxHeight = gh ? Math.floor((gh - 16) / sc) + 'px' : '';
-    p.style.zIndex = 20;
     p.classList.toggle('shrunk', sc < 1);
   },
   syncLock(p) {
@@ -419,10 +420,17 @@ const UI = {
     const p = $(id);
     const hide = !p.classList.contains('hidden');
     p.classList.toggle('hidden', hide);
-    if (!hide) { p.style.zIndex = 12 + (++this._z || 0) % 5; if (id === 'p-inv') this.placeInv(p); }
+    if (!hide) { if (id === 'p-inv') this.placeInv(p); this.front(p); }
     this.saveLayout(p, { hidden: hide });
     this.updateNav();
     this.dirty = true; this.full = true;
+  },
+  // janelas sempre por cima do chat (13) e da barra de habilidades (12), e abaixo da barra de atalhos (20):
+  // usam as camadas 14 a 19; a aberta ou clicada por último fica na frente (pedido do usuário, 2026-12-11)
+  front(p) {
+    p._zo = ++this._zn || (this._zn = 1);
+    const open = [...document.querySelectorAll('.panel:not(.hidden)')].filter(q => q.id !== 'p-mapa').sort((a, b) => (a._zo || 0) - (b._zo || 0));
+    open.forEach((q, i) => { q.style.zIndex = Math.max(14, 19 - (open.length - 1 - i)); });
   },
   updateNav() {
     document.querySelectorAll('#navbar [data-panel]').forEach(b => b.classList.toggle('on', !$(b.dataset.panel).classList.contains('hidden')));
@@ -1109,7 +1117,7 @@ const PanelStack = {
     const sync = p => {
       if (!p.classList || !p.classList.contains('panel') || !p.id) return;
       const open = !p.classList.contains('hidden'), i = this.list.indexOf(p.id);
-      if (open && i < 0) this.list.push(p.id);
+      if (open && i < 0) { this.list.push(p.id); if (p.id !== 'p-mapa') UI.front(p); }
       else if (!open && i >= 0) this.list.splice(i, 1);
     };
     stage.querySelectorAll('section.panel').forEach(sync);

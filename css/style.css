@@ -83,7 +83,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 
 /* ---------- painéis ---------- */
 .panel {
-  position: absolute; z-index: 10; min-width: 220px;
+  position: absolute; z-index: 14; min-width: 220px;   /* acima do chat (13) e da barra de habilidades (12) */
   background: var(--panel); border: 2px solid var(--gold-dk); border-radius: 10px;
   box-shadow: 0 6px 24px #000c, inset 0 0 0 1px #000;
 }
