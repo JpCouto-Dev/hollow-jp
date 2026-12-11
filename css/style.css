@@ -262,6 +262,7 @@ button { font: inherit; color: inherit; cursor: pointer; background: none; borde
 #p-admin .ad-grid select, #p-admin .ad-grid input { display: block; width: 100%; margin-top: 2px; }
 #p-admin select, #p-admin input { background: #1a140c; color: var(--txt); border: 1px solid #4a3a22; border-radius: 4px; font-size: 12px; padding: 3px 4px; box-sizing: border-box; }
 #p-admin #ad-lv { width: 60px; }
+#p-admin .ad-note { font-size: 10px; color: var(--muted); margin-top: 4px; }
 #p-admin .ad-btn { flex: 1; padding: 6px 4px; border-radius: 5px; border: 1px solid #5a4220; background: #241b10; color: var(--gold-hi); font-size: 11.5px; font-weight: 700; cursor: pointer; }
 #p-admin .ad-btn:hover { border-color: var(--gold); background: #33261a; }
 #p-admin .ad-btn.gold { background: linear-gradient(#f2d08a, #c9a24a); color: #2a1c06; border-color: #f2d08a; }

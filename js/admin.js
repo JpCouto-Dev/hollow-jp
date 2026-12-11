@@ -31,6 +31,14 @@ const Admin = {
           <div class="ad-row" id="ad-level"></div>
           <div class="ad-row"><label>Ir para o nível <input type="number" id="ad-lv" min="1" max="200" value="50"></label><button class="ad-btn" data-ad="lv">Aplicar</button></div>
         </fieldset>
+        <fieldset><legend>Recarga das skills · <span id="ad-cdcls"></span></legend>
+          <div class="ad-grid">
+            <label id="ad-cdql">Q (segundos) <input type="number" id="ad-cdq" min="0" max="300" step="0.5"></label>
+            <label id="ad-cdel">E (segundos) <input type="number" id="ad-cde" min="0" max="300" step="0.5"></label>
+          </div>
+          <div class="ad-row"><button class="ad-btn gold" data-ad="cd">Aplicar</button><button class="ad-btn" data-ad="cdreset">Voltar ao normal</button></div>
+          <div class="ad-note" id="ad-cdnote"></div>
+        </fieldset>
         <fieldset><legend>Equipamentos</legend>
           <div class="ad-grid">
             <label>Peça <select id="ad-slot">${opt([['all', 'Conjunto completo'], ...Object.entries(GEAR_SLOTS).map(([k, s]) => [k, s.name])])}</select></label>
@@ -61,12 +69,33 @@ const Admin = {
     this.el('ad-level').appendChild(this.el('nav-dev'));
 
     p.addEventListener('click', e => { const t = e.target.closest('[data-ad]'); if (t) this.act(t.dataset.ad); });
+    // a recarga mostrada é sempre a da classe do personagem atual (atualiza ao abrir o painel)
+    b.addEventListener('click', () => setTimeout(() => this.cdSync(), 0));
+    this.cdSync();
     p.addEventListener('change', e => { if (e.target.tagName === 'SELECT') e.target.blur(); });
   },
 
   num(id) {
     const i = this.el(id), lo = +i.min, hi = +i.max;
     const v = Math.max(lo, Math.min(hi, Math.floor(+i.value) || lo));
+    i.value = v; return v;
+  },
+  // recarga das skills Q e E da classe atual (vale só para essa classe; "Voltar ao normal" volta ao valor do jogo)
+  cdSync() {
+    if (typeof Skills === 'undefined' || typeof CLS === 'undefined' || !CLASSES[CLS]) return;
+    const q = Skills.def(), e = Skills.def2(), o = (S.adminCd || {})[CLS] || {};
+    this.el('ad-cdcls').textContent = CLASSES[CLS].name;
+    this.el('ad-cdql').firstChild.textContent = `Q · ${q.name} (s) `;
+    this.el('ad-cdq').value = Skills.cdOf('q');
+    this.el('ad-cdel').style.display = e ? '' : 'none';
+    if (e) { this.el('ad-cdel').firstChild.textContent = `E · ${e.name} (s) `; this.el('ad-cde').value = Skills.cdOf('e'); }
+    const mod = o.q != null || o.e != null;
+    this.el('ad-cdnote').textContent = mod ? `Normal: Q ${q.cd} s${e ? ` · E ${e.cd} s` : ''}` : 'Usando a recarga normal do jogo';
+  },
+  // segundos (aceita meio segundo); vazio ou inválido mantém o valor atual
+  sec(id, k) {
+    const i = this.el(id), n = parseFloat(String(i.value).replace(',', '.'));
+    const v = isNaN(n) ? Skills.cdOf(k) : Math.max(0, Math.min(300, Math.round(n * 2) / 2));
     i.value = v; return v;
   },
   done(msg, col) { Sfx.play('relic'); UI.toast(`ADMIN: ${msg}`, 'gold', col); writeSave(); UI.dirty = true; UI.full = true; },
@@ -76,6 +105,15 @@ const Admin = {
     if (a === 'lv') {
       S.level = this.num('ad-lv'); S.xp = 0; S.huntPinned = false; Game.player.hp = Stats.maxHp();
       return this.done(`nível ${S.level}`);
+    }
+    if (a === 'cd' || a === 'cdreset') {
+      S.adminCd = S.adminCd || {};
+      if (a === 'cdreset') delete S.adminCd[CLS];
+      else { const q = this.sec('ad-cdq', 'q'), e = Skills.def2() ? this.sec('ad-cde', 'e') : null; S.adminCd[CLS] = { q }; if (e != null) S.adminCd[CLS].e = e; }
+      // a recarga que já estava correndo não passa do novo valor
+      Skills.cdT = Math.min(Skills.cdT, Skills.cdOf('q') * 60); Skills.cd2T = Math.min(Skills.cd2T, Skills.cdOf('e') * 60);
+      this.cdSync(); if (typeof Bar !== 'undefined') Bar._key = null;
+      return this.done(a === 'cdreset' ? `recarga normal (${CLASSES[CLS].name})` : `recarga ${CLASSES[CLS].name}: Q ${Skills.cdOf('q')} s${Skills.def2() ? ' · E ' + Skills.cdOf('e') + ' s' : ''}`);
     }
     if (a === 'frags') { const n = this.num('ad-frags'); S.frags += n; return this.done(`+◆ ${fmt(n)}`); }
     if (a === 'gold') { const n = this.num('ad-frags'); S.gold = (S.gold || 0) + n; return this.done(`+✦ ${fmt(n)} dourados`); }
