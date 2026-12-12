@@ -130,7 +130,8 @@ const Hero = {
     // outfit (visual alternativo, js/outfits.js): quadros repintados a partir dos normais; a sombra é a mesma
     if (!shadow && typeof Outfits !== 'undefined') {
       const o = Outfits.key(cls, outfit === undefined ? (cls === CLS ? Outfits.of() : '') : outfit);
-      if (o) { const k = 'anim:' + cls + '#' + o, b = this.cache[k] || Outfits.build(cls, o, this.anim(cls, false, '')); if (b) return (this.cache[k] = b); }
+      // os outfits continuam saindo dos quadros antigos da classe (_legacy), não dos quadros novos (HeroSheet.NOVO)
+      if (o) { const k = 'anim:' + cls + '#' + o, B0 = this.cache[k] ? null : this.anim(cls, false, ''), b = this.cache[k] || Outfits.build(cls, o, B0._legacy || B0); if (b) return (this.cache[k] = b); }
     }
     const key = 'anim:' + cls + (shadow ? ':s' : '');
     if (this.cache[key]) return this.cache[key];
@@ -284,6 +285,8 @@ Object.assign(Art, {
       const ox = -Q.ax, oy = 28 - (Q.ay + 1);
       if (p.dashT) { c.globalAlpha *= .3; Hero.blit(c, Q.cv, ox - 14, oy); c.globalAlpha /= .3; }
       Hero.blit(c, Q.cv, ox, oy);
+      // pulo duplo: o efeito (mortal / aura) da prancha, somado como luz por cima do boneco
+      if (Q.glow) { c.globalCompositeOperation = 'lighter'; c.drawImage(Q.glow.cv, ox + Q.glow.dx, oy + Q.glow.dy); c.globalCompositeOperation = 'source-over'; }
       c.restore();
       // Mago: brilho da magia saindo do cajado no começo do ataque (efeito da prancha, sem anel)
       if (!shadow && (cls === 'mago' || cls === 'sacerdote') && p.atkRanged && p.atkT > 5 && !Rings.equipped()) {

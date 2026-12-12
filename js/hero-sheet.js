@@ -110,6 +110,7 @@ const HeroSheet = {
       arqueiro: { up: ['atk0', 1], down: ['down', 0], land: ['land', 0], fall: [0], rise: [0], apex: [0], row: 7 },
     });
     this.ready = true;
+    if (this.applyNovo) this.applyNovo();
     if (typeof UI !== 'undefined') UI.dirty = true;
     // a prancha 2 (olhar para cima/baixo) era da arte antiga: com a prancha nova fica de fora, para não
     // misturar os dois desenhos (build2 continua aqui caso venha uma prancha nova dessas poses)
@@ -235,7 +236,7 @@ const HeroSheet = {
     // âncora: x = centro da cabeça (30% de cima), y = pés (última linha)
     const hr = Math.max(1, Math.round(H2 * .3)); let sx = 0, n = 0;
     for (let y = t; y < t + hr; y++) for (let x = l; x <= rt; x++) if (o[(y * w2 + x) * 4 + 3]) { sx += x - l; n++; }
-    return { cv: cv2, ax: Math.round(n ? sx / n : W2 / 2), ay: H2 - 1, w: W2, h: H2 };
+    return { cv: cv2, ax: Math.round(n ? sx / n : W2 / 2), ay: H2 - 1, w: W2, h: H2, l, t };
   },
 
   // versão "sombra" (silhueta escura da tela de título), igual à de antes
@@ -575,6 +576,7 @@ HeroSheet.loadSac = function () {
       Hero.cache['anim:sacerdote'] = out;
       Hero.cache['anim:sacerdote:s'] = this.shadowOf(out);
       Hero.POSE.sacerdote = { up: ['up', 0], down: ['down', 0], land: ['land', 0], fall: [0], rise: [0], apex: [0], row: 7 };
+      this.sacReady = true; if (this.applyNovo) this.applyNovo();
       // prancha 3 (olhar/pulo para cima e para baixo, pulo duplo) era da arte antiga: fica de fora
       // retratos que já foram desenhados vazios (tela de título, perfil)
       document.querySelectorAll('canvas[data-por="sacerdote"]').forEach(cv => Art.portrait(cv.getContext('2d'), cv.width, 'sacerdote'));
@@ -585,6 +587,100 @@ HeroSheet.loadSac = function () {
   old.src = 'img/herois/sacerdote2.webp?v=1';
 };
 HeroSheet.loadSac();
+// ---------- Quadros novos das 4 classes (pranchas enviadas pelo usuário em 2026-12-12) ----------
+// principais-andar.webp (corrida, 7 quadros), principais-olhar.webp (olhar para cima, parado, olhar para
+// baixo) e principais-pulo.png (pulo simples: quadros 1-2; pulo duplo: 3-6, com mortal no Arqueiro e no
+// Guerreiro e aura no Sacerdote e no Mago). O efeito do pulo duplo fica em principais-brilho.png (metade do
+// tamanho), somado como luz por cima do boneco. A sombra escura da prancha do pulo já saiu da imagem.
+// Golpes, pouso e golpes para cima/baixo continuam os da prancha herois.webp; os outfits continuam com os
+// quadros antigos (_legacy). k = tamanho da cabeça na prancha de olhar em relação à parada antiga;
+// k61 / k62 = tamanho da cabeça nas pranchas de corrida / pulo em relação à de olhar.
+HeroSheet.NOVO = {
+  SRC: { andar: 'img/herois/principais-andar.webp?v=1', olhar: 'img/herois/principais-olhar.webp?v=1', pulo: 'img/herois/principais-pulo.png?v=1', brilho: 'img/herois/principais-brilho.png?v=1' },
+  CLS: {
+    arqueiro: { k: .29, k61: .73, k62: .64,
+      look: [[78, 21, 293, 323], [86, 364, 294, 648], [63, 699, 304, 988]],
+      run: [[15, 49, 209, 255], [238, 41, 413, 254], [428, 26, 605, 246], [634, 14, 807, 219], [834, 37, 1020, 250], [1044, 82, 1231, 258], [1285, 74, 1502, 257]],
+      pulo: [[101, 78, 237, 234], [284, 81, 441, 225], [498, 79, 658, 246], [735, 58, 906, 225], [948, 41, 1169, 230], [1212, 27, 1426, 224]] },
+    sacerdote: { k: .32, k61: .77, k62: .58,
+      look: [[490, 15, 687, 323], [488, 356, 664, 649], [467, 702, 676, 987]],
+      run: [[14, 284, 188, 504], [222, 282, 400, 505], [426, 268, 591, 497], [631, 261, 802, 489], [841, 275, 1011, 502], [1050, 299, 1221, 507], [1300, 291, 1479, 506]],
+      pulo: [[78, 535, 232, 729], [300, 529, 450, 708], [517, 529, 657, 740], [725, 513, 905, 746], [968, 513, 1170, 749], [1221, 510, 1430, 747]] },
+    andarilho: { k: .32, k61: .76, k62: .57,
+      look: [[839, 20, 1039, 323], [851, 356, 1043, 649], [838, 697, 1054, 991]],
+      run: [[13, 522, 187, 749], [211, 525, 397, 748], [404, 514, 594, 733], [619, 507, 802, 736], [828, 521, 1007, 748], [1041, 537, 1237, 754], [1289, 533, 1488, 751]],
+      pulo: [[61, 307, 217, 484], [279, 307, 451, 473], [505, 299, 657, 451], [708, 300, 896, 469], [944, 299, 1154, 482], [1209, 279, 1422, 484]] },
+    mago: { k: .31, k61: .71, k62: .60,
+      look: [[1206, 15, 1464, 323], [1223, 358, 1456, 649], [1213, 687, 1464, 990]],
+      run: [[23, 769, 216, 1009], [230, 772, 414, 1008], [436, 753, 612, 995], [625, 755, 816, 995], [831, 768, 1034, 1001], [1063, 778, 1261, 1008], [1314, 778, 1510, 999]],
+      pulo: [[85, 784, 257, 972], [295, 781, 462, 970], [528, 770, 694, 961], [733, 774, 936, 997], [978, 762, 1174, 996], [1214, 753, 1418, 996]] },
+  },
+  DJ: 5, // tiques de jogo por quadro do pulo duplo
+  img: null,
+};
+HeroSheet.loadNovo = function () {
+  const N = this.NOVO, im = {}; let n = 0;
+  for (const k in N.SRC) { const i = new Image(); i.onload = () => { if (++n === 4) { N.img = im; this.applyNovo(); } }; i.onerror = () => console.warn('NOVO', k); i.src = N.SRC[k]; im[k] = i; }
+};
+HeroSheet.applyNovo = function () {
+  const N = this.NOVO; if (!N.img) return;
+  if (!N.px) { N.px = {}; for (const k in N.img) { const I = N.img[k], [c, g] = this.canvas(I.width, I.height); g.drawImage(I, 0, 0); N.px[k] = { d: g.getImageData(0, 0, I.width, I.height).data, W: I.width, I }; } }
+  for (const cls in N.CLS) {
+    const out = Hero.cache['anim:' + cls];
+    if (!out || out._novo) continue;
+    const old = cls === 'sacerdote' ? this.SAC : this.CLS[cls];
+    if (!old || (cls === 'sacerdote' ? !this.sacReady : !this.ready)) continue;
+    try {
+      const C = N.CLS[cls], P = N.px, s = old.h * this.SIZE / (old.idle[0][3] - old.idle[0][1]) * C.k, s61 = s / C.k61, s62 = s / C.k62;
+      const fr = (S, b, sc, all) => this.frame(S.d, S.W, b, sc, false, all);
+      const leg = Object.assign({}, out);
+      const idle = fr(P.olhar, C.look[1], s), up = fr(P.olhar, C.look[0], s), down = fr(P.olhar, C.look[2], s);
+      const run = C.run.map(b => fr(P.andar, b, s61));
+      const jump = C.pulo.slice(0, 2).map(b => fr(P.pulo, b, s62));
+      // pulo duplo: o boneco com os pedaços do efeito; a âncora segue o centro do corpo (no mortal a cabeça
+      // gira), na mesma posição que tem no 1º quadro do pulo
+      const j0 = jump[0], jcx = j0.ax - (j0.w - 1) / 2, jcy = j0.ay - (j0.h - 1) / 2;
+      const dj = C.pulo.slice(2).map(b => {
+        const body = fr(P.pulo, b, s62), q = fr(P.pulo, b, s62, true);
+        const bx = body.l - q.l + (body.w - 1) / 2, by = body.t - q.t + (body.h - 1) / 2;
+        q.ax = Math.round(bx + jcx); q.ay = Math.round(by + jcy);
+        // brilho (metade do tamanho): a caixa com uma folga para o brilho suave
+        const M = 16, [x0, y0, x1, y1] = b, gx0 = Math.max(0, x0 - M) >> 1, gy0 = Math.max(0, y0 - M) >> 1, gx1 = (x1 + M) >> 1, gy1 = (y1 + M) >> 1;
+        const gw = Math.max(1, Math.round((gx1 - gx0) * 2 * s62)), gh = Math.max(1, Math.round((gy1 - gy0) * 2 * s62)), [gc, gg] = this.canvas(gw, gh);
+        gg.imageSmoothingEnabled = true; gg.imageSmoothingQuality = 'high';
+        gg.drawImage(P.brilho.I, gx0, gy0, gx1 - gx0, gy1 - gy0, 0, 0, gw, gh);
+        q.glow = { cv: gc, dx: Math.round((gx0 * 2 - x0) * s62) - q.l, dy: Math.round((gy0 * 2 - y0) * s62) - q.t };
+        return q;
+      });
+      Object.assign(out, { idle: [idle], lookUp: [up], lookDown: [down], run, jump, fall: [jump[1]], dj, _legacy: leg, _novo: true });
+      Hero.POSE[cls] = Object.assign({}, Hero.POSE[cls], { fall: [0], rise: [0], apex: [1], row: 7 });
+      const sh = Hero.cache['anim:' + cls + ':s']; if (sh) sh.idle = this.shadowOf({ idle: [idle] }).idle;
+      document.querySelectorAll('canvas[data-por="' + cls + '"]').forEach(cv => Art.portrait(cv.getContext('2d'), cv.width, cls));
+      if (typeof CLS !== 'undefined' && CLS === cls && typeof UI !== 'undefined') { if (UI.drawPortraits) UI.drawPortraits(); UI.dirty = true; }
+    } catch (e) { console.warn('NOVO', cls, e); }
+  }
+};
+// quadros novos: pulo duplo (logo depois do 2º pulo, no ar) e olhar para cima/baixo parado no chão
+(() => {
+  const base = Hero.animFrame.bind(Hero);
+  Hero.animFrame = function (cls, p, shadow) {
+    const F = this.anim(cls, shadow);
+    if (shadow || !F._novo) return base(cls, p, shadow);
+    const air = !p.onGround, me = p === Game.player;
+    if (!(p.atkT > 0)) {
+      if (air && p._djF !== undefined && F.dj) {
+        const k = Math.floor((Game.frame - p._djF) / HeroSheet.NOVO.DJ);
+        if (k >= 0 && k < F.dj.length) return F.dj[k];
+      }
+      if (!air && !(p._land > 0) && me && !p._moving) {
+        if (Input.held('up')) return F.lookUp[0];
+        if (Input.held('down')) return F.lookDown[0];
+      }
+    }
+    return base(cls, p, shadow);
+  };
+})();
+HeroSheet.loadNovo();
 // Mago (pedido do usuário): a bolinha do cajado fica na cor do anel equipado
 // (fogo, elétrico, gelo, sombrio). Cada quadro recolorido fica guardado.
 const StaffOrb = {
