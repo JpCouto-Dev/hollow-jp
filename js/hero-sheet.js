@@ -596,9 +596,12 @@ HeroSheet.loadSac();
 // quadros antigos (_legacy). k = tamanho da cabeça na prancha de olhar em relação à parada antiga;
 // k61 / k62 = tamanho da cabeça nas pranchas de corrida / pulo em relação à de olhar.
 HeroSheet.NOVO = {
-  SRC: { andar: 'img/herois/principais-andar.webp?v=1', olhar: 'img/herois/principais-olhar.webp?v=1', pulo: 'img/herois/principais-pulo.png?v=1', brilho: 'img/herois/principais-brilho.png?v=1' },
+  SRC: { andar: 'img/herois/principais-andar.webp?v=1', olhar: 'img/herois/principais-olhar.webp?v=1', pulo: 'img/herois/principais-pulo.png?v=1', brilho: 'img/herois/principais-brilho.png?v=1', mortalArq: 'img/herois/principais-mortal-arqueiro.png?v=1', mortalArqB: 'img/herois/principais-mortal-arqueiro-brilho.png?v=1', mortalGue: 'img/herois/principais-mortal-guerreiro.png?v=1', mortalGueB: 'img/herois/principais-mortal-guerreiro-brilho.png?v=1' },
   CLS: {
+    // pulo duplo do Arqueiro e do Guerreiro: o mortal dos GIFs enviados pelo usuário (6 quadros, volta inteira),
+    // no lugar dos quadros 3-6 da prancha; kd = tamanho da cabeça no GIF em relação à prancha de olhar
     arqueiro: { k: .29, k61: .73, k62: .64,
+      mortal: { img: 'mortalArq', glow: 'mortalArqB', kd: .595, t: 4, boxes: [[86, 69, 213, 213], [430, 55, 566, 187], [751, 44, 897, 212], [1013, 86, 1185, 250], [1340, 38, 1519, 255], [1631, 73, 1837, 269]] },
       look: [[78, 21, 293, 323], [86, 364, 294, 648], [63, 699, 304, 988]],
       run: [[15, 49, 209, 255], [238, 41, 413, 254], [428, 26, 605, 246], [634, 14, 807, 219], [834, 37, 1020, 250], [1044, 82, 1231, 258], [1285, 74, 1502, 257]],
       pulo: [[101, 78, 237, 234], [284, 81, 441, 225], [498, 79, 658, 246], [735, 58, 906, 225], [948, 41, 1169, 230], [1212, 27, 1426, 224]] },
@@ -607,6 +610,7 @@ HeroSheet.NOVO = {
       run: [[14, 284, 188, 504], [222, 282, 400, 505], [426, 268, 591, 497], [631, 261, 802, 489], [841, 275, 1011, 502], [1050, 299, 1221, 507], [1300, 291, 1479, 506]],
       pulo: [[78, 535, 232, 729], [300, 529, 450, 708], [517, 529, 657, 740], [725, 513, 905, 746], [968, 513, 1170, 749], [1221, 510, 1430, 747]] },
     andarilho: { k: .32, k61: .76, k62: .57,
+      mortal: { img: 'mortalGue', glow: 'mortalGueB', kd: .53, t: 4, boxes: [[62, 69, 205, 235], [407, 30, 578, 255], [717, 75, 910, 266], [1043, 75, 1214, 251], [1350, 72, 1512, 272], [1628, 73, 1808, 270]] },
       look: [[839, 20, 1039, 323], [851, 356, 1043, 649], [838, 697, 1054, 991]],
       run: [[13, 522, 187, 749], [211, 525, 397, 748], [404, 514, 594, 733], [619, 507, 802, 736], [828, 521, 1007, 748], [1041, 537, 1237, 754], [1289, 533, 1488, 751]],
       pulo: [[61, 307, 217, 484], [279, 307, 451, 473], [505, 299, 657, 451], [708, 300, 896, 469], [944, 299, 1154, 482], [1209, 279, 1422, 484]] },
@@ -619,8 +623,8 @@ HeroSheet.NOVO = {
   img: null,
 };
 HeroSheet.loadNovo = function () {
-  const N = this.NOVO, im = {}; let n = 0;
-  for (const k in N.SRC) { const i = new Image(); i.onload = () => { if (++n === 4) { N.img = im; this.applyNovo(); } }; i.onerror = () => console.warn('NOVO', k); i.src = N.SRC[k]; im[k] = i; }
+  const N = this.NOVO, im = {}, tot = Object.keys(N.SRC).length; let n = 0;
+  for (const k in N.SRC) { const i = new Image(); i.onload = () => { if (++n === tot) { N.img = im; this.applyNovo(); } }; i.onerror = () => console.warn('NOVO', k); i.src = N.SRC[k]; im[k] = i; }
 };
 HeroSheet.applyNovo = function () {
   const N = this.NOVO; if (!N.img) return;
@@ -639,19 +643,24 @@ HeroSheet.applyNovo = function () {
       const jump = C.pulo.slice(0, 2).map(b => fr(P.pulo, b, s62));
       // pulo duplo: o boneco com os pedaços do efeito; a âncora segue o centro do corpo (no mortal a cabeça
       // gira), na mesma posição que tem no 1º quadro do pulo
-      const j0 = jump[0], jcx = j0.ax - (j0.w - 1) / 2, jcy = j0.ay - (j0.h - 1) / 2;
-      const dj = C.pulo.slice(2).map(b => {
-        const body = fr(P.pulo, b, s62), q = fr(P.pulo, b, s62, true);
-        const bx = body.l - q.l + (body.w - 1) / 2, by = body.t - q.t + (body.h - 1) / 2;
+      // centro de massa do corpo (no mortal o giro fica no lugar, sem a capa puxar o centro)
+      const mass = q => { const d = q.cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, q.w, q.h).data; let sx = 0, sy = 0, n = 0; for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) if (d[(y * q.w + x) * 4 + 3]) { sx += x; sy += y; n++; } return n ? [sx / n, sy / n] : [(q.w - 1) / 2, (q.h - 1) / 2]; };
+      const j0 = jump[0], jm = mass(j0), jcx = j0.ax - jm[0], jcy = j0.ay - jm[1];
+      // G = imagem do brilho, gk = quantas vezes menor ela é que a do desenho
+      const djOf = (A, G, gk, boxes, s62) => boxes.map(b => {
+        const body = fr(A, b, s62), q = fr(A, b, s62, true), bm = mass(body);
+        const bx = body.l - q.l + bm[0], by = body.t - q.t + bm[1];
         q.ax = Math.round(bx + jcx); q.ay = Math.round(by + jcy);
         // brilho (metade do tamanho): a caixa com uma folga para o brilho suave
-        const M = 16, [x0, y0, x1, y1] = b, gx0 = Math.max(0, x0 - M) >> 1, gy0 = Math.max(0, y0 - M) >> 1, gx1 = (x1 + M) >> 1, gy1 = (y1 + M) >> 1;
-        const gw = Math.max(1, Math.round((gx1 - gx0) * 2 * s62)), gh = Math.max(1, Math.round((gy1 - gy0) * 2 * s62)), [gc, gg] = this.canvas(gw, gh);
+        const M = 16, [x0, y0, x1, y1] = b, gx0 = Math.floor(Math.max(0, x0 - M) / gk), gy0 = Math.floor(Math.max(0, y0 - M) / gk), gx1 = Math.floor((x1 + M) / gk), gy1 = Math.floor((y1 + M) / gk);
+        const gw = Math.max(1, Math.round((gx1 - gx0) * gk * s62)), gh = Math.max(1, Math.round((gy1 - gy0) * gk * s62)), [gc, gg] = this.canvas(gw, gh);
         gg.imageSmoothingEnabled = true; gg.imageSmoothingQuality = 'high';
-        gg.drawImage(P.brilho.I, gx0, gy0, gx1 - gx0, gy1 - gy0, 0, 0, gw, gh);
-        q.glow = { cv: gc, dx: Math.round((gx0 * 2 - x0) * s62) - q.l, dy: Math.round((gy0 * 2 - y0) * s62) - q.t };
+        gg.drawImage(G.I, gx0, gy0, gx1 - gx0, gy1 - gy0, 0, 0, gw, gh);
+        q.glow = { cv: gc, dx: Math.round((gx0 * gk - x0) * s62) - q.l, dy: Math.round((gy0 * gk - y0) * s62) - q.t };
         return q;
       });
+      const dj = C.mortal ? djOf(P[C.mortal.img], P[C.mortal.glow], 1, C.mortal.boxes, s / C.mortal.kd) : djOf(P.pulo, P.brilho, 2, C.pulo.slice(2), s62);
+      if (C.mortal) dj._t = C.mortal.t;
       Object.assign(out, { idle: [idle], lookUp: [up], lookDown: [down], run, jump, fall: [jump[1]], dj, _legacy: leg, _novo: true });
       Hero.POSE[cls] = Object.assign({}, Hero.POSE[cls], { fall: [0], rise: [0], apex: [1], row: 7 });
       const sh = Hero.cache['anim:' + cls + ':s']; if (sh) sh.idle = this.shadowOf({ idle: [idle] }).idle;
@@ -669,7 +678,7 @@ HeroSheet.applyNovo = function () {
     const air = !p.onGround, me = p === Game.player;
     if (!(p.atkT > 0)) {
       if (air && p._djF !== undefined && F.dj) {
-        const k = Math.floor((Game.frame - p._djF) / HeroSheet.NOVO.DJ);
+        const k = Math.floor((Game.frame - p._djF) / (F.dj._t || HeroSheet.NOVO.DJ));
         if (k >= 0 && k < F.dj.length) return F.dj[k];
       }
       if (!air && !(p._land > 0) && me && !p._moving) {
