@@ -654,7 +654,7 @@ HeroSheet.applyNovo = function () {
     const out = Hero.cache['anim:' + cls];
     if (!out || out._novo) continue;
     const old = cls === 'sacerdote' ? this.SAC : this.CLS[cls];
-    if (!old || (cls === 'sacerdote' ? !this.sacReady : !this.ready)) continue;
+    if (!old || !this.ready || (cls === 'sacerdote' && !this.sacReady)) continue;
     try {
       const C = N.CLS[cls], P = N.px, s = old.h * this.SIZE / (old.idle[0][3] - old.idle[0][1]) * C.k * (this.MENOR[cls] || 1), s61 = s / C.k61, s62 = s / C.k62;
       const fr = (S, b, sc, all) => this.frame(S.d, S.W, b, sc, false, all);
@@ -686,7 +686,10 @@ HeroSheet.applyNovo = function () {
       if (C.mortal) dj._t = C.mortal.t;
       Object.assign(out, { idle: [idle], lookUp: [up], lookDown: [down], run, jump, fall: [jump[1]], dj, _legacy: leg, _novo: true });
       Hero.POSE[cls] = Object.assign({}, Hero.POSE[cls], { fall: [0], rise: [0], apex: [1], row: run.length * 26 / N.RUN.KM });
-      const sh = Hero.cache['anim:' + cls + ':s']; if (sh) sh.idle = this.shadowOf({ idle: [idle] }).idle;
+      // todas as poses com as cores do andar (js/hero-cores.js); se der erro, ficam as cores da prancha
+      let cor = null;
+      if (typeof Recor !== 'undefined' && Recor.ON) try { cor = Recor.classe(cls); Object.assign(out, cor); } catch (e) { console.warn('CORES', cls, e); }
+      const sh = Hero.cache['anim:' + cls + ':s']; if (sh) Object.assign(sh, this.shadowOf(Object.assign({ idle: out.idle }, cor && Object.fromEntries(Recor.ATK.filter(a => cor[a]).map(a => [a, cor[a]])))));
       document.querySelectorAll('canvas[data-por="' + cls + '"]').forEach(cv => Art.portrait(cv.getContext('2d'), cv.width, cls));
       if (typeof CLS !== 'undefined' && CLS === cls && typeof UI !== 'undefined') { if (UI.drawPortraits) UI.drawPortraits(); UI.dirty = true; }
     } catch (e) { console.warn('NOVO', cls, e); } finally { this._lx = 1; }
