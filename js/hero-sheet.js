@@ -596,12 +596,13 @@ HeroSheet.loadSac();
 // quadros antigos (_legacy). k = tamanho da cabeça na prancha de olhar em relação à parada antiga;
 // k61 / k62 = tamanho da cabeça nas pranchas de corrida / pulo em relação à de olhar.
 HeroSheet.NOVO = {
-  SRC: { andar: 'img/herois/principais-andar.webp?v=1', olhar: 'img/herois/principais-olhar.webp?v=1', pulo: 'img/herois/principais-pulo.png?v=1', brilho: 'img/herois/principais-brilho.png?v=1', mortalArq: 'img/herois/principais-mortal-arqueiro.png?v=1', mortalArqB: 'img/herois/principais-mortal-arqueiro-brilho.png?v=1', mortalGue: 'img/herois/principais-mortal-guerreiro.png?v=1', mortalGueB: 'img/herois/principais-mortal-guerreiro-brilho.png?v=1' },
+  SRC: { andar: 'img/herois/principais-andar.webp?v=1', olhar: 'img/herois/principais-olhar.webp?v=1', pulo: 'img/herois/principais-pulo.png?v=1', brilho: 'img/herois/principais-brilho.png?v=1', mortalArq: 'img/herois/principais-mortal-arqueiro.png?v=2', mortalArqB: 'img/herois/principais-mortal-arqueiro-brilho.png?v=2', mortalGue: 'img/herois/principais-mortal-guerreiro.png?v=2', mortalGueB: 'img/herois/principais-mortal-guerreiro-brilho.png?v=2' },
   CLS: {
-    // pulo duplo do Arqueiro e do Guerreiro: o mortal dos GIFs enviados pelo usuário (6 quadros, volta inteira),
-    // no lugar dos quadros 3-6 da prancha; kd = tamanho da cabeça no GIF em relação à prancha de olhar
+    // pulo duplo do Arqueiro e do Guerreiro: o mortal como nos GIFs enviados pelo usuário (6 quadros, volta inteira),
+    // mas com o desenho da prancha do pulo (pedido do usuário): o quadro k da prancha girado 72°·k (0°, 72°, ...,
+    // 288°, 0°), montado em principais-mortal-*.png; kd = tamanho da cabeça na tira (o mesmo da prancha do pulo)
     arqueiro: { k: .29, k61: .73, k62: .64,
-      mortal: { img: 'mortalArq', glow: 'mortalArqB', kd: .595, t: 4, boxes: [[86, 69, 213, 213], [430, 55, 566, 187], [751, 44, 897, 212], [1013, 86, 1185, 250], [1340, 38, 1519, 255], [1631, 73, 1837, 269]] },
+      mortal: { img: 'mortalArq', glow: 'mortalArqB', kd: .64, t: 4, boxes: [[70, 66, 206, 222], [328, 62, 476, 207], [607, 53, 759, 228], [901, 62, 1082, 233], [1225, 84, 1409, 311], [1567, 102, 1781, 299]] },
       look: [[78, 21, 293, 323], [86, 364, 294, 648], [63, 699, 304, 988]],
       run: [[15, 49, 209, 255], [238, 41, 413, 254], [428, 26, 605, 246], [634, 14, 807, 219], [834, 37, 1020, 250], [1044, 82, 1231, 258], [1285, 74, 1502, 257]],
       pulo: [[101, 78, 237, 234], [284, 81, 441, 225], [498, 79, 658, 246], [735, 58, 906, 225], [948, 41, 1169, 230], [1212, 27, 1426, 224]] },
@@ -610,7 +611,7 @@ HeroSheet.NOVO = {
       run: [[14, 284, 188, 504], [222, 282, 400, 505], [426, 268, 591, 497], [631, 261, 802, 489], [841, 275, 1011, 502], [1050, 299, 1221, 507], [1300, 291, 1479, 506]],
       pulo: [[78, 535, 232, 729], [300, 529, 450, 708], [517, 529, 657, 740], [725, 513, 905, 746], [968, 513, 1170, 749], [1221, 510, 1430, 747]] },
     andarilho: { k: .32, k61: .76, k62: .57,
-      mortal: { img: 'mortalGue', glow: 'mortalGueB', kd: .53, t: 4, boxes: [[62, 69, 205, 235], [407, 30, 578, 255], [717, 75, 910, 266], [1043, 75, 1214, 251], [1350, 72, 1512, 272], [1628, 73, 1808, 270]] },
+      mortal: { img: 'mortalGue', glow: 'mortalGueB', kd: .57, t: 4, boxes: [[65, 59, 221, 236], [348, 75, 530, 231], [672, 65, 818, 219], [954, 66, 1134, 253], [1299, 69, 1471, 276], [1635, 96, 1848, 301]] },
       look: [[839, 20, 1039, 323], [851, 356, 1043, 649], [838, 697, 1054, 991]],
       run: [[13, 522, 187, 749], [211, 525, 397, 748], [404, 514, 594, 733], [619, 507, 802, 736], [828, 521, 1007, 748], [1041, 537, 1237, 754], [1289, 533, 1488, 751]],
       pulo: [[61, 307, 217, 484], [279, 307, 451, 473], [505, 299, 657, 451], [708, 300, 896, 469], [944, 299, 1154, 482], [1209, 279, 1422, 484]] },
