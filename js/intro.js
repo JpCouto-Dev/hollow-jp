@@ -100,7 +100,7 @@ const Intro = {
     const now = performance.now(), n = this.HEROES.length;
     this.HEROES.forEach((cls, i) => {
       const F = Hero.cache['anim:' + cls], L = F && F.run; if (!L || !L.length) return;
-      const f = this.clean(L[Math.floor((now / 95) + i * 2) % L.length], cls), s = this.SCALE;
+      const f = this.clean(L[Math.floor((now / (F._novo ? 42 : 95)) + i * (F._novo ? 5 : 2)) % L.length], cls), s = this.SCALE;
       const cx = this.MID + (i - (n - 1) / 2) * this.GAP;
       g.fillStyle = 'rgba(0,0,0,.45)';
       g.beginPath(); g.ellipse(cx, this.FEET + 1, 22, 4, 0, 0, Math.PI * 2); g.fill();

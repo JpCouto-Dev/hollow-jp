@@ -211,7 +211,7 @@ const Hero = {
     }
     if (p._land > 0) return pick(P.land[0], P.land[1]);
     // os passos acompanham a distância percorrida: uma linha da prancha = dois passos (~26 px)
-    if (run) return pick('run', me ? Math.floor((p._runD || 0) / (26 / P.row)) : Math.floor(t / 4));
+    if (run) return pick('run', me ? Math.floor((p._runD || 0) / (26 / P.row)) : Math.floor(t / (F._novo ? 2.5 : 4)));
     return pick('idle', 0);
   },
 

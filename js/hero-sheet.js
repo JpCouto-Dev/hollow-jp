@@ -15,6 +15,9 @@ const HeroSheet = {
   // tamanho de todos os heróis e outfits (HERO_SIZE em js/hero.js): entra na redução da prancha
   SIZE: typeof HERO_SIZE !== 'undefined' ? HERO_SIZE : 1,
   NEW: true,
+  // ajuste de tamanho dos bonecos novos (pedido do usuário): o Mago ~5% mais baixo (MENOR) e ~10% mais estreito
+  // (MENOR x LX). Os golpes, da prancha anterior, já eram menores e ficam como estão. _lx = largura usada em frame()
+  MENOR: { mago: .95 }, LX: { mago: .945 }, _lx: 1,
   CLS: {
     andarilho: {
       h: 50,
@@ -177,7 +180,7 @@ const HeroSheet = {
   // recorta um quadro: tira o brilho azul (golpes), fica com o boneco (maior mancha) e reduz
   // d2 (opcional): a prancha com outras cores (outfit); o formato vem de d, as cores de d2
   frame(d, W, [x0, y0, x1, y1], s, fx, all, d2) {
-    const dc = d2 || d;
+    const dc = d2 || d, sw = s * this._lx;
     const w = x1 - x0, h = y1 - y0, on = new Uint8Array(w * h), fxm = new Uint8Array(w * h), px = (x, y) => ((y0 + y) * W + x0 + x) * 4;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = px(x, y); if (d[i + 3] < 128) continue;
@@ -213,12 +216,12 @@ const HeroSheet = {
       if (n > bestN) { bestN = n; best = id; } id++;
     }
     // reduz por média de área (só os pixels do boneco)
-    const w2 = Math.max(1, Math.round(w * s)), h2 = Math.max(1, Math.round(h * s));
+    const w2 = Math.max(1, Math.round(w * sw)), h2 = Math.max(1, Math.round(h * s));
     const [cv, g] = this.canvas(w2, h2), img = g.createImageData(w2, h2), o = img.data;
     for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
       let r = 0, gg = 0, b = 0, n = 0, tot = 0;
       const ya = Math.floor(y / s), yb = Math.min(h, Math.max(ya + 1, Math.floor((y + 1) / s)));
-      const xa = Math.floor(x / s), xb = Math.min(w, Math.max(xa + 1, Math.floor((x + 1) / s)));
+      const xa = Math.floor(x / sw), xb = Math.min(w, Math.max(xa + 1, Math.floor((x + 1) / sw)));
       for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) {
         tot++; const p = yy * w + xx; if (all ? !on[p] : lab[p] !== best) continue;
         const i = px(xx, yy); r += dc[i]; gg += dc[i + 1]; b += dc[i + 2]; n++;
@@ -596,7 +599,7 @@ HeroSheet.loadSac();
 // quadros antigos (_legacy). k = tamanho da cabeça na prancha de olhar em relação à parada antiga;
 // k61 / k62 = tamanho da cabeça nas pranchas de corrida / pulo em relação à de olhar.
 HeroSheet.NOVO = {
-  SRC: { parado: 'img/herois/principais-parado.png?v=1', andar: 'img/herois/principais-andar.webp?v=1', olhar: 'img/herois/principais-olhar.webp?v=1', pulo: 'img/herois/principais-pulo.png?v=1', brilho: 'img/herois/principais-brilho.png?v=1', mortalArq: 'img/herois/principais-mortal-arqueiro.png?v=2', mortalArqB: 'img/herois/principais-mortal-arqueiro-brilho.png?v=2', mortalGue: 'img/herois/principais-mortal-guerreiro.png?v=2', mortalGueB: 'img/herois/principais-mortal-guerreiro-brilho.png?v=2' },
+  SRC: { parado: 'img/herois/principais-parado.png?v=1', corrida: 'img/herois/principais-corrida.png?v=1', olhar: 'img/herois/principais-olhar.webp?v=1', pulo: 'img/herois/principais-pulo.png?v=1', brilho: 'img/herois/principais-brilho.png?v=1', mortalArq: 'img/herois/principais-mortal-arqueiro.png?v=2', mortalArqB: 'img/herois/principais-mortal-arqueiro-brilho.png?v=2', mortalGue: 'img/herois/principais-mortal-guerreiro.png?v=2', mortalGueB: 'img/herois/principais-mortal-guerreiro-brilho.png?v=2' },
   CLS: {
     // pulo duplo do Arqueiro e do Guerreiro: o mortal como nos GIFs enviados pelo usuário (6 quadros, volta inteira),
     // mas com o desenho da prancha do pulo (pedido do usuário): o quadro k da prancha girado 72°·k (0°, 72°, ...,
@@ -621,12 +624,28 @@ HeroSheet.NOVO = {
       run: [[23, 769, 216, 1009], [230, 772, 414, 1008], [436, 753, 612, 995], [625, 755, 816, 995], [831, 768, 1034, 1001], [1063, 778, 1261, 1008], [1314, 778, 1510, 999]],
       pulo: [[85, 784, 257, 972], [295, 781, 462, 970], [528, 770, 694, 961], [733, 774, 936, 997], [978, 762, 1174, 996], [1214, 753, 1418, 996]] },
   },
+  // andar (vídeo enviado pelo usuário, 2026-12-12): 20 quadros = dois passos, com os braços indo e voltando. A prancha
+  // já está no tamanho do jogo: uma linha por classe, células W x H com o eixo do corpo em AX e o chão em AY.
+  // KM = distância (px do mapa) do ciclo. O andar anterior continua guardado (principais-andar.webp e as caixas run acima)
+  RUN: { W: 100, H: 84, AX: 62, AY: 80, N: 20, KM: 96, ROW: { andarilho: 0, arqueiro: 1, mago: 2, sacerdote: 3 } },
   DJ: 5, // tiques de jogo por quadro do pulo duplo
   img: null,
 };
 HeroSheet.loadNovo = function () {
   const N = this.NOVO, im = {}, tot = Object.keys(N.SRC).length; let n = 0;
   for (const k in N.SRC) { const i = new Image(); i.onload = () => { if (++n === tot) { N.img = im; this.applyNovo(); } }; i.onerror = () => console.warn('NOVO', k); i.src = N.SRC[k]; im[k] = i; }
+};
+// quadros do andar: recorta cada célula da prancha pronta
+HeroSheet.runOf = function (S, cls) {
+  const R = this.NOVO.RUN, oy = R.ROW[cls] * R.H, L = [];
+  for (let i = 0; i < R.N; i++) {
+    const ox = i * R.W; let l = R.W, t = R.H, r = -1, b = -1;
+    for (let y = 0; y < R.H; y++) for (let x = 0; x < R.W; x++) if (S.d[((oy + y) * S.W + ox + x) * 4 + 3]) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+    const w = r - l + 1, h = b - t + 1, [cv, g] = this.canvas(w, h);
+    g.drawImage(S.I, ox + l, oy + t, w, h, 0, 0, w, h);
+    L.push({ cv, ax: R.AX - l, ay: R.AY - t, w, h, l, t });
+  }
+  return L;
 };
 HeroSheet.applyNovo = function () {
   const N = this.NOVO; if (!N.img) return;
@@ -637,13 +656,13 @@ HeroSheet.applyNovo = function () {
     const old = cls === 'sacerdote' ? this.SAC : this.CLS[cls];
     if (!old || (cls === 'sacerdote' ? !this.sacReady : !this.ready)) continue;
     try {
-      const C = N.CLS[cls], P = N.px, s = old.h * this.SIZE / (old.idle[0][3] - old.idle[0][1]) * C.k, s61 = s / C.k61, s62 = s / C.k62;
+      const C = N.CLS[cls], P = N.px, s = old.h * this.SIZE / (old.idle[0][3] - old.idle[0][1]) * C.k * (this.MENOR[cls] || 1), s61 = s / C.k61, s62 = s / C.k62;
       const fr = (S, b, sc, all) => this.frame(S.d, S.W, b, sc, false, all);
-      const leg = Object.assign({}, out);
+      const leg = Object.assign({}, out), lx = this._lx = this.LX[cls] || 1;
       // parado em leve 3/4 (pedido do usuário): quadro de apoio da prancha de andar com a postura endireitada, em
       // principais-parado.png. O parado de perfil original continua guardado em C.look[1] / principais-olhar.webp
       const idle = fr(P.parado, C.parado, s61), up = fr(P.olhar, C.look[0], s), down = fr(P.olhar, C.look[2], s);
-      const run = C.run.map(b => fr(P.andar, b, s61));
+      const run = this.runOf(P.corrida, cls);
       const jump = C.pulo.slice(0, 2).map(b => fr(P.pulo, b, s62));
       // pulo duplo: o boneco com os pedaços do efeito; a âncora segue o centro do corpo (no mortal a cabeça
       // gira), na mesma posição que tem no 1º quadro do pulo
@@ -657,20 +676,20 @@ HeroSheet.applyNovo = function () {
         q.ax = Math.round(bx + jcx); q.ay = Math.round(by + jcy);
         // brilho (metade do tamanho): a caixa com uma folga para o brilho suave
         const M = 16, [x0, y0, x1, y1] = b, gx0 = Math.floor(Math.max(0, x0 - M) / gk), gy0 = Math.floor(Math.max(0, y0 - M) / gk), gx1 = Math.floor((x1 + M) / gk), gy1 = Math.floor((y1 + M) / gk);
-        const gw = Math.max(1, Math.round((gx1 - gx0) * gk * s62)), gh = Math.max(1, Math.round((gy1 - gy0) * gk * s62)), [gc, gg] = this.canvas(gw, gh);
+        const gw = Math.max(1, Math.round((gx1 - gx0) * gk * s62 * lx)), gh = Math.max(1, Math.round((gy1 - gy0) * gk * s62)), [gc, gg] = this.canvas(gw, gh);
         gg.imageSmoothingEnabled = true; gg.imageSmoothingQuality = 'high';
         gg.drawImage(G.I, gx0, gy0, gx1 - gx0, gy1 - gy0, 0, 0, gw, gh);
-        q.glow = { cv: gc, dx: Math.round((gx0 * gk - x0) * s62) - q.l, dy: Math.round((gy0 * gk - y0) * s62) - q.t };
+        q.glow = { cv: gc, dx: Math.round((gx0 * gk - x0) * s62 * lx) - q.l, dy: Math.round((gy0 * gk - y0) * s62) - q.t };
         return q;
       });
       const dj = C.mortal ? djOf(P[C.mortal.img], P[C.mortal.glow], 1, C.mortal.boxes, s / C.mortal.kd) : djOf(P.pulo, P.brilho, 2, C.pulo.slice(2), s62);
       if (C.mortal) dj._t = C.mortal.t;
       Object.assign(out, { idle: [idle], lookUp: [up], lookDown: [down], run, jump, fall: [jump[1]], dj, _legacy: leg, _novo: true });
-      Hero.POSE[cls] = Object.assign({}, Hero.POSE[cls], { fall: [0], rise: [0], apex: [1], row: run.length });
+      Hero.POSE[cls] = Object.assign({}, Hero.POSE[cls], { fall: [0], rise: [0], apex: [1], row: run.length * 26 / N.RUN.KM });
       const sh = Hero.cache['anim:' + cls + ':s']; if (sh) sh.idle = this.shadowOf({ idle: [idle] }).idle;
       document.querySelectorAll('canvas[data-por="' + cls + '"]').forEach(cv => Art.portrait(cv.getContext('2d'), cv.width, cls));
       if (typeof CLS !== 'undefined' && CLS === cls && typeof UI !== 'undefined') { if (UI.drawPortraits) UI.drawPortraits(); UI.dirty = true; }
-    } catch (e) { console.warn('NOVO', cls, e); }
+    } catch (e) { console.warn('NOVO', cls, e); } finally { this._lx = 1; }
   }
 };
 // quadros novos: pulo duplo (logo depois do 2º pulo, no ar) e olhar para cima/baixo parado no chão
