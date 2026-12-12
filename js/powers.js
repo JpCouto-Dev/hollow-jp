@@ -80,7 +80,7 @@ const Powers = {
   },
   // peça do anel equipado (ou a versão sem anel)
   pick(t) {
-    const r = typeof Rings !== 'undefined' && Rings.equipped(), set = r ? this.img[r.el] : CLS === 'sacerdote' ? this.img.luz : (CLS === 'mago' && typeof Outfits !== 'undefined' && Outfits.of() === 'estelar') ? this.img.rosa : this.img.none;
+    const r = typeof Rings !== 'undefined' && Rings.equipped(), set = r ? this.img[r.el] : CLS === 'sacerdote' ? this.img.luz : (CLS === 'mago' && typeof Outfits !== 'undefined' && Outfits.key(CLS, Outfits.of()) === 'estelar') ? this.img.rosa : this.img.none;
     const k = r ? r.r : 1;
     return set && set[t] ? { im: set[t][k], k, el: r ? r.el : 'none' } : null;
   },

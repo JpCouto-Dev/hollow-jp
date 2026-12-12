@@ -7,20 +7,11 @@
 //  então todas as animações (parado, correndo, golpes, pulo) acompanham.
 // ============================================================
 const Outfits = {
-  LIST: {
-    andarilho: [
-      { id: '', name: 'Padrão', desc: 'Cabelo azul-escuro, armadura clara e capa azul' },
-      { id: 'cavaleira', name: 'Cavaleira Real', desc: 'Cabelo loiro, vestido azul-real sob a armadura prateada e botas de aço' },
-    ],
-    arqueiro: [
-      { id: '', name: 'Padrão', desc: 'Capuz verde, túnica e arco curto' },
-      { id: 'verde', name: 'Capuz da Mata', desc: 'Capuz verde com borda dourada, capa esvoaçante e arco longo' },
-    ],
-    mago: [
-      { id: '', name: 'Padrão', desc: 'Chapéu e manto azul-índigo, cajado de madeira' },
-      { id: 'estelar', name: 'Feiticeira Estelar', desc: 'Cabelo longo rosa-lilás, chapéu e manto perolados com dourado e joias roxas' },
-    ],
-  },
+  // sem outfits por enquanto (pedido do usuário em 2026-12-12): ficam só os 4 bonecos principais. A Cavaleira
+  // Real, o Capuz da Mata e a Feiticeira Estelar saíram da lista; personagem salvo com um deles volta ao padrão
+  // (key() devolve ''). O código de repintura e o SHEET continuam aqui para quando vierem outfits novos.
+  LIST: {},
+
   // outfit do personagem atual (ou de um personagem do título)
   of(slot) { const sl = slot || (typeof Slots !== 'undefined' && Slots.get()); return (sl && sl.outfit) || ''; },
   key(cls, outfit) { return outfit && this.LIST[cls] && this.LIST[cls].some(o => o.id === outfit) ? outfit : ''; },
