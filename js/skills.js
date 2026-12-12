@@ -801,10 +801,10 @@ const Skills = {
   def2() { return SKILLS2[CLS] || null; },
   // E no AUTO da hunt: Mago com alvo à vista; Andarilho com inimigo à frente, no mesmo chão
   worth2(p) {
-    if (CLS === 'mago') return !!this.nearest(p, 200, true);
-    if (CLS === 'sacerdote') return !!this.nearest(p, 240, false);
-    if (CLS === 'arqueiro') { const e = this.nearest(p, 260, true); return !!e && Math.abs(e.cy - p.cy) < 22; }
-    if (CLS === 'andarilho') return this.foes().some(e => Math.abs(e.cx - p.cx) < 170 && Math.abs((e.y + e.h) - (p.y + p.h)) < 30);
+    if (CLS === 'mago') return !!this.ahead(p, 200, true);
+    if (CLS === 'sacerdote') return !!this.ahead(p, 240, false);
+    if (CLS === 'arqueiro') { const e = this.ahead(p, 260, true); return !!e && Math.abs(e.cy - p.cy) < 22; }
+    if (CLS === 'andarilho') return this.foes().some(e => Math.abs(e.cx - p.cx) < 170 && (e.cx - p.cx) * p.facing > 0 && Math.abs((e.y + e.h) - (p.y + p.h)) < 30);
     return false;
   },
   // recarga em segundos; o ADMIN pode trocar por classe (S.adminCd[classe] = { q, e })
@@ -827,9 +827,8 @@ const Skills = {
     return true;
   },
   cast_portal(p) {
-    const t = this.nearest(p, 200, true);
-    const dir = t ? Math.sign(t.cx - p.cx) || p.facing : p.facing;
-    p.facing = dir;
+    const t = this.ahead(p, 200, true);
+    const dir = p.facing;
     const dist = t ? Math.max(56, Math.min(150, Math.abs(t.cx - p.cx))) : 84;
     this.portals.push({ x: p.cx + dir * dist, gy: p.y + p.h, dir, t: 0, el: SkillFX.ringEl() });
     if (this.portals.length > 3) this.portals.shift();
@@ -837,9 +836,8 @@ const Skills = {
   },
   // ---------- Julgamento Sagrado (Sacerdote, E) ----------
   cast_julgamento(p) {
-    const t = this.nearest(p, 240, false);
-    const dir = t ? Math.sign(t.cx - p.cx) || p.facing : p.facing;
-    p.facing = dir;
+    const t = this.ahead(p, 240, false);
+    const dir = p.facing;
     const x = t ? t.cx : p.cx + dir * 90;
     const gy = this.floorAt(x, (t ? t.y : p.y) - 4, 240) ?? p.y + p.h;
     this.holies.push({ x, gy, t: 0, el: SkillFX.ringEl(), tilt: (Math.sign(x - p.cx) || p.facing) * 15 * Math.PI / 180 });
@@ -876,9 +874,8 @@ const Skills = {
   },
   // ---------- Flecha Cristalina (Arqueiro, E) ----------
   cast_cristal(p) {
-    const t = this.nearest(p, 260, true);
-    const dir = t ? Math.sign(t.cx - p.cx) || p.facing : p.facing;
-    p.facing = dir;
+    const t = this.ahead(p, 260, true);
+    const dir = p.facing;
     this.arrows.push({ phase: 'charge', t: 0, ft: 0, dir, el: SkillFX.ringEl(), x: 0, y: 0, dist: 0, hit: new Set(), shards: [], mist: [], snow: [], bt: 0, bx: 0, by: 0, fy: null });
     if (this.arrows.length > 3) this.arrows.shift();
     Sfx.play('ui');
@@ -955,9 +952,8 @@ const Skills = {
   },
   // ---------- Impacto Esmagador (Andarilho, E) ----------
   cast_impacto(p) {
-    const t = this.nearest(p, 200, false);
-    const dir = t ? Math.sign(t.cx - p.cx) || p.facing : p.facing;
-    p.facing = dir;
+    const t = this.ahead(p, 200, false);
+    const dir = p.facing;
     const x0 = p.cx + dir * 16;
     // no ar ou em cima de algo: o golpe desce até o chão embaixo (até ~320 px) e a onda corre por lá
     const gy = this.floorAt(x0, p.y + p.h - 2, 320) ?? p.y + p.h;
@@ -1004,7 +1000,7 @@ const Skills = {
         for (const e of this.foes()) {
           if (o.hit.has(e)) continue;
           const behind = (o.front - e.cx) * o.dir, footY = e.y + e.h;
-          if (behind < -(e.w / 2 + 8) || Math.abs(e.cx - o.x0) > Math.abs(o.front - o.x0) + e.w / 2 + 8) continue;
+          if (behind < -(e.w / 2 + 8) || (e.cx - o.x0) * o.dir < -(e.w / 2 + 8) || Math.abs(e.cx - o.x0) > Math.abs(o.front - o.x0) + e.w / 2 + 8) continue;
           if (footY < o.gy - 44 || e.y > o.gy + 4) continue;
           o.hit.add(e);
           Game.hitEnemy(e, { mult: 2.6, dir: o.dir, ranged: true, noSoul: !first, angle: -Math.PI / 2 + o.dir * .5 });
@@ -1048,6 +1044,16 @@ const Skills = {
 
   inHunt() { return !Game.arena && HUNTS.includes(World.id); },
   foes() { return Game.enemies.filter(e => !e.dead && !e.untargetable); },
+  // inimigo mais perto só do lado para onde o boneco olha (as skills saem para a frente, pedido do usuário)
+  ahead(p, R, los) {
+    let best = null, bd = R;
+    for (const e of this.foes()) {
+      if ((e.cx - p.cx) * p.facing < -4) continue;
+      const d = Math.hypot(e.cx - p.cx, e.cy - p.cy);
+      if (d < bd && (!los || Cls.los(p.cx, p.cy - 2, e.cx, e.y + e.h * .4))) { bd = d; best = e; }
+    }
+    return best;
+  },
   nearest(p, R, los) {
     let best = null, bd = R;
     for (const e of this.foes()) {
@@ -1060,10 +1066,10 @@ const Skills = {
   // vale a pena usar agora? (só para o uso automático na hunt)
   worth(p) {
     switch (CLS) {
-      case 'andarilho': return this.foes().some(e => Math.abs(e.cx - p.cx) < 52 && Math.abs(e.cy - p.cy) < 40);
-      case 'mago': return !!this.nearest(p, 200, true);
-      case 'arqueiro': return !!this.nearest(p, 170, true);
-      case 'sacerdote': return p.hp < Stats.maxHp() * .6 || !!this.nearest(p, 150, false);
+      case 'andarilho': return this.foes().some(e => Math.abs(e.cx - p.cx) < 52 && (e.cx - p.cx) * p.facing > -4 && Math.abs(e.cy - p.cy) < 40);
+      case 'mago': return !!this.ahead(p, 200, true);
+      case 'arqueiro': return !!this.ahead(p, 170, true);
+      case 'sacerdote': return p.hp < Stats.maxHp() * .6 || !!this.ahead(p, 150, false);
     }
     return false;
   },
@@ -1083,7 +1089,7 @@ const Skills = {
   // ---------- efeitos ----------
   cast_corte(p) {
     for (const e of this.foes()) {
-      if (Math.abs(e.cx - p.cx) > 56 || Math.abs(e.cy - p.cy) > 44) continue;
+      if (Math.abs(e.cx - p.cx) > 56 || Math.abs(e.cy - p.cy) > 44 || (e.cx - p.cx) * p.facing < -4) continue;
       SkillFX.add({ k: 'faisca', max: 14, x: e.cx, y: e.cy, rot: Math.random() * Math.PI });
       Game.hitEnemy(e, { mult: 2, dir: Math.sign(e.cx - p.cx) || p.facing, ranged: true, angle: Math.atan2(e.cy - p.cy, e.cx - p.cx) });
     }
@@ -1094,7 +1100,7 @@ const Skills = {
     Game.shake = Math.max(Game.shake, 4); Sfx.play('dash');
   },
   cast_arcana(p) {
-    const t = this.nearest(p, 220, true);
+    const t = this.ahead(p, 220, true);
     const x = t ? t.cx : p.cx + p.facing * 90, y = t ? t.cy : p.cy - 4, R = 60;
     // efeito próprio da skill (círculo rúnico + explosão roxa, na cor do anel se houver); antes era a explosão comum da magia
     SkillFX.add({ k: 'arcana', max: 40, x, y, gy: t ? t.y + t.h : y + 12 });
@@ -1108,8 +1114,7 @@ const Skills = {
     Game.shake = Math.max(Game.shake, 6); Sfx.play('djump');
   },
   cast_chuva(p) {
-    const t = this.nearest(p, 190, false);
-    if (t) p.facing = Math.sign(t.cx - p.cx) || p.facing;
+    const t = this.ahead(p, 190, false);
     // 14 flechas caindo de cima ao longo de ~0,6 s, numa faixa à frente do Arqueiro (centrada no alvo, se houver)
     const mid = t ? t.cx : p.cx + p.facing * 100;
     for (let i = 0; i < 14; i++) this.rain.push({ t: i * 3 + Math.floor(Math.random() * 3), x: mid + (Math.random() - .5) * 90, y0: (t ? t.cy : p.cy) });
