@@ -616,6 +616,11 @@ class Enemy {
     // em cima da tampa do fosso de espinhos (caiu ali por empurrão): pode andar sobre ela para sair
     if (World.mobLids.has(ty * World.w + tx) && World.mobLids.has(ty * World.w + Math.floor(this.cx / T))) return false;
     if (World.lidShut(tx, ty)) return false;   // alçapão fechado: chão firme, segue andando
+    // degrau para baixo de 1 ou 2 blocos (chão firme embaixo, sem espinho): desce andando, como sobe
+    if (!World.isSolid(tx, ty) && !World.isOneWay(tx, ty) && tb !== '^' && World.at(tx, ty) !== '^' && !World.isDoor(tb) && !World.isDoor(World.at(tx, ty)) && !World.lids?.has(ty * World.w + tx)) {
+      const firm = y => World.isSolid(tx, y) || World.isOneWay(tx, y) || World.lidShut(tx, y);
+      if (firm(ty + 1) || (!World.lids?.has((ty + 1) * World.w + tx) && World.at(tx, ty + 1) !== '^' && firm(ty + 2))) return false;
+    }
     return (!World.isSolid(tx, ty) && !World.isOneWay(tx, ty)) || tb === '^' || World.isDoor(tb);
   }
   // ---- IA melhorada (pedido do usuário em 2026-12-10) ----
@@ -748,7 +753,9 @@ class Crawler extends Enemy {
     this.vy = Math.min(this.vy + GRAV, MAXFALL);
     moveBody(this);
     if (this.kbT === 0 && !(this.aggro > 0)) {
-      if (this.hitWall) this.dir *= -1;
+      // degrau de 1 bloco: sobe pulando também na patrulha (antes só subia correndo atrás do herói e, quando
+      // desistia no meio da escada, travava no degrau seguinte; pedido do usuário)
+      if (this.hitWall) { if (!this.onGround) { /* no meio do pulo do degrau: segue em frente */ } else if (this.canStep(this.dir)) this.vy = -3.9; else this.dir *= -1; }
       else if (this.onGround) {
         if (this.blockedAhead(this.dir) && !this.lidJump(this.dir)) this.dir *= -1; // buraco, espinho ou porta à frente (a passagem aberta ele pula)
       }
@@ -948,7 +955,9 @@ class Golem extends Enemy {
     this.vy = Math.min(this.vy + GRAV, MAXFALL);
     moveBody(this);
     if (this.kbT === 0 && !(this.aggro > 0)) {
-      if (this.hitWall) this.dir *= -1;
+      // degrau de 1 bloco: sobe pulando também na patrulha (antes só subia correndo atrás do herói e, quando
+      // desistia no meio da escada, travava no degrau seguinte; pedido do usuário)
+      if (this.hitWall) { if (!this.onGround) { /* no meio do pulo do degrau: segue em frente */ } else if (this.canStep(this.dir)) this.vy = -3.9; else this.dir *= -1; }
       else if (this.onGround) {
         if (this.blockedAhead(this.dir) && !this.lidJump(this.dir)) this.dir *= -1; // buraco, espinho ou porta à frente (a passagem aberta ele pula)
       }
