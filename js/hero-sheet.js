@@ -604,7 +604,8 @@ HeroSheet.NOVO = {
     arqueiro: { k: .29, k61: .73, k62: .64,
       mortal: { img: 'mortalArq', glow: 'mortalArqB', kd: .64, t: 4, boxes: [[70, 66, 206, 222], [328, 62, 476, 207], [607, 53, 759, 228], [901, 62, 1082, 233], [1225, 84, 1409, 311], [1567, 102, 1781, 299]] },
       look: [[78, 21, 293, 323], [86, 364, 294, 648], [63, 699, 304, 988]],
-      run: [[15, 49, 209, 255], [238, 41, 413, 254], [428, 26, 605, 246], [634, 14, 807, 219], [834, 37, 1020, 250], [1044, 82, 1231, 258], [1285, 74, 1502, 257]],
+      // corrida sem os 2 últimos quadros da prancha (o Arqueiro agachado; pedido do usuário)
+      run: [[15, 49, 209, 255], [238, 41, 413, 254], [428, 26, 605, 246], [634, 14, 807, 219], [834, 37, 1020, 250]],
       pulo: [[101, 78, 237, 234], [284, 81, 441, 225], [498, 79, 658, 246], [735, 58, 906, 225], [948, 41, 1169, 230], [1212, 27, 1426, 224]] },
     sacerdote: { k: .32, k61: .77, k62: .58,
       look: [[490, 15, 687, 323], [488, 356, 664, 649], [467, 702, 676, 987]],
@@ -663,7 +664,7 @@ HeroSheet.applyNovo = function () {
       const dj = C.mortal ? djOf(P[C.mortal.img], P[C.mortal.glow], 1, C.mortal.boxes, s / C.mortal.kd) : djOf(P.pulo, P.brilho, 2, C.pulo.slice(2), s62);
       if (C.mortal) dj._t = C.mortal.t;
       Object.assign(out, { idle: [idle], lookUp: [up], lookDown: [down], run, jump, fall: [jump[1]], dj, _legacy: leg, _novo: true });
-      Hero.POSE[cls] = Object.assign({}, Hero.POSE[cls], { fall: [0], rise: [0], apex: [1], row: 7 });
+      Hero.POSE[cls] = Object.assign({}, Hero.POSE[cls], { fall: [0], rise: [0], apex: [1], row: run.length });
       const sh = Hero.cache['anim:' + cls + ':s']; if (sh) sh.idle = this.shadowOf({ idle: [idle] }).idle;
       document.querySelectorAll('canvas[data-por="' + cls + '"]').forEach(cv => Art.portrait(cv.getContext('2d'), cv.width, cls));
       if (typeof CLS !== 'undefined' && CLS === cls && typeof UI !== 'undefined') { if (UI.drawPortraits) UI.drawPortraits(); UI.dirty = true; }
