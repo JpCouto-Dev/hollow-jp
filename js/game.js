@@ -338,9 +338,9 @@ const World = {
   // por cima (pedido do usuário em 2026-12-11; antes caíam no buraco mesmo com ele fechado)
   lidShut(x, y) { const d = this.lids && this.lids.get(y * this.w + x); return !!d && !!this.lvLock[d]; },
   // onde os bichos pisam além do chão normal: tampa do fosso de espinhos ou alçapão fechado
-  // alçapão (aberto ou fechado) é chão firme para os monstros: a passagem abre só para o herói (pedido do usuário)
-  lidAny(x, y) { return !!this.lids && this.lids.has(y * this.w + x); },
-  mobFloor(x, y) { return this.mobLids.has(y * this.w + x) || this.lidAny(x, y); },
+  // alçapão fechado é chão firme para os monstros; aberto é buraco, que eles pulam (Enemy.lidJump)
+  lidOpen(x, y) { const d = this.lids && this.lids.get(y * this.w + x); return !!d && !this.lvLock[d]; },
+  mobFloor(x, y) { return this.mobLids.has(y * this.w + x) || this.lidShut(x, y); },
   doorAt(b) {
     const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - .01) / T);
     const y0 = Math.floor(b.y / T), y1 = Math.floor((b.y + b.h - .01) / T);
@@ -615,7 +615,7 @@ class Enemy {
     const tb = World.at(tx, tyB);
     // em cima da tampa do fosso de espinhos (caiu ali por empurrão): pode andar sobre ela para sair
     if (World.mobLids.has(ty * World.w + tx) && World.mobLids.has(ty * World.w + Math.floor(this.cx / T))) return false;
-    if (World.lidAny(tx, ty)) return false;   // alçapão (aberto ou fechado): chão firme, segue andando
+    if (World.lidShut(tx, ty)) return false;   // alçapão fechado: chão firme, segue andando
     return (!World.isSolid(tx, ty) && !World.isOneWay(tx, ty)) || tb === '^' || World.isDoor(tb);
   }
   // ---- IA melhorada (pedido do usuário em 2026-12-10) ----
@@ -649,13 +649,30 @@ class Enemy {
       const tx = tx0 + dir * k;
       if (World.isSolid(tx, by) || World.isSolid(tx, by - 1)) return false; // parede no caminho
       if (World.mobLids.has(fy * World.w + tx)) return false; // fosso de espinhos: não tenta pular
-      if (World.isSolid(tx, fy) || World.isOneWay(tx, fy) || World.lidAny(tx, fy)) return World.at(tx, by) !== '^' && !World.isDoor(World.at(tx, by));
+      if (World.isSolid(tx, fy) || World.isOneWay(tx, fy) || World.lidShut(tx, fy)) return World.at(tx, by) !== '^' && !World.isDoor(World.at(tx, by));
     }
     return false;
+  }
+  // passagem aberta no chão (alçapão aberto) logo à frente: pula para o outro lado num salto só, em vez de
+  // cair (pedido do usuário). Mede a largura do buraco e acerta a velocidade para pousar no chão firme.
+  lidJump(dir) {
+    if (!this.onGround) return false;
+    const ax = dir > 0 ? this.x + this.w + 1 : this.x - 1, tx0 = Math.floor(ax / T), fy = Math.floor((this.y + this.h + 2) / T), by = fy - 1;
+    if (!World.lidOpen(tx0, fy)) return false;
+    let k = 1; while (k < 8 && World.lidOpen(tx0 + dir * k, fy)) k++;
+    const land = tx0 + dir * k;
+    if (!World.isSolid(land, fy) && !World.isOneWay(land, fy)) return false;
+    if (World.at(land, by) === '^' || World.isDoor(World.at(land, by))) return false;
+    for (let j = 0; j <= k; j++) for (let h = 0; h < 3; h++) if (World.isSolid(tx0 + dir * j, by - h)) return false; // parede ou teto no caminho
+    const target = dir > 0 ? land * T + 3 : (land + 1) * T - this.w - 3, VY = -4.2, air = 2 * -VY / GRAV;
+    this.vy = VY; this.leapVx = (target - this.x) / air; this.leapT = Math.ceil(air) + 6;
+    return true;
   }
   // patrulha ou perseguição; devolve a velocidade a usar. Lembra onde viu o jogador por último,
   // chama os amigos, sobe degraus e pula buracos pequenos
   groundAI(range, walk, run) {
+    // no meio do salto por cima da passagem: mantém a velocidade do salto até pousar
+    if (this.leapT > 0) { this.leapT--; if (!this.onGround || this.vy < 0) return this.leapVx; this.leapT = 0; }
     const p = Game.player, sees = this.seesPlayer(range);
     if (sees) { if (!(this.aggro > 0)) { FX.num(this.cx, this.y - 4, '!', '#ffcc33'); this.shout(); } this.aggro = 120; this.lx = p.cx; }
     else if (this.aggro > 0) this.aggro--;
@@ -668,6 +685,7 @@ class Enemy {
       const v = run * (.9 + (this.seed % 1) * .2); // cada um num passo, para não andarem grudados
       if (this.onGround && this.hitWall && this.canStep(this.dir)) { this.vy = -3.9; return this.dir * v; }
       if (this.onGround && this.blockedAhead(this.dir)) {
+        if (this.lidJump(this.dir)) return this.leapVx;
         // pula o buraco se o jogador não estiver lá embaixo
         if (p.cy - this.cy < 24 && this.canLeap(this.dir)) { this.vy = -3.6; return this.dir * Math.max(v, 1.5); }
         return 0;
@@ -732,7 +750,7 @@ class Crawler extends Enemy {
     if (this.kbT === 0 && !(this.aggro > 0)) {
       if (this.hitWall) this.dir *= -1;
       else if (this.onGround) {
-        if (this.blockedAhead(this.dir)) this.dir *= -1; // buraco, espinho ou porta à frente (mesma regra da IA)
+        if (this.blockedAhead(this.dir) && !this.lidJump(this.dir)) this.dir *= -1; // buraco, espinho ou porta à frente (a passagem aberta ele pula)
       }
     }
   }
@@ -932,7 +950,7 @@ class Golem extends Enemy {
     if (this.kbT === 0 && !(this.aggro > 0)) {
       if (this.hitWall) this.dir *= -1;
       else if (this.onGround) {
-        if (this.blockedAhead(this.dir)) this.dir *= -1; // buraco, espinho ou porta à frente (mesma regra da IA)
+        if (this.blockedAhead(this.dir) && !this.lidJump(this.dir)) this.dir *= -1; // buraco, espinho ou porta à frente (a passagem aberta ele pula)
       }
     }
   }
